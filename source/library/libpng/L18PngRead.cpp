@@ -1803,12 +1803,27 @@ int png_image_read_colormap(png_voidp arg) {
     auto need = [&](int n, png_const_charp msg) {
         if (n > int(image->colormap_entries)) png_error(png_ptr, msg);
     };
-    auto gray_ramp = [&](int n) {
+    auto gray_ramp = [&](int n, int encoding = 3) {
         for (int i = 0; i < n; i++) {
             unsigned int v = n > 1 ? unsigned(i * 255 / (n - 1)) : 0;
-            png_create_colormap_entry(display, i, v, v, v, 255, 3);
+            png_create_colormap_entry(display, i, v, v, v, 255,
+                                      encoding);
         }
         return n;
+    };
+    // Batch63: jalur processing 0 orig (GA tanpa alpha
+    // 0x29610c, RGB/RGBA tanpa warna 0x2966b4) memasang
+    // background abu-abu dari byte green background
+    // (w24) lewat png_set_background_fixed(bg,1,0,0)
+    // sebelum alpha-mode; rev lama tidak memasangnya.
+    auto set_bg_gray = [&]() {
+        png_color_16 bg{};
+        unsigned int g = display->background
+                             ? display->background->green
+                             : 255;
+        bg.red = bg.green = bg.blue = bg.gray =
+            png_uint_16(g);
+        png_set_background_fixed(png_ptr, &bg, 1, 0, 0);
     };
 
     switch (png_ptr->color_type) {
@@ -1846,11 +1861,27 @@ int png_image_read_colormap(png_voidp arg) {
             break;
         }
         case 4: {  // gray+alpha
+            // Batch63 TERAMATI disasm 0x2960f4: out_alpha ->
+            // make_ga_colormap, processing 1, bg 231
+            // (0x296694/0x297018); tanpa alpha -> gray ramp
+            // 256 encoding 1 + set_background, processing 0
+            // (0x29610c/0x296684). Pemetaan lama (2/1)
+            // terbalik. Cabang out_color + background
+            // non-abu (0x296d7c, komposit 231+25) BELUM
+            // ditranskripsi; jalur di bawah untuk itu
+            // masih pendekatan processing 0.
             need(256, out_alpha ? "gray+alpha color-map: too few entries"
                                 : "gray-alpha color-map: too few entries");
-            entries = make_ga_colormap(display);
-            processing = out_alpha ? 2 : 1;
-            background_index = out_alpha ? 254 : 231;
+            if (out_alpha) {
+                entries = make_ga_colormap(display);
+                processing = 1;
+                background_index = 231;
+            } else {
+                entries = gray_ramp(256, 1);
+                set_bg_gray();
+                processing = 0;
+                background_index = 256;
+            }
             break;
         }
         case 2: {  // RGB
@@ -1860,11 +1891,22 @@ int png_image_read_colormap(png_voidp arg) {
                 processing = 3;
                 background_index = 256;
             } else {
+                // Batch63 TERAMATI 0x296030/0x296574: tanpa
+                // warna -> rgb_to_gray; tRNS + out_alpha ->
+                // make_ga processing 1; selain itu gray
+                // ramp + set_background processing 0.
                 need(256, "rgb[gray] color-map: too few entries");
                 png_set_rgb_to_gray_fixed(png_ptr, 1, -1, -1);
-                entries = gray_ramp(256);
-                processing = 0;
-                background_index = 256;
+                if (png_ptr->num_trans > 0 && out_alpha) {
+                    entries = make_ga_colormap(display);
+                    processing = 1;
+                    background_index = 231;
+                } else {
+                    entries = gray_ramp(256);
+                    if (png_ptr->num_trans > 0) set_bg_gray();
+                    processing = 0;
+                    background_index = 256;
+                }
             }
             break;
         }
@@ -1883,11 +1925,23 @@ int png_image_read_colormap(png_voidp arg) {
                 processing = 4;
                 background_index = 216;
             } else {
+                // Batch63 TERAMATI 0x296048/0x296580: tanpa
+                // warna -> rgb_to_gray; out_alpha ->
+                // make_ga processing 1 bg 231; tanpa alpha
+                // -> gray ramp + set_background processing
+                // 0. Pemetaan lama (2/1) terbalik.
                 need(256, "rgb[ga] color-map: too few entries");
                 png_set_rgb_to_gray_fixed(png_ptr, 1, -1, -1);
-                entries = make_ga_colormap(display);
-                processing = out_alpha ? 2 : 1;
-                background_index = out_alpha ? 254 : 231;
+                if (out_alpha) {
+                    entries = make_ga_colormap(display);
+                    processing = 1;
+                    background_index = 231;
+                } else {
+                    entries = gray_ramp(256);
+                    set_bg_gray();
+                    processing = 0;
+                    background_index = 256;
+                }
             }
             break;
         }

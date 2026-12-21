@@ -371,10 +371,23 @@ void installExitGuard() {
 const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
                            SIGFPE};
 struct sigaction g_crashOld[5];
+// batch63: handler di altstack. Batch62 diag_init_setup
+// lulus tapi init tetap crash sig11 utuh tanpa nama
+// skrip meski guard per skrip terpasang; INFERENSI
+// stack rusak/penuh (rekursi klaim/sink) membuat
+// handler di stack yang sama ikut crash sebelum
+// siglongjmp. Altstack statis memberi handler ruang;
+// crash tetap fail bernama, bukan lulus diam-diam.
+alignas(16) unsigned char g_crashAltStack[65536];
 void crashInstall() {
     installExitGuard();
+    stack_t ss{};
+    ss.ss_sp = g_crashAltStack;
+    ss.ss_size = sizeof g_crashAltStack;
+    sigaltstack(&ss, nullptr);
     struct sigaction sa {};
     sa.sa_handler = crashHandler;
+    sa.sa_flags = SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
     for (int i = 0; i < 5; ++i)
         sigaction(kCrashSigs[i], &sa, &g_crashOld[i]);

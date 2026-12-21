@@ -386,19 +386,27 @@ int readDataFile(const char* filename, char* buffer, std::size_t size) {
     return (int)read;
 }
 void logExtensionsStrings(const char* extensions) {
+    // Batch63 TERAMATI orig 0x331eec: panjang token
+    // diinkremen SEBELUM cek separator, jadi token yang
+    // disalin+di-log ikut memuat karakter separatornya
+    // (mis. "..> EGL_KHR_image " dengan spasi akhir);
+    // token terakhir tanpa separator apa adanya, dan
+    // separator di posisi pertama jadi token 1 char.
     if (!extensions) return;
     const char* p = extensions;
     char token[4096];
     while (*p) {
         const char* start = p;
-        while (*p && !charIsSeparator(*p)) p++;
-        std::size_t len = std::size_t(p - start);
-        if (len >= 1) {
-            std::strncpy(token, start, len);
-            token[len] = 0;
-            __android_log_print(2, "nv_syscaps", "..> %s", token);
+        std::size_t len = 0;
+        while (p[len]) {
+            ++len;
+            if (charIsSeparator(p[len - 1])) break;
         }
-        if (*p) p++;
+        if (len >= sizeof token) len = sizeof token - 1;
+        std::strncpy(token, start, len);
+        token[len] = 0;
+        __android_log_print(2, "nv_syscaps", "..> %s", token);
+        p += len;
     }
 }
 

@@ -255,21 +255,35 @@ DT_TEST(rqtexdb, atc_dxt_convert,
     }
     // ConvertToRaw32/16: every format 0..18 + out-of-range; guard
     // byte past src end (4444/5551 alpha reads src[2] of last pixel).
+    // Batch63: DXT formats must NOT use 13x7. CreateUncompressed
+    // (orig 0x2447F4 TERAMATI: stride=max(w,4), temp
+    // stride*max(h,4)) decodes full 4x4 blocks at stride w, so
+    // 13x7 writes past the temp heap buffer in BOTH orig and rev
+    // (host ASan heap-buffer-overflow, DXTTextureSwizzler.cpp
+    // AssignBlockToPixels) -- batch62 signal 6, flaky pass/crash
+    // batch59-62. DXT dims: 16x8 (block-aligned) plus padded-safe
+    // 4x3 and 3x8 (ceil(w/4)*4<=stride, ceil(h/4)*4<=temp height).
     for (int32_t fmt = -1; fmt <= 20; ++fmt) {
-        const uint32_t w = 13, h = 7;
-        std::vector<uint8_t> src(w * h * 4 + 8), da(w * h * 4, 0xA5), db = da;
-        for (auto& x : src) x = (uint8_t)c.irand(0, 255);
-        // DXT formats read compressed blocks, not w*h pixels: give
-        // them a block-sized source instead.
-        if (fmt >= 7 && fmt <= 10) src.assign(16 * 16, 0);
-        for (auto& x : src) x = (uint8_t)c.irand(0, 255);
-        o32(da.data(), src.data(), w, h, fmt);
-        r32(db.data(), src.data(), w, h, fmt);
-        c.expectMem(da.data(), db.data(), da.size(), "ConvertToRaw32 fmt");
-        std::vector<uint8_t> ea(w * h * 2, 0x5A), eb = ea;
-        o16(ea.data(), src.data(), w, h, fmt);
-        r16(eb.data(), src.data(), w, h, fmt);
-        c.expectMem(ea.data(), eb.data(), ea.size(), "ConvertToRaw16 fmt");
+        const bool dxt = fmt >= 7 && fmt <= 10;
+        const uint32_t dims[3][2] = {{16, 8}, {4, 3}, {3, 8}};
+        const int ndims = dxt ? 3 : 1;
+        for (int di = 0; di < ndims; ++di) {
+            const uint32_t w = dxt ? dims[di][0] : 13;
+            const uint32_t h = dxt ? dims[di][1] : 7;
+            std::vector<uint8_t> src(w * h * 4 + 8), da(w * h * 4, 0xA5), db = da;
+            for (auto& x : src) x = (uint8_t)c.irand(0, 255);
+            // DXT formats read compressed blocks, not w*h pixels:
+            // give them a block-sized source instead.
+            if (dxt) src.assign(16 * 16, 0);
+            for (auto& x : src) x = (uint8_t)c.irand(0, 255);
+            o32(da.data(), src.data(), w, h, fmt);
+            r32(db.data(), src.data(), w, h, fmt);
+            c.expectMem(da.data(), db.data(), da.size(), "ConvertToRaw32 fmt");
+            std::vector<uint8_t> ea(w * h * 2, 0x5A), eb = ea;
+            o16(ea.data(), src.data(), w, h, fmt);
+            r16(eb.data(), src.data(), w, h, fmt);
+            c.expectMem(ea.data(), eb.data(), ea.size(), "ConvertToRaw16 fmt");
+        }
     }
 }
 

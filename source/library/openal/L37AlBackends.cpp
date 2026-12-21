@@ -2555,13 +2555,18 @@ extern "C" void LateReverb(L37ReverbState* s, const float* in, float* out) {
         a[k] = F(s, 0x138 + k * 4) * r - g * x; // fnmsub
         lineWrite(s, masks[k], bufs[k], offset, x + g * (r - g * x));
     }
-    // Mixing matrix (register trace, TERAMATI; note t[2] term in out[3]).
+    // Mixing matrix (register trace, TERAMATI).
+    // Batch63 koreksi pre[3] dari disasm LateReverb
+    // 0x316b04-0x316b9c: s5 = -a[1] (fnmadd) lalu
+    // s5 -= a[0]+a[2]; pre[3] = a[3] + coeff*s5, yaitu
+    // a[3] - coeff*(a[0]+a[1]+a[2]). Rumus lama memakai
+    // t[2] dan tanda salah. pre[0..2] cocok trace.
     float coeff = F(s, 0x134), gain = F(s, 0x128);
     float pre[4];
     pre[0] = a[0] + coeff * ((a[1] - a[2]) + a[3]);
     pre[1] = a[1] + coeff * ((a[2] - a[0]) + a[3]);
     pre[2] = a[2] + coeff * ((a[0] - a[1]) + a[3]);
-    pre[3] = a[3] + coeff * (t[2] - a[0] - a[2]);
+    pre[3] = a[3] - coeff * (a[0] + a[1] + a[2]);
     for (int k = 0; k < 4; ++k) out[k] = gain * pre[k];
     lineWrite(s, 0x1a8, 0x1b0, offset, pre[0]);
     lineWrite(s, 0x1b8, 0x1c0, offset, pre[1]);

@@ -696,10 +696,18 @@ int check_header(GzStream* s) {
     // z_err = (avail_in == 0); method/flags rusak -> -3;
     // akhir z_err = z_eof ? -3 : 0. transparent tidak
     // dinolkan di jalur sukses (tidak ada store orig).
+    // Batch63 TERAMATI: fungsi orig efektif void; w0 sisa
+    // = avail_in sesudah byte terakhir terbaca (bukan
+    // z_err), dan caller mengabaikannya. Mismatch:
+    // avail SEBELUM rewind. FHCRC: byte kedua menyimpan
+    // avail-1 tanpa mengurangi w0 (0x2b11ac), jadi return
+    // = avail tersimpan + 1. Sudut EOF+ferror (w0 = hasil
+    // ferror) BELUM TERBUKTI di fixture (ferror=0).
     static constexpr int kGzMagic[2] = {0x1f, 0x8b};
     for (int len = 0; len < 2; ++len) {
         int c = gz_get_byte(s);
         if (c != kGzMagic[len]) {
+            int avail = int(s->stream.avail_in);
             if (len != 0) {
                 ++s->stream.avail_in;
                 --s->stream.next_in;
@@ -710,14 +718,14 @@ int check_header(GzStream* s) {
                 --s->stream.next_in;
             }
             s->z_err = s->stream.avail_in == 0 ? 1 : 0;
-            return s->z_err;
+            return avail;
         }
     }
     int method = gz_get_byte(s);
     int flags = gz_get_byte(s);
     if (method != Z_DEFLATED || (flags & 0xe0) != 0) {
         s->z_err = Z_DATA_ERROR;
-        return s->z_err;
+        return int(s->stream.avail_in);
     }
     for (int len = 6; len > 0; --len) gz_get_byte(s);
     if (flags & 0x04) {  // FEXTRA
@@ -738,7 +746,7 @@ int check_header(GzStream* s) {
         gz_get_byte(s);
     }
     s->z_err = s->z_eof ? Z_DATA_ERROR : Z_OK;
-    return s->z_err;
+    return int(s->stream.avail_in) + ((flags & 0x02) ? 1 : 0);
 }
 
 int gzgetc(::gzFile file) {  // TERAMATI: gzread 1 byte, -1 bila bukan 1
@@ -784,7 +792,9 @@ int gzclose(::gzFile file) { return ::gzclose(file); }
 int destroy(GzStream* s) {
     // Port destroy 0x2b1a00 (disasm ab39a4ce): null -> -2;
     // free msg; state+mode r/w -> inflateEnd/deflateEnd;
-    // fclose gagal dan errno != ESPIPE(29) -> -1; z_err<0
+    // Batch63 TERAMATI 0x2b1a64: csinv eq sesudah cmp
+    // errno,29 -> fclose gagal dan errno == ESPIPE(29)
+    // -> -1 (quirk orig, kebalikan logika wajar); z_err<0
     // menang; free inbuf/outbuf/path/s.
     if (!s) return Z_STREAM_ERROR;
     if (s->msg) std::free(s->msg);
@@ -795,7 +805,7 @@ int destroy(GzStream* s) {
         else if (s->mode == 'w')
             err = ::deflateEnd(&s->stream);
     }
-    if (s->file && std::fclose(s->file) != 0 && errno != 29)
+    if (s->file && std::fclose(s->file) != 0 && errno == 29)
         err = -1;
     if (s->z_err < 0) err = s->z_err;
     if (s->inbuf) std::free(s->inbuf);

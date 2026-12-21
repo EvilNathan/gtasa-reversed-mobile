@@ -390,7 +390,7 @@ void alc_cleanup() {
 
 void alc_deinit() {
     // Urutan orig 0x2f9618 (disasm ab39a4ce) dalam model
-    // pointer Backend rev: cleanup, memset Capture/Playback
+    // pointer Backend rev: cleanup, memset Playback/Capture
     // backend, deinit BackendList sampai deinit null,
     // deinit loopback, cleanup lagi, LoadedHrtfs list,
     // ThunkExit, mutex_destroy, key_delete, fclose LogFile,
@@ -408,8 +408,17 @@ void alc_deinit() {
     void (*loopbackDeinit)() =
         BackendLoopback ? BackendLoopback->deinit : nullptr;
     alc_cleanup();
-    if (CaptureBackend) memset(CaptureBackend, 0, sizeof(Backend));
-    if (PlaybackBackend) memset(PlaybackBackend, 0, sizeof(Backend));
+    // Batch63: orig memanggil memset GOT (Playback 0x8b3fa0
+    // lalu Capture 0x8b4030, n=0x90). Panggilan lewat
+    // pointer volatile agar compiler tidak meng-inline
+    // memset 0x20 rev jadi store (log A/B hilang).
+    {
+        void *(*volatile memsetFn)(void *, int, size_t) = &memset;
+        if (PlaybackBackend)
+            memsetFn(PlaybackBackend, 0, sizeof(Backend));
+        if (CaptureBackend)
+            memsetFn(CaptureBackend, 0, sizeof(Backend));
+    }
     for (int i = 0; i < nDeinit; ++i) deinits[i]();
     if (loopbackDeinit) loopbackDeinit();
     alc_cleanup();

@@ -197,6 +197,23 @@
 // 371 - 17 + 7 = 361. Klaim _z = domain terbatas per simbol
 // (lihat proposals/batch62/platform.md); verified hanya
 // rerun A/B perangkat integrator.
+// Batch63 platform15 (HEAD 88871f5; batch62 rerun 316 pass /
+// 45 crash / 0 fail, 361 case): ketujuh _z crash, jadi tidak
+// ada veto yang bisa dipensiun (316 pass utuh, 11 simbol
+// belum pernah pass). Mode-6 `_aa` baru untuk 7 simbol _z
+// (seedMode6; akar TERAMATI: TransitionFinished _z menulis
+// iargs[0]=ped sehingga menimpa `this`, pool building/
+// colModel/event/intelligence/ptrNode tak pernah di-seed
+// (null di rev, hidup di orig; LoadScene RequestBigBuildings
+// + RemoveBuildingsNotInArea menderef building pool),
+// ms_aAnimAssocGroups null di rev + ClumpOffset BSS 0 di rev
+// vs offset plugin hidup di orig (BlendAnimation Phone/
+// RestartNonPartialAnims), hitungan zona CTheZones hidup di
+// orig vs nol di rev, pool ped/vehicle/object/dummy slot 0
+// terisi arg buffer). Tanpa _aa: GiveRemote/TryCop/2x Init
+// struktural yang sama. Total case 361 + 7 = 368. Klaim _aa
+// = domain terbatas per simbol (proposals/batch63/
+// platform.md); verified hanya rerun A/B integrator.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -297,6 +314,8 @@ bool g_variant = false;
 // 0/1/2 tidak berubah). Batch61: mode 4 _y (seedMode4,
 // never-pass saja; mode 0-3 tidak berubah). Batch62: mode 5
 // _z (seedMode5, never-pass saja; mode 0-4 tidak berubah).
+// Batch63: mode 6 _aa (seedMode6, never-pass saja; mode 0-5
+// tidak berubah).
 int g_mode = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -982,6 +1001,34 @@ const ZeroGlob kMode5Globs[] = {
     {"_ZL12pCallBackPed", 8},
 };
 
+// Batch63 mode-6 globals: saved, zeroed, restored like
+// kMode5Globs but only in mode 6. Roots TERAMATI from the
+// reversed bodies: LoadScene/RemoveBuildingsNotInArea walk
+// CPools::ms_pBuildingPool unchecked (null in rev, live in
+// orig; the adapter only ever seeded ped/vehicle/object/
+// dummy/task pools), task/event allocation reaches the
+// event/intelligence/ptrNode pools, BlendAnimation derefs
+// CAnimManager::ms_aAnimAssocGroups (null in rev) and reads
+// the clump data at clump+ClumpOffset (BSS 0 in rev, live
+// plugin offset in orig), and LoadScene zone lookups read
+// the CTheZones counts (live in orig, zero in rev, so the
+// level/zone lanes diverged). seedMode6 seeds empty fake
+// pools, a fake assoc-group table and ClumpOffset=0x40.
+const ZeroGlob kMode6Globs[] = {
+    {"_ZN6CPools15ms_pBuildingPoolE", 8},
+    {"_ZN6CPools16ms_pColModelPoolE", 8},
+    {"_ZN6CPools13ms_pEventPoolE", 8},
+    {"_ZN6CPools23ms_pPedIntelligencePoolE", 8},
+    {"_ZN6CPools25ms_pPtrNodeSingleLinkPoolE", 8},
+    {"_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE", 8},
+    {"_ZN6CPools21ms_pEntryInfoNodePoolE", 8},
+    {"_ZN12CAnimManager19ms_aAnimAssocGroupsE", 8},
+    {"ClumpOffset", 4},
+    {"_ZN9CTheZones28TotalNumberOfNavigationZonesE", 2},
+    {"_ZN9CTheZones22TotalNumberOfZoneInfosE", 2},
+    {"_ZN9CTheZones21TotalNumberOfMapZonesE", 2},
+};
+
 // Batch40 triage (platform15 rerun 277/451 pass; 308 unique
 // symbols, 263 pass in >=1 mode, 45 never pass). Targeted
 // seeding below applies ONLY to those 45 in variant modes, so
@@ -1122,6 +1169,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     SavedGlob savedMode3[sizeof kMode3Globs / sizeof kMode3Globs[0]] = {};
     SavedGlob savedMode4[sizeof kMode4Globs / sizeof kMode4Globs[0]] = {};
     SavedGlob savedMode5[sizeof kMode5Globs / sizeof kMode5Globs[0]] = {};
+    SavedGlob savedMode6[sizeof kMode6Globs / sizeof kMode6Globs[0]] = {};
     SavedGlob savedTarget[sizeof kTargetGlobs /
                           sizeof kTargetGlobs[0]] = {};
     const bool targeted = variant && isTargeted(e.sym);
@@ -1225,6 +1273,24 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 }
             }
         }
+        if (g_mode >= 6) {
+            for (size_t i = 0;
+                 i < sizeof kMode6Globs / sizeof kMode6Globs[0];
+                 ++i) {
+                SavedGlob& g = savedMode6[i];
+                g.n = kMode6Globs[i].n;
+                g.p[0] = c.orig<unsigned char*>(kMode6Globs[i].sym);
+                g.p[1] = c.rev<unsigned char*>(kMode6Globs[i].sym);
+                if (!g.p[0]) g.p[0] = g.p[1];
+                if (!g.p[1]) g.p[1] = g.p[0];
+                for (int side = 0; side < 2; ++side) {
+                    if (!g.p[side]) continue;
+                    g.saved[side] =
+                        static_cast<unsigned char*>(std::malloc(g.n));
+                    std::memcpy(g.saved[side], g.p[side], g.n);
+                }
+            }
+        }
         if (targeted) {
             for (size_t i = 0;
                  i < sizeof kTargetGlobs / sizeof kTargetGlobs[0];
@@ -1285,6 +1351,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (g_mode >= 5)
             for (auto& g : savedMode5)
+                if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        if (g_mode >= 6)
+            for (auto& g : savedMode6)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (targeted)
             for (auto& g : savedTarget)
@@ -1354,6 +1423,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              i < sizeof kMode5Globs / sizeof kMode5Globs[0]; ++i)
             if (std::strcmp(kMode5Globs[i].sym, sym) == 0)
                 return savedMode5[i].p[side];
+        for (size_t i = 0;
+             i < sizeof kMode6Globs / sizeof kMode6Globs[0]; ++i)
+            if (std::strcmp(kMode6Globs[i].sym, sym) == 0)
+                return savedMode6[i].p[side];
         for (size_t i = 0;
              i < sizeof kTargetGlobs / sizeof kTargetGlobs[0]; ++i)
             if (std::strcmp(kTargetGlobs[i].sym, sym) == 0)
@@ -2326,6 +2399,232 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             std::memset(g_args[side][1], 0, 0x100);
         }
     };
+
+    // Batch63 mode-6 seeding (never-pass _aa only; runs after
+    // seedMode5, so mode-5 lanes stay). Broad roots above at
+    // kMode6Globs. Scratch 0x7000..0x77FF is free for _aa
+    // symbols (the mode-3 fake vehicle at 0x7000 belongs to a
+    // _y-pass symbol with no _aa case).
+    auto seedMode6 = [&](int side, uint64_t* iargs,
+                         float* fargs) {
+        if (g_mode < 6) return;
+        unsigned char* scratch = g_scratch[side];
+        unsigned char* self = g_this[side];
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        unsigned char* ped = g_glob.playerPed[side];
+        // Empty fake pools for the pool pointers the adapter
+        // never seeded (building/colModel/event/intelligence/
+        // ptrNode/entryInfo): 64 free slots each, zeroed
+        // storage, same Pool layout as the task pool. The
+        // ped/vehicle/object/dummy pools from install() get
+        // all-free flags too (slot 0 held the arg buffer, so
+        // pool scans walked it as a live entity).
+        alignas(16) static unsigned char poolStorage6[2][7][64 * 0x100];
+        static unsigned char poolFlags6[2][7][64];
+        static Pool poolObj6[2][7];
+        const char* poolSyms6[7] = {
+            "_ZN6CPools15ms_pBuildingPoolE",
+            "_ZN6CPools16ms_pColModelPoolE",
+            "_ZN6CPools13ms_pEventPoolE",
+            "_ZN6CPools23ms_pPedIntelligencePoolE",
+            "_ZN6CPools25ms_pPtrNodeSingleLinkPoolE",
+            "_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE",
+            "_ZN6CPools21ms_pEntryInfoNodePoolE",
+        };
+        for (int i = 0; i < 7; ++i) {
+            std::memset(poolStorage6[side][i], 0,
+                        sizeof poolStorage6[side][i]);
+            std::memset(poolFlags6[side][i], 0x80, 64);
+            poolObj6[side][i].storage = poolStorage6[side][i];
+            poolObj6[side][i].flags = poolFlags6[side][i];
+            poolObj6[side][i].size = 64;
+            poolObj6[side][i].freeIndex = 0;
+            poolObj6[side][i].owns = 0;
+            poolObj6[side][i].deal = 0;
+            std::memset(poolObj6[side][i].pad, 0, 6);
+            if (unsigned char* pp = glob(poolSyms6[i]))
+                put<void*>(pp, 0, &poolObj6[side][i]);
+        }
+        std::memset(g_glob.poolFlags[side], 0x80, 64);
+        // Fake anim assoc groups: group 0 (ANIM_STD_PED) with
+        // 16 static associations (stride 0x20, AnimBlend
+        // Association.h) over one fake hierarchy
+        // (runCompressed + totalTime set, so
+        // UncompressAnimation returns immediately; numNodes 0
+        // so the copy ctor allocates an empty node array).
+        // ClumpOffset=0x40 with the clump-data list head at
+        // ped RwObject+0x40 (empty list) for BlendAnimation /
+        // RestartNonPartialAnims. BELUM TERBUKTI: ClumpOffset
+        // and pCallBackPed resolve on the orig side.
+        unsigned char* groups = scratch + 0x7000;
+        unsigned char* assocs = scratch + 0x7100;
+        unsigned char* hier = scratch + 0x7400;
+        unsigned char* clumpData = scratch + 0x7480;
+        std::memset(groups, 0, 4 * 0x20);
+        std::memset(assocs, 0, 16 * 0x20);
+        std::memset(hier, 0, 0x80);
+        std::memset(clumpData, 0, 0x40);
+        std::memset(scratch + 0x7500, 0, 0x80); // sequences
+        put<void*>(hier, 0x08, scratch + 0x7500);
+        hier[0x13] = 1; // runCompressed
+        put<float>(hier, 0x18, 1.0f); // totalTime
+        for (int i = 0; i < 16; ++i) {
+            unsigned char* a = assocs + i * 0x20;
+            put<void*>(a, 0, g_vtable);
+            put<int16_t>(a, 0x0A, static_cast<int16_t>(i));
+            put<void*>(a, 0x10, scratch + 0x7500);
+            put<void*>(a, 0x18, hier);
+        }
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* g = groups + i * 0x20;
+            put<void*>(g, 0x08, assocs);
+            put<int32_t>(g, 0x10, 16);
+            put<int32_t>(g, 0x18, i);
+        }
+        if (unsigned char* pp = glob(
+                "_ZN12CAnimManager19ms_aAnimAssocGroupsE"))
+            put<void*>(pp, 0, groups);
+        if (unsigned char* pp = glob("ClumpOffset"))
+            put<int32_t>(pp, 0, 0x40);
+        if (unsigned char* rw = get<unsigned char*>(ped, 0x20))
+            put<void*>(rw, 0x40, clumpData);
+        put<int32_t>(ped, 0x630, 0); // motionAnimGroup PED
+        // Camera matrix identity at the spawn point (common
+        // tail / respawn camera lanes read TheCamera+0x18).
+        seedMatrix(scratch + 0x7600);
+        put<float>(scratch + 0x7600, 0x30, 10.0f);
+        put<float>(scratch + 0x7600, 0x34, 20.0f);
+        put<float>(scratch + 0x7600, 0x38, 3.0f);
+        if (g_glob.theCamera.ptr[side])
+            put<void*>(g_glob.theCamera.ptr[side], 0x18,
+                       scratch + 0x7600);
+
+        if (has("IsEntityTouching3D")) {
+            // Box-reject on the lanes proven by the _w
+            // EntityHasASphereWayOutsideGarage pass (matrix
+            // present, type 2, special col model -1, sphere
+            // count 1), entity far outside the preset box in
+            // both simple-transform and matrix lanes, model
+            // info / col model / col data re-seeded late so no
+            // earlier lane can have overwritten them.
+            unsigned char* ent = g_args[side][0];
+            unsigned char* mi = scratch + 0x3400;
+            unsigned char* cm = scratch + 0x3600;
+            put<void*>(mi, 0, g_vtable);
+            put<void*>(mi, 0x30, cm);
+            put<float>(mi, 0x38, 100.0f); // lodDistance
+            put<float>(cm, 0x0C, 1.0f);   // bound radius lane
+            put<float>(cm, 0x24, 1.0f);   // radius lane
+            put<void*>(cm, 0x30, scratch + 0x3640);
+            put<int16_t>(scratch + 0x3640, 0, 1);
+            put<void*>(scratch + 0x3640, 8, scratch + 0x3660);
+            put<float>(scratch + 0x3660, 0, 0.0f);
+            put<float>(scratch + 0x3660, 4, 0.0f);
+            put<float>(scratch + 0x3660, 8, 0.0f);
+            put<float>(scratch + 0x3660, 0xC, 1.0f);
+            if (modelPtrs[side]) modelPtrs[side][400] = mi;
+            put<int16_t>(ent, 0x32, 400);
+            ent[0x5A] = 2;
+            ent[0x5EF] = 0xFF;
+            put<float>(ent, 0x08, 1000.0f);
+            put<float>(ent, 0x0C, 1000.0f);
+            put<float>(ent, 0x10, 10.0f);
+            seedMatrix(scratch + 0x7680);
+            put<float>(scratch + 0x7680, 0x30, 1000.0f);
+            put<float>(scratch + 0x7680, 0x34, 1000.0f);
+            put<float>(scratch + 0x7680, 0x38, 10.0f);
+            put<void*>(ent, 0x18, scratch + 0x7680);
+        }
+        if (has("RequestObjectsInFrustum")) {
+            // Spawn point is `this` itself (pos/rot/areacode
+            // one object), far clip 50 so the frustum polygon
+            // stays a few sectors around the spawn, view
+            // window from mode 5, sectors/repeat sectors and
+            // extra blocks already zeroed.
+            put<float>(self, 0x20, 10.0f);
+            put<float>(self, 0x24, 20.0f);
+            put<float>(self, 0x28, 3.0f);
+            put<float>(self, 0x2C, 0.0f); // spawnrot
+            put<uint16_t>(self, 0x30, 0x4000);
+            self[0x32] = 0; // areacode
+            if (unsigned char* pp = glob(
+                    "_ZN10CEntryExit13ms_spawnPointE"))
+                put<void*>(pp, 0, self);
+            put<float>(scratch + 0x7900, 0xAC, 50.0f);
+        }
+        if (has("TransitionFinished")) {
+            // Adapter bug fix vs _z: hasThis=1, so the ped arg
+            // is iargs[1]; _z wrote iargs[0] and replaced
+            // `this` with the player ped (flags read from the
+            // ped model lane, normal path into commonTail).
+            // State-2 flag lane as _z intended: return false
+            // before commonTail (commonTail stays unproven).
+            iargs[1] = reinterpret_cast<uint64_t>(ped);
+            put<uint16_t>(self, 0x30, 0x6202);
+            put<uint16_t>(scratch + 0x6E00, 0x30, 0x6202);
+            self[0x32] = 0;
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager17ms_exitEnterStateE"))
+                put<int32_t>(pp, 0, 2);
+            if (g_glob.theCamera.ptr[side])
+                g_glob.theCamera.ptr[side][0x57] = 0;
+        }
+        if (has("SortOutStreamingAndMemory")) {
+            // Sane pos/heading as _z, plus no player ped in
+            // Players[0]: LoadScene then skips
+            // ManageAllPopulation and the player-coors lane
+            // (population lane stays unproven). Zone counts
+            // zeroed broad, building pool empty broad.
+            put<float>(g_args[side][0], 0, 10.0f);
+            put<float>(g_args[side][0], 4, 20.0f);
+            put<float>(g_args[side][0], 8, 3.0f);
+            fargs[0] = 0.0f;
+            if (g_glob.players.ptr[side])
+                put<void*>(g_glob.players.ptr[side], 0, nullptr);
+        }
+        if (has("ResetStuffUponResurrection") ||
+            has("RestorePlayerStuffDuringResurrection")) {
+            // Healthy standing player ped as _z, plus the
+            // broad empty pools / anim groups / camera matrix
+            // for the respawn chain (RemoveBuildingsNotInArea
+            // building pool, RestartNonPartialAnims clump
+            // list, RespawnTail SortOut LoadScene).
+            put<float>(ped, 0x6AC, 100.0f);
+            put<int32_t>(ped, 0x6B4, 0);
+            put<void*>(ped, 0x708, nullptr);
+            ped[0x585] &= static_cast<unsigned char>(~0x01);
+            put<void*>(ped, 0x900, nullptr);
+            if (has("RestorePlayerStuff")) {
+                iargs[0] = reinterpret_cast<uint64_t>(ped);
+                fargs[0] = 10.0f;
+                fargs[1] = 20.0f;
+                fargs[2] = 3.0f;
+                fargs[3] = 0.0f;
+            }
+        }
+        if (has("PhonePickUpCB")) {
+            // pCallBackPed as _z (only if the file-static name
+            // resolves), assoc blend amount at its real lane
+            // +0x30 = 0 (no second blend), hierarchy bound to
+            // the fake hierarchy, phone quiet with no
+            // messages (apMessages packed at +0x0C, nState
+            // +0x48). BlendAnimation runs on the fake assoc
+            // groups / clump data seeded broad.
+            if (unsigned char* pp = glob("_ZL12pCallBackPed"))
+                put<void*>(pp, 0, ped);
+            std::memset(g_args[side][0], 0, 0x100);
+            put<void*>(g_args[side][0], 0, g_vtable);
+            put<void*>(g_args[side][0], 0x28, hier);
+            put<float>(g_args[side][0], 0x30, 0.0f);
+            std::memset(g_args[side][1], 0, 0x100);
+            put<int32_t>(g_args[side][1], 0x48, 7);
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -2409,6 +2708,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             seedMode3(side, iargs, fargs);
             seedMode4(side, iargs, fargs);
             seedMode5(side, iargs, fargs);
+            seedMode6(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -2521,6 +2821,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     }
     if (variant) {
         for (auto& g : savedTarget) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
+        for (auto& g : savedMode6) {
             for (int side = 0; side < 2; ++side) {
                 if (g.p[side] && g.saved[side])
                     std::memcpy(g.p[side], g.saved[side], g.n);
@@ -4717,4 +5024,45 @@ DT_TEST(platform15, plat15_21_cgamelogic_5_z,
 DT_TEST(platform15, plat15_37_freeosw_6_z,
     "_Z13PhonePickUpCBP21CAnimBlendAssociationPv") {
     runEntry(c, kEntries[302], 5);
+}
+
+// ---- Batch63 mode-6 _aa variants (never-pass) ----
+// seedMode6 seeding on top of seedMode5; old non-pass
+// variants stay until an _aa pass is proven on device (then
+// retire them). No _aa for GivePlayerRemoteControlledCar /
+// TryToGenerateCopPed (deep Automobile/CopPed ctors) or
+// CShopping::Init / CRoadBlocks::Init (file fixtures).
+DT_TEST(platform15, plat15_12_cgarage_0_aa,
+    "_ZN7CGarage18IsEntityTouching3DEP7CEntity") {
+    runEntry(c, kEntries[96], 6);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_6_aa,
+    "_ZN10CEntryExit23RequestObjectsInFrustumEv") {
+    runEntry(c, kEntries[158], 6);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_7_aa,
+    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
+    runEntry(c, kEntries[159], 6);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_1_aa,
+    "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
+    runEntry(c, kEntries[169], 6);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_3_aa,
+    "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf") {
+    runEntry(c, kEntries[171], 6);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_5_aa,
+    "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
+    runEntry(c, kEntries[173], 6);
+}
+
+DT_TEST(platform15, plat15_37_freeosw_6_aa,
+    "_Z13PhonePickUpCBP21CAnimBlendAssociationPv") {
+    runEntry(c, kEntries[302], 6);
 }

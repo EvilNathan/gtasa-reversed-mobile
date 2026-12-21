@@ -29,14 +29,14 @@ the original library.
 | Game | 16,157 | 16,157 | **100.00%** |
 | Library / CRT | 2,108 | 2,108 | **100.00%** |
 | **Total** | **18,265** | **18,265** | **100.00%** |
-| Verified on device | 15,864 | 18,265 | 86.86% |
+| Verified on device | 15,890 | 18,265 | 87.00% |
 
 - `reversed` = rewritten from the target binary's disassembly/DWARF,
   original quirks preserved, host-tested, arm64 compile-checked.
 - `verified` = additionally A/B-tested on a real device against the
   original. Started 2026-12-17 with the standalone differential-test APK
   in [device-test/](device-test/README.md): 98 cases, 757k checks,
-  15,864 functions verified so far; the rest is honestly still `reversed`
+  15,890 functions verified so far; the rest is honestly still `reversed`
   (see [device-test/RESULTS.md](device-test/RESULTS.md)).
 - Full generated breakdown: [docs/PROGRESS.md](docs/PROGRESS.md) ·
   every function: [ledger/functions-arm64.csv](ledger/functions-arm64.csv)

@@ -3517,7 +3517,16 @@ DT_TEST(batch3_coremath, batch3_coremath_renderer,
               // pola loaders batch48. Hanya skrip ini
               // (render/visibility sudah lulus).
               virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
-              virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}}); },
+              virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+              // batch63: batch62 crash kedua sisi
+              // last=CALL ScanWorld, want CWorldScan sink
+              // hilang. ScanWorld membaca RwCamera dari
+              // TheCamera+0x930 (Renderer.cpp RwCamera())
+              // lalu farClip+0xAC; field itu tak ter-seed
+              // (nol) -> deref null sebelum sink pertama.
+              // fab4 sudah RwCamera fabrikasi commonSeed
+              // (farClip 300@+0xAC, frame+8=fab4, mat+0x20).
+              gptr("TheCamera", 0x930, 4); },
          [](const std::vector<void*>& f) {
              using V = void (*)(); using VII = void (*)(int, int);
              callClaimVoid("CRenderer::ScanSectorList", f[7], [](void* fn){ reinterpret_cast<VII>(fn)(60, 60); });
@@ -4073,20 +4082,16 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
           "CALL CStreaming::ReadIniFile", "CFileLoader::LoadLine[sink]",
           "CALL CVehicleModelInfo::LoadVehicleColours",
           "CALL CVehicleModelInfo::LoadVehicleUpgrades"}, {}},
-        {"loaders setupcommon+objectdata+cddirectory+mutasi",
+        // batch63: script gabungan dipecah tiga (batch62
+        // 1 fail fabdiff F5+0x6a8 ptr heap beda, F22+
+        // 0x7f98 pola 0x80 orig vs ptr heap rev, +58
+        // kata): split setupcommon/objectdata/
+        // cddirectory melokalisasi penulis arena/alloc
+        // tanpa normalisasi asing global. Seed/baris
+        // sama seperti script gabungan batch58/59.
+        {"loaders setupcommon+mutasi",
          [seed] {
              seed();
-             // batch58: section well-formed. Baris lama
-             // ("col","car","end" / "link","mods","wheel",
-             // "end") malformed: LoadVehicleColours state
-             // col membaca "car" sebagai baris warna lalu
-             // scan '#' tak terbatas ke sampah stack
-             // (quirk orig 0x557F90), konsumsi baris
-             // berikutnya bergeser beda per sisi (batch57
-             // logdiff@71 orig GetModelInfo("link") vs rev
-             // FindFxSystemBP sampah). Format asli
-             // CARCOLS/CARMODS: tiap section ditutup end,
-             // baris warna membawa '#'.
              g_lines = {"col\n", "1 2 3 # red\n", "end\n",
                         "car\n", "modela 1 2\n", "end\n", nullptr,
                         "link\n", "modela modelb\n", "end\n",
@@ -4098,26 +4103,31 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
          [](const std::vector<void*>& f) {
              using V = void (*)();
              callClaimVoid("CVehicleModelInfo::SetupCommonData", f[7], [](void* fn){ reinterpret_cast<V>(fn)(); });
-             // batch59: antrean baris per-file. Satu antrean
-             // bersama membuat selisih konsumsi SetupCommonData
-             // (colours/upgrades/envmaps) menggeser baris
-             // ObjectData beda per sisi (batch58 logdiff@74
-             // orig GetModelInfo("link") vs rev
-             // FindFxSystemBP sampah stack). Baris object.dat
-             // well-formed penuh 24 token, nFxType=0 (baris
-             // lama 13 token: fxName tak terisi sscanf tapi
-             // nFxType=12>=1 -> FindFxSystemBP(garbage)).
+             return std::string("ok");
+         },
+         {"CALL CVehicleModelInfo::SetupCommonData"}, {}},
+        {"loaders objectdata",
+         [seed] {
+             seed();
              g_lines = {"modela 100 100 0.99 0.1 50 0 1 0 0 2 0 0 "
                         "0 0 0 fxname 1 0 0 0 1 0 0\n",
                         nullptr};
-             g_lineIdx = 0;
+         },
+         [](const std::vector<void*>& f) {
              callClaimVoid("CObjectData::Initialise", f[8], [](void* fn){ reinterpret_cast<void (*)(char*, bool)>(fn)((char*)fab(20), true); });
+             return std::string("ok");
+         },
+         {"CALL CObjectData::Initialise"}, {}},
+        {"loaders cddirectory",
+         [seed] { seed(); },
+         [](const std::vector<void*>& f) {
+             using V = void (*)();
              callClaimVoid("CStreaming::LoadCdDirectory#all", f[9], [](void* fn){ reinterpret_cast<V>(fn)(); });
              callClaimVoid("CStreaming::LoadCdDirectory#one", f[10], [](void* fn){ reinterpret_cast<void (*)(const char*, int)>(fn)("models.img", 0); });
              return std::string("ok");
          },
-         {"CALL CVehicleModelInfo::SetupCommonData", "CALL CObjectData::Initialise",
-          "CALL CStreaming::LoadCdDirectory#all", "CALL CStreaming::LoadCdDirectory#one",
+         {"CALL CStreaming::LoadCdDirectory#all",
+          "CALL CStreaming::LoadCdDirectory#one",
           "OS_FileRead[sink]"}, {}},
     };
     runScripts(c, claims, 11, scripts, "loaders");

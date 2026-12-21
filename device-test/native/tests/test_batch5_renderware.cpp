@@ -310,6 +310,11 @@ int callIdx(int sink) {
 int retInt(int sink) { return g_pre.retInt[sink][callIdx(sink)]; }
 bool recActive() { return g_inClaim && !g_inRecorder; }
 template <typename Fn> void invokeClaim(int idx, Fn&& fn) {
+    // Batch63 breadcrumb crash: baris terakhir di logcat
+    // menamai entry+side yang fault (agregat multi-simbol).
+    std::fprintf(stderr, "b63crumb claim=%d side=%d\n", idx,
+                 g_side);
+    std::fflush(stderr);
     bool saved = g_inClaim;
     g_inClaim = true;
     fn(g_claimFn[g_side][idx]);
@@ -341,6 +346,9 @@ void dumpState() {
 }
 void setMutate(int sink, int at, int mode,
                std::function<void(int)> fn) {
+    // Batch63: arm ulang wajib reset; tanpa ini mutasi kedua
+    // dalam satu script tidak pernah terpicu (checkerror mode=2).
+    g_mutated = false;
     g_mutSink = sink;
     g_mutAt = at;
     g_mutMode = mode;
@@ -404,12 +412,24 @@ template <int S> int recIU(uint32_t a) {
 // string), jadi saat perekam tidak aktif wajib perilaku
 // nyata, dan di dalam perekam tidak boleh memanggil
 // PLT yang sama (rekursi/log semu).
+// Batch63: loop manual di bawah bisa diubah compiler jadi
+// panggilan memmove/memcpy PLT (loop-idiom), yang GOT-nya
+// ter-patch ke perekam di libdtrev yang sama -> log semu
+// (buildshader patch: memmove n=1 orig vs n=21 rev). Guard
+// mematikan perekam selama semantik nyata berjalan.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
 size_t realStrlen(const char* s) {
+    RecGuard guard;
     size_t n = 0;
     if (s) while (s[n]) ++n;
     return n;
 }
 char* realStrcpy(char* d, const char* s) {
+    RecGuard guard;
     if (d && s) {
         size_t i = 0;
         while (s[i]) { d[i] = s[i]; ++i; }
@@ -418,6 +438,7 @@ char* realStrcpy(char* d, const char* s) {
     return d;
 }
 char* realStrncat(char* d, const char* s, size_t n) {
+    RecGuard guard;
     if (d && s) {
         size_t i = realStrlen(d), j = 0;
         while (j < n && s[j]) d[i++] = s[j++];
@@ -426,6 +447,7 @@ char* realStrncat(char* d, const char* s, size_t n) {
     return d;
 }
 char* realStrstr(const char* a, const char* b) {
+    RecGuard guard;
     if (!a || !b) return nullptr;
     if (!b[0]) return const_cast<char*>(a);
     for (size_t i = 0; a[i]; ++i) {
@@ -437,6 +459,7 @@ char* realStrstr(const char* a, const char* b) {
 }
 void realMemcpyMove(void* d, const void* s, size_t n,
                     bool move) {
+    RecGuard guard;
     if (!d || !s || !n) return;
     unsigned char* dd = (unsigned char*)d;
     const unsigned char* ss = (const unsigned char*)s;
@@ -559,6 +582,45 @@ void* rec_Malloc(size_t n) {
 }
 template <int S> void* rec_MemcpyMove(void* d, const void* s,
                                        size_t n) {
+    if (!recActive()) {
+        realMemcpyMove(d, s, n, S == kMemmove);
+        return d;
+    }
+    ++g_count[S];
+    realMemcpyMove(d, s, n, S == kMemmove);
+    logSink(S, "d=" + bufTag(d) + ",s=" + bufTag(s) +
+                   ",n=" + num((long long)n));
+    maybeMutate(S);
+    return d;
+}
+
+// Batch63: rev TU fortify memanggil __strcpy_chk/__strncat_chk
+// (dest size diketahui, mis. OutputShaderCode line[512] di
+// ES2Shader.cpp; TERAMATI bl __strcpy_chk/__strncat_chk di
+// libdtrev CheckCompile, orig bl strcpy/strncat). Tanpa alias
+// ini panggilan rev lolos perekam dan log asimetris. Log
+// identik sink polosnya; destlen diabaikan (semantik nyata
+// sama selama tidak overflow, sama seperti orig).
+char* rec_StrcpyChk(char* d, const char* s, size_t) {
+    if (!recActive()) return realStrcpy(d, s);
+    ++g_count[kStrcpy];
+    realStrcpy(d, s);
+    logSink(kStrcpy, "d=" + bufTag(d) + ",s=" + strTag(s));
+    maybeMutate(kStrcpy);
+    return d;
+}
+char* rec_StrncatChk(char* d, const char* s, size_t n, size_t) {
+    if (!recActive()) return realStrncat(d, s, n);
+    ++g_count[kStrncat];
+    realStrncat(d, s, n);
+    logSink(kStrncat, "d=" + bufTag(d) + ",s=" + strTag(s) +
+                          ",n=" + num((long long)n));
+    maybeMutate(kStrncat);
+    return d;
+}
+template <int S>
+void* rec_MemcpyMoveChk(void* d, const void* s, size_t n,
+                        size_t) {
     if (!recActive()) {
         realMemcpyMove(d, s, n, S == kMemmove);
         return d;
@@ -887,6 +949,38 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
     }
+    // Batch63 alias fortify: patch __<sink>_chk di sisi mana pun
+    // yang punya slotnya (orig tidak punya, rev punya), hanya
+    // untuk sink polos yang memang dideklarasikan case ini.
+    {
+        struct ChkAlias { const char* plain; void* rec; };
+        const ChkAlias aliases[] = {
+            {"strcpy", (void*)&rec_StrcpyChk},
+            {"strncat", (void*)&rec_StrncatChk},
+            {"memcpy", (void*)&rec_MemcpyMoveChk<kMemcpy>},
+            {"memmove", (void*)&rec_MemcpyMoveChk<kMemmove>}};
+        for (const ChkAlias& al : aliases) {
+            bool declared = false;
+            for (int i = 0; i < nSink; ++i)
+                if (std::strcmp(sdesc[i].name, al.plain) == 0)
+                    declared = true;
+            if (!declared) continue;
+            std::string chk =
+                std::string("__") + al.plain + "_chk";
+            for (int side = 0; side < 2; ++side) {
+                for (void** slot : findGotSlots(
+                         g_claimFn[side][0], chk.c_str())) {
+                    bool dup = false;
+                    for (auto& patch : s.patches)
+                        if (patch.slot == slot) dup = true;
+                    if (dup) continue;
+                    s.patches.emplace_back();
+                    if (!s.patches.back().apply(slot, al.rec))
+                        ok = false;
+                }
+            }
+        }
+    }
     c.check(ok, stage(6));
     return ok;
 }
@@ -901,6 +995,52 @@ void seedAll(int side) {
         for (size_t j = 0; j < kFabSize; ++j)
             g_fab[side][i][j] =
                 (unsigned char)((j * 13 + i * 41 + 5) & 0xFF);
+}
+
+// Batch63 diag: firstFail terpotong 511 char oleh hash snap
+// sehingga sisi rev tidak pernah terbaca. stripSnap membuang
+// g[... ]f[... ] dari pesan; snapDiff menamai indeks global/fab
+// pertama yang hash-nya beda (state divergen, bukan arg sink).
+std::string stripSnap(const std::string& s) {
+    size_t a = s.find(",g[");
+    if (a == std::string::npos) a = s.find(" g[");
+    if (a == std::string::npos) return s;
+    size_t b = s.rfind(']');
+    std::string tail =
+        (b != std::string::npos && b + 1 < s.size())
+            ? s.substr(b + 1) : "";
+    return s.substr(0, a) + tail;
+}
+std::string snapDiff(const std::string& x, const std::string& y) {
+    auto hashes = [](const std::string& s, const char* tag) {
+        std::vector<std::string> out;
+        size_t a = s.find(tag);
+        if (a == std::string::npos) return out;
+        a += 2;
+        size_t b = s.find(']', a);
+        if (b == std::string::npos) return out;
+        size_t p = a;
+        while (p < b) {
+            size_t q = s.find(',', p);
+            if (q == std::string::npos || q > b) q = b;
+            out.push_back(s.substr(p, q - p));
+            p = q + 1;
+        }
+        return out;
+    };
+    const char* tags[2] = {"g[", "f["};
+    for (int t = 0; t < 2; ++t) {
+        auto hx = hashes(x, tags[t]), hy = hashes(y, tags[t]);
+        size_t n = hx.size() < hy.size() ? hx.size() : hy.size();
+        for (size_t i = 0; i < n; ++i)
+            if (hx[i] != hy[i])
+                return std::string(" snapdiff=") + tags[t][0] +
+                       num((long long)i);
+        if (hx.size() != hy.size())
+            return std::string(" snapdiff=") + tags[t][0] +
+                   num((long long)n) + "len";
+    }
+    return " snapdiff=none";
 }
 
 template <typename Fn>
@@ -929,12 +1069,14 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        std::string lo =
+            i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr =
+            i < logs[1].size() ? logs[1][i] : "<habis>";
         std::string msg =
             std::string(what) + " log beda @" +
-            num((long long)i) + " orig=" +
-            (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" +
-            (i < logs[1].size() ? logs[1][i] : "<habis>");
+            num((long long)i) + " orig=" + stripSnap(lo) +
+            " rev=" + stripSnap(lr) + snapDiff(lo, lr);
         c.check(false, msg.c_str());
         return;
     }
@@ -950,8 +1092,16 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     }
     for (const std::string& w : absent) {
         if (joined.find(w) != std::string::npos) {
+            std::string line;
+            for (const std::string& l : logs[0])
+                if (l.find(w) != std::string::npos) {
+                    line = stripSnap(l);
+                    break;
+                }
+            if (line.size() > 160) line = line.substr(0, 160);
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " @ " + line)
                                .c_str());
             return;
         }

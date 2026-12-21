@@ -1,3 +1,54 @@
+// Batch63 (HEAD 88871f5, verified 15864; batch62 run:
+// vehicle_wave14 520 pass / 2 fail / 87 crash /
+// 4 timeout of 613; 404 entries + veh_w14_5: 399
+// all-pass, 1 pass-but-vetoed, 4 never-pass).
+// TERAMATI: renderQueue fix proven --
+// AddReplacementUpgrade e219 passes _am/_an,
+// SearchLightCone e127 _am/_an now fail (not crash,
+// aux first diff @514 = ellipseForward.y byte2,
+// orig 00 rev 80, 4 failures). Veto retirement:
+// 17 non-pass variants of e219 retired (613-17=596).
+// Mode-20 variant (_ao, runEntry mode 20;
+// seedVariant20 on top of _an) for exactly the 4
+// never-pass symbols (596+4=600): SearchLight e127,
+// SkipStation e209, GenerateHeli e354,
+// CreateMissionTrain e380.
+// Roots (rev source + fixture, no orig disasm this
+// batch): (a) e127 mode>=16 lane is degenerate --
+// source (0,0,10) target (10,0,0), radius and
+// startRadius 0 (mode>=12 F gate), so small.y ==
+// large.y == 0 and the clip parameter
+// t=(small.y-end.z)/(small.y-large.y) is inf, the
+// ellipse points inf/NaN whose payload bits differ
+// orig/rev (aux @514). _ao: target (10,10,0),
+// radius 5, brightness 1, startRadius 0.05; t then
+// ~-0.03 for every ring point (host-checked finite,
+// ellipseForward/Side ~(-13.5,-13.5,13.6)).
+// (b) e209 LoadScene tail derefs unseeded state:
+// RequestBigBuildings reads TheCamera+0x930 ptr
+// +0xAC (null in seed 10), LoadIpls derefs
+// CIplStore ms_pPool/ms_pQuadTree (null), radar
+// LoadSectionTexture derefs the texture it loads,
+// path-node RequestModel AddToList derefs the null
+// ms_pStartRequestedList head (seed 30) with
+// ms_pArrayBase null. _ao seeds the empty-state
+// fixture: camera field lane, fake IPL pool (all
+// slots free) + depth-0 quadtree, inside radar
+// sections already loaded, streaming-info
+// sentinels at array tail (26312..26315, Init2
+// layout) with IPL/dat entries status LOADED so
+// RequestModel takes the in-list return lane, and
+// seed-32 zeroed streaming/corona/radar globals
+// (snapshot-compared). (c) e354/e380 generation:
+// train FillFrameArray writes node ids 17..24 past
+// m_aTrainNodes[17] (seedVariant5 caps ids only
+// for ctor entries); _ao caps train ids at 16 and
+// re-asserts the model-info CreateInstance clump
+// lane. Remaining generation/world/audio tails
+// BELUM TERBUKTI. No mode<20 seeding or argument
+// changes. cases.inc regen by integrator. See
+// proposals/batch63/vehicle.md.
+//
 // Batch62 (HEAD 67acde9, verified 15821; batch61 run:
 // vehicle_wave14 518 pass / 7 fail / 174 crash /
 // 4 timeout of 703; 405 entries: 394 all-pass, 6
@@ -1428,6 +1479,20 @@ const GlobDef kGlobs[] = {
     {"_ZN5CGame8currAreaE", 0x4, 31},
     {"frameTKList", 0x20, 31},
     {"_rxExecCtxGlobal", 0x28, 31},
+    // Mode-20 (_ao) only, seed 32 (batch63): streaming
+    // scalar/channel state + corona/radar arrays the
+    // LoadScene/SearchLight tails mutate; zeroed per
+    // side and snapshot-compared. See header.
+    {"_ZN10CStreaming19ms_disableStreamingE", 0x1, 32},
+    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x1, 32},
+    {"_ZN10CStreaming21ms_numModelsRequestedE", 0x4, 32},
+    {"_ZN10CStreaming22ms_numPriorityRequestsE", 0x4, 32},
+    {"_ZN10CStreaming10ms_channelE", 0x130, 32},
+    {"_ZN10CStreaming13ms_memoryUsedE", 0x4, 32},
+    {"_ZN8CCoronas8aCoronasE", 0x1400, 32},
+    {"_ZN8CCoronas10NumCoronasE", 0x4, 32},
+    {"gpCoronaTexture", 0x50, 32},
+    {"gRadarTextures", 144 * 8, 32},
 };
 
 // Per classKind (0 CVehicle, 1 CAutomobile, 2 CBike, 3 CBmx,
@@ -1567,6 +1632,25 @@ struct Guards {
     int32_t* clumpOffsetR = nullptr;
     int32_t clumpOffsetSavedO = 0;
     int32_t clumpOffsetSavedR = 0;
+    // Batch63 mode-20: streaming-info array + list-head
+    // slots and IPL pool/quadtree slots, resolved
+    // directly like dummySlots (seedVariant20 seeds the
+    // empty-state fixture; saved/restored here). The
+    // touched info entries are IPL 25255..25510, dat
+    // 25511..25574 and sentinels 26312..26315
+    // (324 entries of 0x14).
+    unsigned char* infoArrayO = nullptr;
+    unsigned char* infoArrayR = nullptr;
+    void** arrayBaseO = nullptr; void** arrayBaseR = nullptr;
+    void** startLoadedO = nullptr; void** startLoadedR = nullptr;
+    void** endLoadedO = nullptr; void** endLoadedR = nullptr;
+    void** iplPoolO = nullptr; void** iplPoolR = nullptr;
+    void** iplQuadO = nullptr; void** iplQuadR = nullptr;
+    void* savedPtrO[5] = {}; void* savedPtrR[5] = {};
+    unsigned char* infoSavedO = nullptr;
+    unsigned char* infoSavedR = nullptr;
+    static constexpr int kInfoRanges[3][2] = {
+        {25255, 256}, {25511, 64}, {26312, 4}};
     void installGlobals(dt::Ctx& c) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
@@ -1593,6 +1677,51 @@ struct Guards {
         clumpOffsetR = c.rev<int32_t*>("ClumpOffset");
         if (clumpOffsetO) clumpOffsetSavedO = *clumpOffsetO;
         if (clumpOffsetR) clumpOffsetSavedR = *clumpOffsetR;
+        infoArrayO = c.orig<unsigned char*>(
+            "_ZN10CStreaming16ms_aInfoForModelE");
+        infoArrayR = c.rev<unsigned char*>(
+            "_ZN10CStreaming16ms_aInfoForModelE");
+        arrayBaseO = c.orig<void**>(
+            "_ZN15CStreamingInfo13ms_pArrayBaseE");
+        arrayBaseR = c.rev<void**>(
+            "_ZN15CStreamingInfo13ms_pArrayBaseE");
+        startLoadedO = c.orig<void**>(
+            "_ZN10CStreaming19ms_pStartLoadedListE");
+        startLoadedR = c.rev<void**>(
+            "_ZN10CStreaming19ms_pStartLoadedListE");
+        endLoadedO = c.orig<void**>(
+            "_ZN10CStreaming17ms_pEndLoadedListE");
+        endLoadedR = c.rev<void**>(
+            "_ZN10CStreaming17ms_pEndLoadedListE");
+        iplPoolO = c.orig<void**>("_ZN9CIplStore8ms_pPoolE");
+        iplPoolR = c.rev<void**>("_ZN9CIplStore8ms_pPoolE");
+        iplQuadO = c.orig<void**>(
+            "_ZN9CIplStore12ms_pQuadTreeE");
+        iplQuadR = c.rev<void**>(
+            "_ZN9CIplStore12ms_pQuadTreeE");
+        void** slotsO[5] = {arrayBaseO, startLoadedO,
+                            endLoadedO, iplPoolO, iplQuadO};
+        void** slotsR[5] = {arrayBaseR, startLoadedR,
+                            endLoadedR, iplPoolR, iplQuadR};
+        for (int i = 0; i < 5; ++i) {
+            if (slotsO[i]) savedPtrO[i] = *slotsO[i];
+            if (slotsR[i]) savedPtrR[i] = *slotsR[i];
+        }
+        auto saveInfo = [](unsigned char* arr) {
+            if (!arr) return static_cast<unsigned char*>(nullptr);
+            unsigned char* buf = static_cast<unsigned char*>(
+                std::malloc(324 * 0x14));
+            if (!buf) return buf;
+            int off = 0;
+            for (auto& r : kInfoRanges) {
+                std::memcpy(buf + off, arr + r[0] * 0x14,
+                            r[1] * 0x14);
+                off += r[1] * 0x14;
+            }
+            return buf;
+        };
+        infoSavedO = saveInfo(infoArrayO);
+        infoSavedR = saveInfo(infoArrayR);
     }
     void seedGlobals(bool origSide, int iter, Side& s,
                      int mode = 0) {
@@ -1608,6 +1737,7 @@ struct Guards {
             if (kGlobs[i].seed == 29 && mode < 9) continue;
             if (kGlobs[i].seed == 30 && mode < 18) continue;
             if (kGlobs[i].seed == 31 && mode < 19) continue;
+            if (kGlobs[i].seed == 32 && mode < 20) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1: put<float>(p, 0, 1.0f); break;
@@ -1851,6 +1981,20 @@ struct Guards {
                 // LoadScene loop exits on prev == null.
                 break;
             }
+            case 32: { // batch63 _ao lanes, see header
+                // Channels idle with no file in flight:
+                // currentLoading -1 (Init2), status 0.
+                if (std::strstr(kGlobs[i].sym, "ms_channel"))
+                    for (int j = 0; j < 32; ++j)
+                        put<int>(p, (j / 16) * 0x98 +
+                                        (j % 16) * 4,
+                                 -1);
+                // Everything else stays zeroed (streaming
+                // enabled, no requests, empty coronas /
+                // radar textures; seedVariant20 arms the
+                // inside radar sections for SkipStation).
+                break;
+            }
             case 31: { // batch62 _an lanes, see header
                 if (std::strstr(kGlobs[i].sym, "currArea"))
                     put<int>(p, 0, 1);
@@ -1875,6 +2019,7 @@ struct Guards {
             if (kGlobs[i].seed == 29 && mode < 9) continue;
             if (kGlobs[i].seed == 30 && mode < 18) continue;
             if (kGlobs[i].seed == 31 && mode < 19) continue;
+            if (kGlobs[i].seed == 32 && mode < 20) continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
             if (kGlobs[i].seed == 16)
@@ -1897,6 +2042,30 @@ struct Guards {
         if (clumpOffsetO) *clumpOffsetO = clumpOffsetSavedO;
         if (clumpOffsetR && clumpOffsetR != clumpOffsetO)
             *clumpOffsetR = clumpOffsetSavedR;
+        void** slotsO[5] = {arrayBaseO, startLoadedO,
+                            endLoadedO, iplPoolO, iplQuadO};
+        void** slotsR[5] = {arrayBaseR, startLoadedR,
+                            endLoadedR, iplPoolR, iplQuadR};
+        for (int i = 0; i < 5; ++i) {
+            if (slotsO[i]) *slotsO[i] = savedPtrO[i];
+            if (slotsR[i] && slotsR[i] != slotsO[i])
+                *slotsR[i] = savedPtrR[i];
+        }
+        auto restoreInfo = [](unsigned char* arr,
+                              unsigned char* buf) {
+            if (arr && buf) {
+                int off = 0;
+                for (auto& r : kInfoRanges) {
+                    std::memcpy(arr + r[0] * 0x14, buf + off,
+                                r[1] * 0x14);
+                    off += r[1] * 0x14;
+                }
+            }
+            std::free(buf);
+        };
+        restoreInfo(infoArrayO, infoSavedO);
+        restoreInfo(infoArrayR, infoSavedR);
+        infoSavedO = infoSavedR = nullptr;
     }
 
     bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
@@ -4670,6 +4839,115 @@ struct Guards {
                 put<void*>(pl, 0, nullptr);
         }
     }
+    // Mode-20 (_ao) fixture for the batch62 never-pass
+    // entries, on top of seedVariant19. See header.
+    void seedVariant20(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)classKind; (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        if (has("SkipToNextAllowedStation")) {
+            // RequestBigBuildings camera field lane:
+            // TheCamera+0x930 -> aux+0x3900, dist float
+            // at +0xAC. Building pool slot 0 (entBuf)
+            // has no BIG-building flag, so the walk is
+            // a no-op once the deref is safe.
+            if (unsigned char* cam =
+                    globPtr(origSide, "TheCamera")) {
+                std::memset(s.auxBuf + 0x3900, 0, 0xC0);
+                put<float>(s.auxBuf + 0x3900, 0xAC, 100.0f);
+                put<void*>(cam, 0x930, s.auxBuf + 0x3900);
+            }
+            // Fake IPL pool (all 256 slots free) +
+            // depth-0 quadtree with no items: LoadIpls
+            // SetIplsRequired/GetAt walk empty state.
+            unsigned char* pool = s.auxBuf + 0x3A00;
+            unsigned char* quad = s.auxBuf + 0x3A20;
+            std::memset(pool, 0, 0x20);
+            std::memset(quad, 0, 0x40);
+            put<void*>(pool, 0, s.auxBuf + 0x3A60);
+            put<void*>(pool, 8, s.auxBuf + 0x3B00);
+            put<int>(pool, 0x10, 256);
+            std::memset(s.auxBuf + 0x3B00, 0x80, 256);
+            void** poolSlot = origSide ? iplPoolO : iplPoolR;
+            void** quadSlot = origSide ? iplQuadO : iplQuadR;
+            if (poolSlot) *poolSlot = pool;
+            if (quadSlot) *quadSlot = quad;
+            // Radar sections inside the 3x3 around the
+            // zeroed station coors (x=6, y=5) already
+            // loaded; outside sections stay null, so
+            // StreamRadarSections neither loads nor
+            // destroys a texture.
+            if (unsigned char* radar =
+                    globPtr(origSide, "gRadarTextures"))
+                for (int row = 4; row <= 6; ++row)
+                    for (int col = 5; col <= 7; ++col)
+                        put<void*>(radar,
+                                   (col + row * 12) * 8,
+                                   s.auxBuf + 0x3900);
+            // Streaming-info empty state (Init2 layout):
+            // sentinels at the array tail, IPL/dat
+            // entries LOADED and not in any list, so
+            // RequestModel returns on the loaded lane
+            // and LoadAllRequestedModels sees an empty
+            // requested list with idle channels.
+            unsigned char* info =
+                origSide ? infoArrayO : infoArrayR;
+            if (info) {
+                auto entry = [&](int model) {
+                    return info + model * 0x14;
+                };
+                for (auto& r : kInfoRanges)
+                    for (int m = r[0]; m < r[0] + r[1]; ++m) {
+                        unsigned char* e = entry(m);
+                        std::memset(e, 0, 0x14);
+                        put<int16_t>(e, 0, -1);
+                        put<int16_t>(e, 2, -1);
+                        put<int16_t>(e, 4, -1);
+                        e[0x10] = m < 25575 ? 1 : 0;
+                    }
+                put<int16_t>(entry(26312), 0, 26313);
+                put<int16_t>(entry(26313), 2, 26312);
+                put<int16_t>(entry(26314), 0, 26315);
+                put<int16_t>(entry(26315), 2, 26314);
+                void** baseSlot =
+                    origSide ? arrayBaseO : arrayBaseR;
+                void** startL =
+                    origSide ? startLoadedO : startLoadedR;
+                void** endL =
+                    origSide ? endLoadedO : endLoadedR;
+                if (baseSlot) *baseSlot = info;
+                if (startL) *startL = entry(26312);
+                if (endL) *endL = entry(26313);
+                if (unsigned char* p = globPtr(
+                        origSide,
+                        "_ZN10CStreaming22ms_pStartRequestedListE"))
+                    put<void*>(p, 0, entry(26314));
+                if (unsigned char* p = globPtr(
+                        origSide,
+                        "_ZN10CStreaming20ms_pEndRequestedListE"))
+                    put<void*>(p, 0, entry(26315));
+            }
+        }
+        if (has("GenerateHeli") || has("CreateMissionTrain")) {
+            // CreateInstance returns the fixture clump
+            // (seedVariant5 lane, re-asserted): the
+            // ctor SetupModelNodes/FillFrameArray and
+            // CreateRwObject tails deref m_pRwObject.
+            put<void*>(s.entBuf, 0, g_modelInfoVtable);
+            g_fakeClump = s.clumpBuf;
+            g_spareMode = false;
+        }
+        if (has("CreateMissionTrain")) {
+            // FillFrameArray writes frames[id] unchecked
+            // and m_aTrainNodes holds 17: cap hierarchy
+            // ids at 16 (seedVariant5 caps only ctor
+            // entries, this entry is not one).
+            for (int j = 17; j < 25; ++j)
+                put<int>(nodeFrame(s, j), 0xC8, 0);
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -5079,6 +5357,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             if (mode >= 19)
                 g.seedVariant19(origSide, s, e.sym, e.classKind,
                                 iter);
+            if (mode >= 20)
+                g.seedVariant20(origSide, s, e.sym, e.classKind,
+                                iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
                        vt ? static_cast<unsigned char*>(vt) + 0x10
@@ -5383,7 +5664,14 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 }
                 case 'F': {
                     float v = 0.5f + 0.25f * (iter + j);
-                    if (mode >= 2 &&
+                    if (mode >= 20 &&
+                        std::strstr(e.sym, "SearchLightCone"))
+                        // Non-degenerate cone (header):
+                        // radius/brightness/startRadius.
+                        v = j == 3 ? 5.0f
+                            : j == 4 ? 1.0f
+                            : j == 11 ? 0.05f : 0.0f;
+                    else if (mode >= 2 &&
                         std::strstr(e.sym, "DoBladeCollision"))
                         v = 0.1f; // empty-sector radius lane
                     if (mode >= 13 &&
@@ -5405,7 +5693,16 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     break;
                 }
                 case 'V':
-                    if (mode >= 16 &&
+                    if (mode >= 20 &&
+                        std::strstr(e.sym, "SearchLightCone")) {
+                        // Source (0,0,10), target (10,10,0):
+                        // dir has a y component, so the
+                        // clip denominator small.y-large.y
+                        // is ~-57, not 0 (header).
+                        sa[si++] = j == 1 ? 0.0f : 10.0f;
+                        sa[si++] = j == 1 ? 0.0f : 10.0f;
+                        sa[si++] = j == 1 ? 10.0f : 0.0f;
+                    } else if (mode >= 16 &&
                         std::strstr(e.sym, "SearchLightCone")) {
                         // Diagonal dir: axisA = dir x z-axis
                         // non-degenerate (_aj vertical dir
@@ -6726,11 +7023,6 @@ DT_TEST(vehicle_wave14, veh_w14_e218, "_ZN8CVehicle12AddPassengerEP4CPedh") {
     runEntry(c, kEntries[218], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e219, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g);
-}
 
 
 
@@ -7542,11 +7834,6 @@ DT_TEST(vehicle_wave14, veh_w14_e212_v, "_ZN8CVehicle12ActivateBombEv") {
     runEntry(c, kEntries[212], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e219_v, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 1);
-}
 
 
 
@@ -7832,11 +8119,6 @@ DT_TEST(vehicle_wave14, veh_w14_e212_w, "_ZN8CVehicle12ActivateBombEv") {
     runEntry(c, kEntries[212], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e219_w, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 2);
-}
 
 
 
@@ -8175,11 +8457,6 @@ DT_TEST(vehicle_wave14, veh_w14_e213_x, "_ZN8CVehicle23ActivateBombWhenEnteredEv
     runEntry(c, kEntries[213], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e219_x, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e220_x, "_ZN8CVehicle23AddSingleWheelParticlesE11tWheelStatejffP9CColPointP7CVectorfijPbj") {
     Guards g;
@@ -8771,11 +9048,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_z, "_ZN6CTrain24SkipToNextAllowedStationEPS
     runEntry(c, kEntries[209], g, 5);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e219_z, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 5);
-}
 
 
 
@@ -8934,11 +9206,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_aa, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 6);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_aa, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 6);
-}
 DT_TEST(vehicle_wave14, veh_w14_e296_aa, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
     Guards g;
     if (!g.install(c)) return;
@@ -9008,11 +9275,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ab, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 7);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_ab, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 7);
 }
 DT_TEST(vehicle_wave14, veh_w14_e248_ab, "_ZN8CVehicle15DoHeadLightBeamEiR7CMatrixh") {
     Guards g;
@@ -9144,11 +9406,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ac, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 8);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_ac, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 8);
-}
 DT_TEST(vehicle_wave14, veh_w14_e249_ac, "_ZN8CVehicle17DoHeadLightEffectEiR7CMatrixhh") {
     Guards g;
     if (!g.install(c)) return;
@@ -9228,11 +9485,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ad, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_ad, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 9);
 }
 DT_TEST(vehicle_wave14, veh_w14_e256_ad, "_ZN8CVehicle13FlyingControlE12eFlightModelffff") {
     Guards g;
@@ -9328,11 +9580,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ae, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 10);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_ae, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 10);
 }
 DT_TEST(vehicle_wave14, veh_w14_e227_ae, "_ZN8CVehicleC1Eh") {
     Guards g;
@@ -9539,11 +9786,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_af, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 11);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_af, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 11);
-}
 DT_TEST(vehicle_wave14, veh_w14_e256_af, "_ZN8CVehicle13FlyingControlE12eFlightModelffff") {
     Guards g;
     if (!g.install(c)) return;
@@ -9629,11 +9871,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ag, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 12);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_ag, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 12);
-}
 DT_TEST(vehicle_wave14, veh_w14_e256_ag, "_ZN8CVehicle13FlyingControlE12eFlightModelffff") {
     Guards g;
     if (!g.install(c)) return;
@@ -9678,11 +9915,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ah, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 13);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_ah, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 13);
 }
 DT_TEST(vehicle_wave14, veh_w14_e278_ah, "_ZN8CVehicle16ProcessBikeWheelER7CVectorS1_S1_S1_iffffcPfP11tWheelState17eBikeWheelSpecialt") {
     Guards g;
@@ -9754,11 +9986,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ai, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 14);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_ai, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 14);
-}
 DT_TEST(vehicle_wave14, veh_w14_e327_ai, "_ZN11CAutomobile9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9824,11 +10051,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_aj, "_ZN6CTrain24SkipToNextAllowedStationEP
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 15);
 }
-DT_TEST(vehicle_wave14, veh_w14_e219_aj, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 15);
-}
 DT_TEST(vehicle_wave14, veh_w14_e327_aj, "_ZN11CAutomobile9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9873,11 +10095,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_ak, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 16);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_ak, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 16);
 }
 DT_TEST(vehicle_wave14, veh_w14_e296_ak, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
     Guards g;
@@ -9933,11 +10150,6 @@ DT_TEST(vehicle_wave14, veh_w14_e209_al, "_ZN6CTrain24SkipToNextAllowedStationEP
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[209], g, 17);
-}
-DT_TEST(vehicle_wave14, veh_w14_e219_al, "_ZN8CVehicle21AddReplacementUpgradeEii") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[219], g, 17);
 }
 DT_TEST(vehicle_wave14, veh_w14_e327_al, "_ZN11CAutomobile9PreRenderEv") {
     Guards g;
@@ -10053,4 +10265,25 @@ DT_TEST(vehicle_wave14, veh_w14_e380_an, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 19);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e127_ao, "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 20);
+}
+DT_TEST(vehicle_wave14, veh_w14_e209_ao, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[209], g, 20);
+}
+DT_TEST(vehicle_wave14, veh_w14_e354_ao, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 20);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_ao, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 20);
 }

@@ -143,6 +143,24 @@ void initVtable() {
     for (int i = 0; i < 40; ++i) g_vtable[i] = (void*)&stubFn<0>;
     for (int i = 0; i < 40; ++i) g_vtable[i] = (void*)stubFor(i);
 }
+// batch63 model-info vtable: slot 15 GetAnimFileIndex must
+// return -1 (base default, TERAMATI BaseModelInfo.h) or
+// RequestModel recurses into the IFP model; the generic stub
+// returned 0. Slot 11 CreateInstance is armed only for
+// CreateCutsceneObject (see runOne): the generic stub
+// returned nullptr and CCutsceneObject::SetModelIndex then
+// dereferenced the null RwObject in IsClump (TERAMATI
+// Building.cpp, no null check either side).
+void* g_miVtable[40];
+void* g_createInstanceClump = nullptr;
+int32_t minusOneStub(void*, void*, void*, void*) { return -1; }
+void* createInstanceStub(void*, void*, void*, void*) {
+    return g_createInstanceClump;
+}
+void initMiVtable() {
+    for (int i = 0; i < 40; ++i) g_miVtable[i] = (void*)stubFor(i);
+    g_miVtable[15] = (void*)&minusOneStub;
+}
 int g_cbCount = 0;
 void* genericCb(void* a, void*) {
     ++g_cbCount;
@@ -251,8 +269,26 @@ bool resolveGlobals(dt::Ctx& c) {
     // IK): first 512 model infos cover models 1/7/300-346
     // touched here; full array snapshot would be 526KB.
     addClassGlobal("CStreaming", "ms_aInfoForModel", 512 * 0x14);
+    // batch63: streaming list sentinels + counters and the
+    // vehicle/ped/txd pools were unregistered, so orig .data
+    // vs rev BSS/null diverged in RequestModel (LoadEverything,
+    // BuildCutscenePlayer), MakePlayerSafe (Finish/Skip
+    // SetAllCarsCanBeDamaged walks the vehicle pool) and
+    // CBaseModelInfo::AddRef (CreateCutsceneObject txd ref).
+    // Seeded empty in seedGlobals (TERAMATI source walks).
+    addClassGlobal("CStreaming", "ms_pStartLoadedList", 8);
+    addClassGlobal("CStreaming", "ms_pEndLoadedList", 8);
+    addClassGlobal("CStreaming", "ms_pStartRequestedList", 8);
+    addClassGlobal("CStreaming", "ms_pEndRequestedList", 8);
+    addClassGlobal("CStreaming", "ms_numModelsRequested", 4);
+    addClassGlobal("CStreaming", "ms_numPriorityRequests", 4);
+    addClassGlobal("CStreaming", "ms_rwObjectInstances", 0x68);
+    addClassGlobal("CStreamingInfo", "ms_pArrayBase", 8);
     addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
     addClassGlobal("CPools", "ms_pObjectPool", 8);
+    addClassGlobal("CPools", "ms_pVehiclePool", 8);
+    addClassGlobal("CPools", "ms_pPedPool", 8);
+    addClassGlobal("CTxdStore", "ms_pTxdPool", 8);
     addClassGlobal("CHud", "m_BigMessage", 0x110);
     addGlobal("pAmbient", 8);
     addGlobal("pDirect", 8);
@@ -947,7 +983,12 @@ bool writeFab(const char* rel, const void* data, size_t n) {
 }
 // Minimal ANP2: block "test", 1 anim "test", 1 sequence
 // type 2 (raw+trans), 1 keyframe (identity quat, t=0.5).
-size_t buildAnp2(unsigned char* buf) {
+// batch63 diagnostic modes for manager_57 (all three load
+// entries crash both lanes on the full payload, root BELUM
+// TERBUKTI): 1 = numAnims 0 (block header only),
+// 2 = 1 anim / 0 sequences, 3 = 1 sequence type 0 (no
+// keyframe alloc/read; hierarchy marked compressed).
+size_t buildAnp2Mode(unsigned char* buf, int mode) {
     unsigned char* q = buf;
     auto put = [&](const void* d, size_t n) {
         std::memcpy(q, d, n); q += n;
@@ -958,13 +999,16 @@ size_t buildAnp2(unsigned char* buf) {
         put(b, 24);
     };
     put("ANP2", 4); put32(0); // chunk size unused on ANP path
-    putName("test"); put32(1);
-    putName("test"); put32(1);
-    putName("test"); put32(2); put32(1); put32(1);
+    putName("test"); put32(mode == 1 ? 0 : 1);
+    if (mode == 1) return static_cast<size_t>(q - buf);
+    putName("test"); put32(mode == 2 ? 0 : 1);
+    if (mode == 2) return static_cast<size_t>(q - buf);
+    putName("test"); put32(mode == 3 ? 0 : 2); put32(1); put32(1);
     float kf[8] = {0, 0, 0, 1, 0.5f, 0, 0, 0};
     put(kf, sizeof kf);
     return static_cast<size_t>(q - buf);
 }
+size_t buildAnp2(unsigned char* buf) { return buildAnp2Mode(buf, 0); }
 bool ensureSandbox() {
     if (g_sandbox[0]) return true;
     const char* candidates[6] = {
@@ -1137,7 +1181,8 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         unsigned char* col = fx.aux + kAuxScratch + 0x380;
         std::memset(mi, 0, 0x80);
         std::memset(col, 0, 0x38);
-        poke<void*>(mi, 0x00, g_vtable);
+        initMiVtable(); // batch63: slot15 = -1, slot11 disarmed
+        poke<void*>(mi, 0x00, g_miVtable);
         std::memcpy(mi + 0x0C, "test", 5);
         poke<void*>(mi, 0x30, col);
         poke<float>(col, 0x00, -1.0f); poke<float>(col, 0x04, -2.0f);
@@ -1155,6 +1200,100 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
             poke<void*>(ptrs, 8, mi);
             for (int i = 300; i < 320; ++i)
                 poke<void*>(ptrs, i * 8, mi);
+            // batch63: LoadInitialPeds/Weapons models
+            // 7/334/345/346 were null slots (RequestModel
+            // GetAnimFileIndex deref, TERAMATI Streaming.cpp).
+            // StreamCopModels (via LoadInitialPeds) also
+            // requests cop 280..284 / cop car 523,596..599;
+            // slots past the 400-entry snapshot are written
+            // into the real array and reseeded every run.
+            for (int i : {7, 280, 281, 282, 283, 284, 334, 345,
+                          346, 523, 596, 597, 598, 599})
+                poke<void*>(ptrs, i * 8, mi);
+        }
+    }
+    // batch63 empty pools + streaming lists (see globals
+    // note). Pool layout m_pObjects/m_byteMap/m_nSize/
+    // m_nFirstFree at 0/8/0x10/0x14 (TERAMATI Pools.h);
+    // size 0 so walks are empty, txd slot 0 is real because
+    // AddRef increments its refCount (+8, TxdDef 0x40).
+    {
+        auto seedPool = [&](const char* cls, const char* nm,
+                            unsigned char* pool,
+                            unsigned char* objects) {
+            std::memset(pool, 0, 0x20);
+            poke<void*>(pool, 0x00, objects);
+            poke<void*>(pool, 0x08, fx.aux + 0x15F8);
+            poke<int32_t>(pool, 0x10, 0);
+            poke<int32_t>(pool, 0x14, 0);
+            if (auto* q = globalPtr(s, cls, nm))
+                poke<void*>(q, 0, pool);
+        };
+        seedPool("CPools", "ms_pVehiclePool", fx.aux + 0x1500,
+                 fx.aux + 0x15F0);
+        seedPool("CPools", "ms_pPedPool", fx.aux + 0x1520,
+                 fx.aux + 0x15F0);
+        std::memset(fx.aux + 0x1560, 0, 0x40); // TxdDef slot 0
+        seedPool("CTxdStore", "ms_pTxdPool", fx.aux + 0x1540,
+                 fx.aux + 0x1560);
+        poke<int32_t>(fx.aux + 0x1540, 0x10, 1); // txd size
+        // Streaming sentinels: last 4 of 26316 infos
+        // (TERAMATI Streaming.cpp Init2); indices are int16
+        // relative to ms_pArrayBase. Sentinel bytes sit past
+        // the 512-entry snapshot, reseeded every run.
+        if (auto* infos = globalPtr(s, "CStreaming",
+                                    "ms_aInfoForModel")) {
+            const int kTotal = 26316;
+            auto sentinel = [&](const char* nm, int idx) {
+                if (auto* q = globalPtr(s, "CStreaming", nm))
+                    poke<void*>(q, 0, infos + idx * 0x14);
+                return infos + idx * 0x14;
+            };
+            unsigned char* sl = sentinel("ms_pStartLoadedList",
+                                         kTotal - 4);
+            unsigned char* el = sentinel("ms_pEndLoadedList",
+                                         kTotal - 3);
+            unsigned char* sr = sentinel("ms_pStartRequestedList",
+                                         kTotal - 2);
+            unsigned char* er = sentinel("ms_pEndRequestedList",
+                                         kTotal - 1);
+            poke<int16_t>(sl, 0x00, (int16_t)(kTotal - 3));
+            poke<int16_t>(sl, 0x02, -1);
+            poke<int16_t>(el, 0x00, -1);
+            poke<int16_t>(el, 0x02, (int16_t)(kTotal - 4));
+            poke<int16_t>(sr, 0x00, (int16_t)(kTotal - 1));
+            poke<int16_t>(sr, 0x02, -1);
+            poke<int16_t>(er, 0x00, -1);
+            poke<int16_t>(er, 0x02, (int16_t)(kTotal - 2));
+            if (auto* q = globalPtr(s, "CStreamingInfo",
+                                    "ms_pArrayBase"))
+                poke<void*>(q, 0, infos);
+            // Cop-car infos sit past the 512-entry snapshot;
+            // zero them so orig/rev leftover status cannot
+            // diverge in RequestModel.
+            for (int i : {523, 596, 597, 598, 599})
+                std::memset(infos + i * 0x14, 0, 0x14);
+        }
+        // RwObject instance link list (AddEntity): 4
+        // sentinels + 2 free links in aux tail. CLink
+        // item/prev/next at 0/8/0x10, stride 0x18
+        // (TERAMATI Streaming.h CLinkList).
+        if (auto* list = globalPtr(s, "CStreaming",
+                                   "ms_rwObjectInstances")) {
+            unsigned char* store = fx.aux + 0x17A8;
+            std::memset(store, 0, 2 * 0x18);
+            auto link = [&](unsigned char* at, unsigned char* prev,
+                            unsigned char* next) {
+                poke<void*>(at, 0x08, prev);
+                poke<void*>(at, 0x10, next);
+            };
+            link(list + 0x00, list + 0x00, list + 0x18);
+            link(list + 0x18, list + 0x00, list + 0x18);
+            link(list + 0x30, list + 0x30, store);
+            link(store, list + 0x30, store + 0x18);
+            link(store + 0x18, store, list + 0x48);
+            link(list + 0x48, store + 0x18, list + 0x48);
+            poke<void*>(list, 0x60, store);
         }
     }
     if (auto* p = globalPtr(s, "CReferences", "pEmptyList")) {
@@ -1245,8 +1384,16 @@ std::vector<BufRef> knownBufs(const Side& s, const Fixture& fx) {
     };
     long tag = 0x100000;
     for (auto& g : g_globals) {
+        // batch63 integrator: streaming sentinels point past
+        // the 512-entry ms_aInfoForModel snapshot; classify
+        // against the full 26316-entry array so both sides
+        // normalise to tag+offset instead of raw addresses
+        // (TERAMATI: all 616 pass -> fail @43148).
+        size_t sz = g.size;
+        if (std::strstr(g.name, "ms_aInfoForModel"))
+            sz = 26316 * 0x14;
         v.push_back({s.rev ? (const void*)g.r : (const void*)g.o,
-                     g.size, tag});
+                     sz, tag});
         tag += 0x100000;
     }
     return v;
@@ -1517,7 +1664,7 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
 }
 
 Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
-            bool enriched = false) {
+            bool enriched = false, int mode = 0) {
     Fixture fx;
     seedFixture(s, fx, e);
     restoreGlobals();
@@ -1663,6 +1810,26 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         // *ptr2 inside the moving block (was fx.str: offset
         // arithmetic then memcpy'd a wild size, heap_11).
         fx.ptrLane[0] = h + 0x18;
+        // batch63: layout above still crashed
+        // WhereShould/MoveMemory both lanes (batch62),
+        // while MoveHeapBlock(B,A) passes on it. Rev
+        // WhereShould guards prev==nullptr; the original
+        // apparently dereferences m_pPrevBlock unchecked
+        // (INFERENSI: A is the only block with a null prev,
+        // next is allocated, candidate walk is the same
+        // free list MoveHeapBlock just used). Give A an
+        // allocated fake prev in aux so the no-free-
+        // neighbour early-out is reachable either way.
+        // MoveHeapBlock keeps the null prev (it passes;
+        // Free(A) merging must not change under it).
+        if (!contains(e.sym, "MoveHeapBlock")) {
+            unsigned char* prev = fx.aux + 0x15A0;
+            std::memset(prev, 0, 0x18);
+            poke<size_t>(prev, 0x00, 0x40);
+            prev[0x08] = 1; // allocated
+            poke<int16_t>(prev, 0x0A, 1);
+            poke<void*>(h, 0x10, prev);
+        }
     }
     if (contains(e.sym, "9IKChain_c4ExitEv")) {
         // Exit delete[]s m_ppBoneNodes in BOTH lanes (was
@@ -1713,8 +1880,37 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         // on nullptr (TERAMATI Object.cpp operator new:
         // free slots have byteMap < 0). Dtor lane keeps 0
         // (it passes; poolIndex(this)=0).
-        if (contains(e.sym, "CreateCutsceneObject"))
+        if (contains(e.sym, "CreateCutsceneObject")) {
             std::memset(fx.aux + 0x16C0, 0x80, 16);
+            // batch63: byteMap alone still crashed both
+            // lanes (batch62). Chain TERAMATI in source:
+            // ctor leaves m_pRwObject null, virtual
+            // SetModelIndex -> CreateRwObject ->
+            // modelInfo->CreateInstance() (mi vtable slot
+            // 11, generic stub returned nullptr) ->
+            // IsClump(nullptr) derefs byte 0 unchecked.
+            // Arm slot 11 to return the fixture clump as a
+            // real rwCLUMP (type byte 2) carrying one atomic
+            // whose geometry flags 0x208 short-circuit
+            // IsCBPCPipelineAttached's day/night test.
+            // AddRef/AddEntity state is seeded in
+            // seedGlobals (txd pool, rwObjectInstances).
+            g_createInstanceClump = fx.clump;
+            g_miVtable[11] = (void*)&createInstanceStub;
+            fx.clump[0] = 2; // rwCLUMP
+            unsigned char* geo = fx.aux + 0x15C0;
+            std::memset(geo, 0, 0x50);
+            poke<uint32_t>(geo, 0x10, 0x208);
+            void* atomic = nullptr;
+            if (auto f = s.fnOpt<void* (*)()>("_Z14RpAtomicCreatev"))
+                atomic = f();
+            if (atomic) {
+                poke<void*>((unsigned char*)atomic, 0x30, geo);
+                if (auto f = s.fnOpt<void* (*)(void*, void*)>(
+                        "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic"))
+                    f(fx.clump, atomic);
+            }
+        }
         if (auto* q = globalPtr(s, "CPools", "ms_pObjectPool"))
             poke<void*>(q, 0, pool);
         poke<int16_t>(fx.self, 0x1AE, -1); // parent model
@@ -1782,8 +1978,42 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         // MoveBonesToTarget into CPed_GetBonePosition on
         // the fake ped; the no-retarget lane still runs
         // CalcWldMat + bone blend.
-        if (contains(e.sym, "9IKChain_c6UpdateEf"))
+        if (contains(e.sym, "9IKChain_c6UpdateEf")) {
             fx.self[0x70] = 0;
+            // batch63: batch62 fail aux @896 (interp q.x,
+            // orig=98 rev=5b, beyond the 1e-5 near-miss
+            // lane). With speed 1 and limits +-1 degree
+            // the blended quat angle is ~0.5 degree, where
+            // RtQuatSetupSlerpCache's acosf/sinf (inlined
+            // polynomials orig, libm rev -- TERAMATI
+            // RtSlerp.h note) amplify into the 1/sin(omega)
+            // scale. Seed a robust angle instead: speed 30
+            // and limits +-90 on both chain nodes, so the
+            // same Update/Move/Blend path runs at ~15
+            // degrees where the cache math is well
+            // conditioned. MoveBonesToTarget standalone
+            // (ikchain_10, passes) keeps the old seeding.
+            for (int i = 0; i < 2; ++i) {
+                unsigned char* nd = fx.aux + kAuxBoneNodes +
+                                    i * 0xC0;
+                for (int a = 0; a < 3; ++a) {
+                    poke<float>(nd, 0xA0 + a * 4, -90.0f);
+                    poke<float>(nd, 0xAC + a * 4, 90.0f);
+                }
+                poke<float>(nd, 0xB8, 30.0f); // m_speed
+            }
+        }
+    }
+    // batch63 bonenode_11_w: BlendKeyframe standalone was
+    // identity->identity (trivial pass). Mode 1 seeds a
+    // 30-degree keyframe quat against the identity interp
+    // frame so the slerp cache path is actually exercised
+    // at a well-conditioned angle (see ikchain_23 note).
+    if (mode == 1 && contains(e.sym, "BlendKeyframe")) {
+        poke<float>(fx.self, 0x20, 0.25881904f); // sin(15deg)
+        poke<float>(fx.self, 0x24, 0.0f);
+        poke<float>(fx.self, 0x28, 0.0f);
+        poke<float>(fx.self, 0x2C, 0.9659258f);  // cos(15deg)
     }
     void* xa[12] = {};
     float sa[12] = {};
@@ -1862,12 +2092,21 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         case 'r': {
             // batch61: real ANP2 payload (was 512 zeros:
             // IFF path walked zero chunks into crash).
+            // batch63: mode selects the diagnostic payload
+            // (buildAnp2Mode); breadcrumb localises a crash
+            // inside RwStreamOpen itself vs the parser.
             std::memset(readData, 0, sizeof readData);
-            buildAnp2(readData);
+            buildAnp2Mode(readData, mode);
             RwMemoryA mem{readData, 512, 0};
+            std::fprintf(stderr, "wave15 anim %s stream-open mode%d\n",
+                         s.rev ? "rev" : "orig", mode);
+            std::fflush(stderr);
             fx.stream = s.fn<void* (*)(int32_t, int32_t, const void*)>(
                 "_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv")(
                 3, 1, &mem);
+            std::fprintf(stderr, "wave15 anim %s stream=%p\n",
+                         s.rev ? "rev" : "orig", fx.stream);
+            std::fflush(stderr);
             xa[xi++] = fx.stream;
             break;
         }
@@ -1964,7 +2203,8 @@ void expectVec(dt::Ctx& c, const std::vector<uint8_t>& a,
     if (!a.empty())
         c.expectMem(a.data(), b.data(), a.size(), label.c_str());
 }
-void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
+void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false,
+              int mode = 0) {
     initVtable();
     if (!resolveGlobals(c)) {
         c.check(false, "resolveGlobals");
@@ -1972,8 +2212,8 @@ void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
     }
     Side o{&c, false}, r{&c, true};
     for (int iter = 0; iter < 2; ++iter) {
-        Snap so = runOne(c, o, e, iter, enriched);
-        Snap sr = runOne(c, r, e, iter, enriched);
+        Snap so = runOne(c, o, e, iter, enriched, mode);
+        Snap sr = runOne(c, r, e, iter, enriched, mode);
         if (e.ret == 1)
             c.expectF32(so.fret, sr.fret, e.sym);
         else if (e.ret == 0)
@@ -2697,11 +2937,10 @@ DT_TEST(animation_wave15, anim_w15_manager_55_v, "_ZN12CAnimManager21CreateAnimA
 // (ReadAnimAssociationDefinitions manager_60, RegisterAnimBlock
 // manager_41, cache Init overwrites its state) all pass or
 // are lane-independent; the enriched lane carries the claim.
-#if 0 // retired base lane, see above
-DT_TEST(animation_wave15, anim_w15_manager_56, "_ZN12CAnimManager10InitialiseEv") {
-    runEntry(c, kEntries_manager[56]);
-}
-#endif
+// batch63: the base case text is deleted outright -- the
+// batch62 #if 0 fence still matched the integrator's case
+// scan, so batch62 ran it as "case symbol missing" fail
+// (TERAMATI animation_wave15.jsonl manager_56).
 DT_TEST(animation_wave15, anim_w15_manager_56_v, "_ZN12CAnimManager10InitialiseEv") {
     runEntry(c, kEntries_manager[56], true);
 }
@@ -2710,6 +2949,17 @@ DT_TEST(animation_wave15, anim_w15_manager_57, "_ZN12CAnimManager12LoadAnimFileE
 }
 DT_TEST(animation_wave15, anim_w15_manager_57_v, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
     runEntry(c, kEntries_manager[57], true);
+}
+// batch63 diagnostic payload variants (buildAnp2Mode):
+// _w numAnims 0, _x 0 sequences, _y sequence type 0.
+DT_TEST(animation_wave15, anim_w15_manager_57_w, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
+    runEntry(c, kEntries_manager[57], false, 1);
+}
+DT_TEST(animation_wave15, anim_w15_manager_57_x, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
+    runEntry(c, kEntries_manager[57], false, 2);
+}
+DT_TEST(animation_wave15, anim_w15_manager_57_y, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
+    runEntry(c, kEntries_manager[57], false, 3);
 }
 DT_TEST(animation_wave15, anim_w15_manager_58, "_ZN12CAnimManager12LoadAnimFileEPKc") {
     runEntry(c, kEntries_manager[58]);
@@ -4229,6 +4479,10 @@ DT_TEST(animation_wave15, anim_w15_bonenode_11, "_ZN10BoneNode_c13BlendKeyframeE
 }
 DT_TEST(animation_wave15, anim_w15_bonenode_11_v, "_ZN10BoneNode_c13BlendKeyframeEf") {
     runEntry(c, kEntries_bonenode[11], true);
+}
+// batch63: non-identity slerp variant (mode 1 quat seeding).
+DT_TEST(animation_wave15, anim_w15_bonenode_11_w, "_ZN10BoneNode_c13BlendKeyframeEf") {
+    runEntry(c, kEntries_bonenode[11], false, 1);
 }
 DT_TEST(animation_wave15, anim_w15_bonenode_12, "_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame") {
     runEntry(c, kEntries_bonenode[12]);

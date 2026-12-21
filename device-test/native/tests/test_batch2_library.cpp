@@ -3903,7 +3903,15 @@ void case_batch2_dsp(dt::Ctx& c) {
             for (int i = 0; i < 9 * 2048; ++i) outBuf[i] = 0.0f;
             callClaimVoid(
                 [&] { eaxFn[side](state, samples, in, outBuf); });
-            out("eax out=" + floatDump(outBuf, 9 * 64) +
+            // Batch63 diagnostik: layout out stride 2048
+            // per kanal; dump lama hanya melihat kanal 0.
+            // Kepala tiap kanal membedakan pre[3] (kanal
+            // 3) dari selisih out0 yang BELUM TERBUKTI.
+            float chanHead[9];
+            for (int ch = 0; ch < 9; ++ch)
+                chanHead[ch] = outBuf[ch * 2048];
+            out("eax chanHead=" + floatDump(chanHead, 9) +
+                " out=" + floatDump(outBuf, 9 * 64) +
                 " offset=" + num(atc<unsigned>(state, 0x290)) +
                 " phase=" + num(atc<unsigned>(state, 0x48)) +
                 " depth=" + floatDump(

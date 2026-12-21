@@ -377,7 +377,138 @@ void* retPtr(int sink) {
 }
 int retInt(int sink) { return g_pre.retInt[sink][callIdx(sink)]; }
 bool recActive() { return g_inClaim && !g_inRecorder; }
+
+// Batch63 akar adapter: GOT libc sink yang dipatch juga dipakai
+// kode adapter sendiri di libdtrev yang sama. Recorder lama
+// memanggil std::strcpy/memcpy/... -> rekursi ke dirinya, dan
+// jalur !recActive return tanpa semantik -> seed std::strcpy/
+// memset dan normalisasi hash snap std::memcpy jadi no-op
+// (log@0 snap beda, crash agregat). Semantik manual + guard
+// di bawah wajib untuk semua recorder libc; jalur inactive
+// tetap menjalankan semantik nyata tanpa log.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+size_t realStrlen(const char* s) {
+    RecGuard guard;
+    size_t n = 0;
+    if (s) while (s[n]) ++n;
+    return n;
+}
+char* realStrcpy(char* d, const char* s) {
+    RecGuard guard;
+    if (d && s) {
+        size_t i = 0;
+        while (s[i]) { d[i] = s[i]; ++i; }
+        d[i] = 0;
+    }
+    return d;
+}
+char* realStrncat(char* d, const char* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        size_t i = realStrlen(d), j = 0;
+        while (j < n && s[j]) d[i++] = s[j++];
+        d[i] = 0;
+    }
+    return d;
+}
+char* realStrcat(char* d, const char* s) {
+    return realStrncat(d, s, ~(size_t)0);
+}
+int realStrcmp(const char* a, const char* b) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    size_t i = 0;
+    while (a[i] && a[i] == b[i]) ++i;
+    return (int)(unsigned char)a[i] - (int)(unsigned char)b[i];
+}
+int realStrncmp(const char* a, const char* b, size_t n) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (a[i] != b[i] || !a[i])
+            return (int)(unsigned char)a[i] -
+                   (int)(unsigned char)b[i];
+    }
+    return 0;
+}
+char* realStrstr(const char* a, const char* b) {
+    RecGuard guard;
+    if (!a || !b) return nullptr;
+    if (!b[0]) return const_cast<char*>(a);
+    for (size_t i = 0; a[i]; ++i) {
+        size_t j = 0;
+        while (b[j] && a[i + j] == b[j]) ++j;
+        if (!b[j]) return const_cast<char*>(a + i);
+    }
+    return nullptr;
+}
+char* realStrchr(const char* s, int ch) {
+    RecGuard guard;
+    if (!s) return nullptr;
+    for (size_t i = 0;; ++i) {
+        if (s[i] == (char)ch) return const_cast<char*>(s + i);
+        if (!s[i]) return nullptr;
+    }
+}
+void* realMemcpy(void* d, const void* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        unsigned char* dd = (unsigned char*)d;
+        const unsigned char* ss = (const unsigned char*)s;
+        for (size_t i = 0; i < n; ++i) dd[i] = ss[i];
+    }
+    return d;
+}
+void* realMemmove(void* d, const void* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        unsigned char* dd = (unsigned char*)d;
+        const unsigned char* ss = (const unsigned char*)s;
+        if (dd > ss && dd < ss + n) {
+            for (size_t i = n; i-- > 0;) dd[i] = ss[i];
+        } else {
+            for (size_t i = 0; i < n; ++i) dd[i] = ss[i];
+        }
+    }
+    return d;
+}
+void* realMemset(void* d, int v, size_t n) {
+    RecGuard guard;
+    if (d) {
+        unsigned char* dd = (unsigned char*)d;
+        for (size_t i = 0; i < n; ++i) dd[i] = (unsigned char)v;
+    }
+    return d;
+}
+int realMemcmp(const void* a, const void* b, size_t n) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    const unsigned char* aa = (const unsigned char*)a;
+    const unsigned char* bb = (const unsigned char*)b;
+    for (size_t i = 0; i < n; ++i)
+        if (aa[i] != bb[i]) return (int)aa[i] - (int)bb[i];
+    return 0;
+}
+int realAtoi(const char* s) {
+    RecGuard guard;
+    if (!s) return 0;
+    while (*s == ' ' || *s == '\t' || *s == '\n') ++s;
+    int sign = 1;
+    if (*s == '-' || *s == '+') { if (*s == '-') sign = -1; ++s; }
+    long v = 0;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return (int)(sign * v);
+}
 template <typename Fn> void invokeClaim(int idx, Fn&& fn) {
+    // Batch63 breadcrumb crash: baris terakhir di logcat
+    // menamai entry+side yang fault (agregat multi-simbol).
+    std::fprintf(stderr, "b63crumb claim=%d side=%d\n", idx,
+                 g_side);
+    std::fflush(stderr);
     bool saved = g_inClaim;
     g_inClaim = true;
     fn(g_claimFn[g_side][idx]);
@@ -409,6 +540,9 @@ void dumpState() {
 }
 void setMutate(int sink, int at, int mode,
                std::function<void(int)> fn) {
+    // Batch63: arm ulang wajib reset; tanpa ini mutasi kedua
+    // dalam satu script tidak pernah terpicu (checkerror mode=2).
+    g_mutated = false;
     g_mutSink = sink;
     g_mutAt = at;
     g_mutMode = mode;
@@ -593,9 +727,9 @@ void rec_RTClear(uint32_t flags, float* color, float depth,
     maybeMutate(kRTClear);
 }
 void* rec_Memset(void* dst, int v, size_t n) {
-    if (!recActive()) return dst;
+    if (!recActive()) return realMemset(dst, v, n);
     ++g_count[kMemset];
-    if (dst && n) std::memset(dst, v, n);
+    if (dst && n) realMemset(dst, v, n);
     logSink(kMemset, "dst=" + ptrTag(dst) + ",v=" + num(v) +
                          ",n=" + num((long long)n));
     maybeMutate(kMemset);
@@ -1191,6 +1325,52 @@ void seedAll(int side) {
     }
 }
 
+// Batch63 diag: firstFail terpotong 511 char oleh hash snap
+// sehingga sisi rev tidak pernah terbaca. stripSnap membuang
+// g[... ]f[... ] dari pesan; snapDiff menamai indeks global/fab
+// pertama yang hash-nya beda (state divergen, bukan arg sink).
+std::string stripSnap(const std::string& s) {
+    size_t a = s.find(",g[");
+    if (a == std::string::npos) a = s.find(" g[");
+    if (a == std::string::npos) return s;
+    size_t b = s.rfind(']');
+    std::string tail =
+        (b != std::string::npos && b + 1 < s.size())
+            ? s.substr(b + 1) : "";
+    return s.substr(0, a) + tail;
+}
+std::string snapDiff(const std::string& x, const std::string& y) {
+    auto hashes = [](const std::string& s, const char* tag) {
+        std::vector<std::string> out;
+        size_t a = s.find(tag);
+        if (a == std::string::npos) return out;
+        a += 2;
+        size_t b = s.find(']', a);
+        if (b == std::string::npos) return out;
+        size_t p = a;
+        while (p < b) {
+            size_t q = s.find(',', p);
+            if (q == std::string::npos || q > b) q = b;
+            out.push_back(s.substr(p, q - p));
+            p = q + 1;
+        }
+        return out;
+    };
+    const char* tags[2] = {"g[", "f["};
+    for (int t = 0; t < 2; ++t) {
+        auto hx = hashes(x, tags[t]), hy = hashes(y, tags[t]);
+        size_t n = hx.size() < hy.size() ? hx.size() : hy.size();
+        for (size_t i = 0; i < n; ++i)
+            if (hx[i] != hy[i])
+                return std::string(" snapdiff=") + tags[t][0] +
+                       num((long long)i);
+        if (hx.size() != hy.size())
+            return std::string(" snapdiff=") + tags[t][0] +
+                   num((long long)n) + "len";
+    }
+    return " snapdiff=none";
+}
+
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
@@ -1228,12 +1408,14 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        std::string lo =
+            i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr =
+            i < logs[1].size() ? logs[1][i] : "<habis>";
         std::string msg =
             std::string(what) + " log beda @" +
-            num((long long)i) + " orig=" +
-            (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" +
-            (i < logs[1].size() ? logs[1][i] : "<habis>");
+            num((long long)i) + " orig=" + stripSnap(lo) +
+            " rev=" + stripSnap(lr) + snapDiff(lo, lr);
         c.check(false, msg.c_str());
         return;
     }
@@ -1249,8 +1431,16 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     }
     for (const std::string& w : absent) {
         if (joined.find(w) != std::string::npos) {
+            std::string line;
+            for (const std::string& l : logs[0])
+                if (l.find(w) != std::string::npos) {
+                    line = stripSnap(l);
+                    break;
+                }
+            if (line.size() > 160) line = line.substr(0, 160);
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " @ " + line)
                                .c_str());
             return;
         }
@@ -1760,7 +1950,7 @@ void runGraphics(dt::Ctx& c) {
         {"malloc", (void*)&recPU<kMalloc>, 0}};
     static const RDesc rd[] = {
         {"_ZN11RenderQueue7ProcessEv", 0x2677D4, true},
-        {"_ZN11RenderQueue5ResetEv", 0x267730, true},
+        {"_ZN11RenderQueue5ResetEv", 0x267730, false},
         {"_ZN11RenderQueueC1Ev", 0x266F94, false}};
     Sides s;
     SavedGlobals saved;
@@ -2106,9 +2296,9 @@ void runTexWorld(dt::Ctx& c) {
         {"_ZN24RxOpenGLMeshInstanceData10DrawStoredEv",
          0x2CD634}};
     static const GDesc gd[] = {
-        {"_ZN22TextureDatabaseRuntime11storedTexelsE",
+        {"_ZN22TextureDatabaseRuntime12storedTexelsE",
          0x89AA28, 4,
-         "rev__ZN22TextureDatabaseRuntime11storedTexelsE",
+         "rev__ZN22TextureDatabaseRuntime12storedTexelsE",
          false, 0, 0},
         {"RasterExtOffset", 0x890108, 4, "rev_RasterExtOffset",
          false, 0, 0},

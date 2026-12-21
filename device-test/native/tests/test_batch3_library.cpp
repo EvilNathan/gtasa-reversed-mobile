@@ -2447,8 +2447,10 @@ void case_batch3_png(dt::Ctx& c) {
             // rev lanjut malloc row_buf n=8. Kini setup
             // colormap (klaim case ini, diungkap) dengan
             // fmt yang menghasilkan processing kind:
-            // palette8->0, GA8->1, GA9->2, RGB10->3,
-            // RGBA11->4; background terisi. Kind5 bad
+            // palette8->0, GA8->0, GA9->1, RGB10->3,
+            // RGBA11->4 (batch63: pemetaan GA lama 1/2
+            // terbalik dari disasm colormap); background
+            // terisi. Kind5 bad
             // tetap fabrikasi processing=9.
             unsigned fmt = kind == 2   ? 9
                            : kind == 3 ? 10

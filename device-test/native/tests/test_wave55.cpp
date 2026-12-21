@@ -1330,3 +1330,54 @@ DT_TEST(wave55, w55_setup_mirror, "_ZN7CCamera20SetCameraUpForMirrorEv") {
                run(side);
            });
 }
+
+// Diag batch63 (0 klaim): batch62 restore/setup_mirror
+// crash sig11 utuh sesudah setup lulus pertama kali
+// (batch61 hanya fail slot GOT rev, script belum pernah
+// jalan). Pisah tahap/sisi: setup saja, lalu mirror
+// satu sisi per case (fork loader mengisolasi crash).
+// Lulus setup + crash satu sisi = badan/fixture sisi
+// itu; crash setup = hook/patch/teardown.
+DT_TEST(wave55, w55_diag_mirror_setup) {
+    using namespace wave55;
+    Sides s; Fns f;
+    c.check(true, "w55 diag checkpoint sebelum setup");
+    if (!setup(c, s, f, kM_mirror)) return;
+    c.check(true, "w55 diag checkpoint sesudah setup");
+}
+DT_TEST(wave55, w55_diag_restore_orig) {
+    using namespace wave55;
+    Sides s; Fns f;
+    if (!setup(c, s, f, kM_restore)) return;
+    g_side = 0; resetRun(); seedBase(0);
+    f.restoreMirror[0](g_fix[0].cam);
+    out(stateLine(0));
+    c.check(true, "w55 diag restore orig selesai");
+}
+DT_TEST(wave55, w55_diag_restore_rev) {
+    using namespace wave55;
+    Sides s; Fns f;
+    if (!setup(c, s, f, kM_restore)) return;
+    g_side = 1; resetRun(); seedBase(1);
+    f.restoreMirror[1](g_fix[1].cam);
+    out(stateLine(1));
+    c.check(true, "w55 diag restore rev selesai");
+}
+DT_TEST(wave55, w55_diag_setup_orig) {
+    using namespace wave55;
+    Sides s; Fns f;
+    if (!setup(c, s, f, kM_setup)) return;
+    g_side = 0; resetRun(); seedBase(0);
+    f.setupMirror[0](g_fix[0].cam);
+    out(stateLine(0));
+    c.check(true, "w55 diag setup orig selesai");
+}
+DT_TEST(wave55, w55_diag_setup_rev) {
+    using namespace wave55;
+    Sides s; Fns f;
+    if (!setup(c, s, f, kM_setup)) return;
+    g_side = 1; resetRun(); seedBase(1);
+    f.setupMirror[1](g_fix[1].cam);
+    out(stateLine(1));
+    c.check(true, "w55 diag setup rev selesai");
+}

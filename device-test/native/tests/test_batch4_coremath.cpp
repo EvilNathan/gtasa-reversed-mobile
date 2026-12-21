@@ -1623,9 +1623,9 @@ Sink g_sinks[] = {
     {"_ZN8CWeather17RenderRainStreaksEv", "CWeather::RenderRainStreaks", "p", 'I', "", "", ""},
     {"_ZN8CZoneDef10FindCenterEv", "CZoneDef::FindCenter", "p", 'P', "", "", ""},
     {"_ZN9C2dEffect12PluginAttachEv", "C2dEffect::PluginAttach", "p", 'I', "", "", ""},
-    {"_ZN9CColAccel12addIPLEntityEPP7CEntityii", "CColAccel::addIPLEntity", "pii", 'I', "", "", ""},
+    {"_ZN9CColAccel12addIPLEntityEPP7CEntityii", "CColAccel::addIPLEntity", "bii", 'I', "", "", ""},
     {"_ZN9CColAccel14isCacheLoadingEv", "CColAccel::isCacheLoading", "", 'I', "", "", ""},
-    {"_ZN9CColAccel15cacheIPLSectionEPP7CEntityi", "CColAccel::cacheIPLSection", "pi", 'I', "", "", ""},
+    {"_ZN9CColAccel15cacheIPLSectionEPP7CEntityi", "CColAccel::cacheIPLSection", "bi", 'I', "", "", ""},
     {"_ZN9CColModel12AllocateDataEiiiiib", "CColModel::AllocateData", "piiiiio", 'P', "", "", ""},
     {"_ZN9CColModelC1Ev", "CColModel::CColModel", "p", 'I', "", "", ""},
     {"_ZN9CColModelnwEm", "CColModel::operator new", "pl", 'I', "", "", ""},
@@ -3954,6 +3954,8 @@ struct VirtRectRet { float a, b, c, d; };
 // inline/virtual murni; case worldphys menyalakan
 // flag ini, case lain tetap mencatat.
 bool g_dropVirt80Log = false;
+// batch63: cam/camdw seed intel valid (lihat commonSeed).
+bool g_seedIntel = false;
 VirtRectRet virtRectStub(int64_t x0, int64_t x1, int64_t x2,
                          float s0, float s1, float s2) {
     if (!g_inClaim || g_inRecorder) return {0, 0, 0, 0};
@@ -4930,6 +4932,21 @@ void commonSeed() {
     g_lines = {"1 400 modela modela 100 0", "2 401 modelb modelb 100 0",
                "end", "1 1.0 2.0 3.0", "end", "0"};
     g_scanCoords = {{60, 60}};
+    // batch63: intel valid untuk cam/camdw. Batch62
+    // cam #0 logdiff@2 orig GetTaskClimb(null,ret=F22)
+    // vs rev GetCameraTargetPos; camdw #0 orig
+    // GetTaskSwim(null) vs rev Normalise. Intel null
+    // membuat sink preset fab22 (climb/swim non-null
+    // palsu) dan rev inline tak tercatat. Seed
+    // CPedIntelligence fab21 nol (m_pPed=fab15,
+    // taskManager+0x08 slot nol -> GetTask* asli
+    // return null kedua sisi), ped fab15+0x538=fab21,
+    // lalu sink 580/581 dilepas di cam/camdw saja.
+    if (g_seedIntel) {
+        std::memset(fab(21), 0, 0x440);
+        setPtr(21, 0, 15);
+        setPtr(15, 0x538, 21);
+    }
 }
 } // namespace b4cm
 using namespace b4cm;
@@ -4980,10 +4997,13 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // logdiff@5 orig GetPad(0,F14) vs rev GetTaskClimb(null)
     // -- rev meng-inline GetPad (array Pads), orig PLT.
     // Badan asli mengembalikan &Pads[0] yang sama kedua sisi.
-    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,580,581,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
+    // batch63: sink 580/581 GetTaskSwim/Climb dilepas
+    // + seed intel valid (g_seedIntel, commonSeed).
+    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
+    g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 109, "cam")) return;
+                   sinkIds, 107, "cam")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5373,10 +5393,13 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     // tidak dipatch, alasan sama seperti case cam.
     // batch56: sink 338 CPad::GetPad tidak dipatch, alasan
     // sama case cam (batch55 logdiff@1 orig GetPad vs rev -).
-    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,580,581,582,583,585,586,587,592,593,594,598,600,602,607};
+    // batch63: sink 580/581 dilepas + intel valid,
+    // pola cam.
+    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,583,585,586,587,592,593,594,598,600,602,607};
+    g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 72, "camdw")) return;
+                   sinkIds, 70, "camdw")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5744,10 +5767,17 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
     // meng-inline GetPad (array Pads), orig PLT.
     // Badan asli &Pads[0], global Pads ter-seed nol
     // kedua sisi.
-    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,40,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,106,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,332,333,334,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
+    // batch63: sink 332/334 CycleWeaponLeft/Right
+    // dilepas: batch62 camera #3 logdiff@6 orig
+    // CycleWeaponLeftJustDown(G:Pads+0,ret=0) vs rev
+    // IsCoop; rev CamControl source tak memanggilnya
+    // (inline/absen). Badan asli Pads nol + widget
+    // null -> false, sama ret preset 0; cabang beda
+    // bila widget hidup tetap teramati state/log.
+    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,40,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,106,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,333,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 153, "camera")) return;
+                   sinkIds, 151, "camera")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -6111,10 +6141,15 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     // inline, 9 log). Badan asli kedua sisi menghitung
     // centre sama dari seed model; GetBoundCentre tidak
     // diklaim di case ini.
-    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,593,602,607};
+    // batch63: sink 602 operator* (CMatrix*CVector)
+    // dilepas, pola CrossProduct/Multiply3x3: batch62
+    // worldphys #0 logdiff@3 orig operator*(mat,vec)
+    // vs rev ApplyTurnSpeed (rev inline). Badan asli
+    // menghitung hasil sama kedua sisi.
+    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,593,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 70, "worldphys")) return;
+                   sinkIds, 69, "worldphys")) return;
     g_dropVirt80Log = true; // batch59, lihat virtRectStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,

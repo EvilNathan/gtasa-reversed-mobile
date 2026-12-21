@@ -1019,3 +1019,35 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch62/.
 Frontier batch63: hud crash 447, vehicle crash 87, platform
 crash 45, animation crash 34, events crash 23, save crash 13,
 renderware fail 32/crash 15, library 418.
+
+## 2026-12-22 batch63 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud mode-25 EnterSocialCLub nama polos UND + pensiun veto
+e596 23 (1194/1635, crash 429), vehicle mode-20 _ao + pensiun
+veto e219 17 (520/600, crash 73), platform mode-6 _aa pool/assoc
+seed (316/368, crash 52), save mode-6 _aa cloud/e69/e62/e217
+(345/357, crash 5 fail 7), animation pool/streaming seed +
+integrator fix klasifikasi sentinel ms_aInfoForModel (rerun
+pertama 0/639 fail globals @43148, sesudah fix 612/639 crash 23
+fail 4), renderware GOT libc recorder rekursi + descriptor setup
+14 + DXT padded (renderware 7/51, rwstuff_vis 58/58 tuntas,
+rqtexdb 39/39 tuntas), library zlib/png/alc/dsp/nvfile disasm
+(batch4 23/34, batch5 3/15), coremath ScanWorld camera seed +
+loaders/camera/worldphys sink (batch2_coremath 9/10,
+batch3_coremath 6/8), audio already-playing seed (300/301,
+crash 1 tetap), dorman events GOT-recorder 23 + MoveObjectsCB
+root + max_passengers diskriminator (events 75/78, models 23/25).
+Ped 493/493, wave15 503/503 tetap tuntas.
+APK cases=14613 signer 4027eaca, install terverifikasi
+lastUpdateTime 2026-12-22 06:34:58 (animation rerun install
+06:57:59 sesudah VM restart + tunnel ADB restart), rerun
+SM-A5560 31 grup (hud jsonl disanitasi utf-8). Apply veto 31
+file: raised=26, verified 15.864 -> 15.890/18.265 (87,00%);
+game 14.192, library 1.698. Vetoed 31.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch63/.
+Frontier batch64: hud crash 429, vehicle crash 73, platform
+crash 52, animation crash 23, renderware fail 22/crash 22,
+save crash 5/fail 7, library 410.

@@ -156,11 +156,18 @@ void fillGenericVtable() {
 // Triage r16 _v variant: bounded tuples + enriched seeding.
 bool g_variant = false;
 // Triage r19 save/platform: mode 0 base, 1 _v, 2 _w,
-// 3 _x (batch60), 4 _y (batch61), 5 _z (batch62: frontier
-// _y 13 simbol; sink nyata dua sisi e69, seed JNI orig
-// cloud, mask padding PostEffects/semua record Radar,
-// seed mi type0 e62, tabel (-1,0) e192; lihat blok
-// g_mode>=5 runEntry + installGotFakesX extraZ).
+// 3 _x (batch60), 4 _y (batch61), 5 _z (batch62), 6 _aa
+// (batch63: frontier _z 8 crash sole-variant e62/e69/e217/
+// cloud x5; _z pass e127/e129/e192/e202/e203 dipertahankan,
+// _z crash + diagz dipensiunkan. Akar cloud TERAMATI dari
+// kode loader: OrigSymAt hanya alamat baris ledger, jadi
+// seed .bss orig batch62 tak pernah terpasang -- _aa pakai
+// base dladdr + nol-kan s_envKey. e69: event+0x18 terhapus
+// memset override sesudah seed _y + event tanpa vtable
+// (Clone null). e62: mi/clump/handling seed + rev ctor
+// nyata (GOT fake GetNewVehicle dilepas). e217: seed
+// active-script 1 entri. Lihat blok g_mode>=6 runEntry +
+// installGotFakesX extraAA + seedCloudAA/runCase).
 // _w adds only source-observed seeding (pool slot 0
 // occupied, sentinel tables, heap work-buffer, fence /
 // mission flags zero, player-data wanted/clothes,
@@ -178,9 +185,10 @@ int g_diagSide = -1;
 // (runPlayerPedY m_nField1A0 untouched). -1 = mati.
 int g_workMaskOff = -1;
 int g_workMaskLen = 0;
-// Batch62 diagz probe: -1 mati; 0 label keadaan sesudah
-// panggilan satu sisi, 1 e217 ms_bFailed=1, 2 e192 tabel
-// (0,0), 3 e192 arg slot pool 0/1, 4 e62 mi type 9.
+// Probe diag: -1 mati; 0 label keadaan sesudah panggilan
+// satu sisi, 1 e217 ms_bFailed=1, 2/3 e192 (batch62,
+// pensiun), 4 e62 mi type 9, 5 e217 tanpa active-seed _aa,
+// 6 e69 tanpa tm[0] seed _aa, 7 cloud tanpa envKey-nol.
 int g_probe = -1;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -288,6 +296,13 @@ void* fakeJniEnvX() {
     if (!g_fakeJniVtable[0])
         for (auto& slot : g_fakeJniVtable)
             slot = reinterpret_cast<void*>(&fakeJniRetX);
+    // Batch63 _aa: ExceptionCheck slot 228 (0x720/8,
+    // L02 header TERAMATI) harus 0; fake generik
+    // mengembalikan handle non-null -> CheckJniException
+    // log+describe tiap panggilan cloud.
+    g_fakeJniVtable[228] =
+        g_mode >= 6 ? reinterpret_cast<void*>(&fakeZeroX)
+                    : reinterpret_cast<void*>(&fakeJniRetX);
     if (!g_fakeJniEnv) {
         static void* env[1];
         env[0] = g_fakeJniVtable;
@@ -310,6 +325,52 @@ void* simpleTaskVtable() {
             reinterpret_cast<void*>(&fakeOneX);
     }
     return g_simpleTaskVtable;
+}
+// Batch63 _aa e69: vtable event, Clone slot 5
+// (Event.h TERAMATI) mengembalikan buffer clone statis
+// non-null; generic return 0 membuat CEventGroup::Add
+// menulis m_bIsPersistent ke null (source TERAMATI).
+unsigned char g_cloneEventAA[0x100];
+void* fakeCloneEventAA(void*) {
+    fillGenericVtable();
+    std::memset(g_cloneEventAA, 0, sizeof g_cloneEventAA);
+    put<void*>(g_cloneEventAA, 0,
+               static_cast<void*>(g_genericVtable));
+    return g_cloneEventAA;
+}
+void* g_eventVtableAA[128];
+void* eventVtableAA() {
+    fillGenericVtable();
+    if (!g_eventVtableAA[0]) {
+        for (auto& s2 : g_eventVtableAA)
+            s2 = reinterpret_cast<void*>(&fakeGeneric);
+        g_eventVtableAA[5] =
+            reinterpret_cast<void*>(&fakeCloneEventAA);
+    }
+    return g_eventVtableAA;
+}
+// Batch63 _aa e62: vtable mi, CreateInstance slot 11/12
+// (BaseModelInfo.h urutan virtual TERAMATI) mengembalikan
+// clump seed di mi+0x40; generic return 0 membuat
+// SetupModelNodes FillFrameArray(null) deref frame.
+void* fakeCreateInstanceAA(void* mi) {
+    void* clump = nullptr;
+    std::memcpy(&clump, static_cast<unsigned char*>(mi) + 0x40,
+                sizeof clump);
+    return clump;
+}
+void* g_miVtableAA[128];
+void* miVtableAA() {
+    fillGenericVtable();
+    if (!g_miVtableAA[0]) {
+        for (auto& s2 : g_miVtableAA)
+            s2 = reinterpret_cast<void*>(&fakeGeneric);
+        g_miVtableAA[11] =
+            reinterpret_cast<void*>(&fakeCreateInstanceAA);
+        g_miVtableAA[12] =
+            reinterpret_cast<void*>(&fakeCreateInstanceAA);
+    }
+    return g_miVtableAA;
 }
 // Batch62 _z cloud: JavaVM palsu untuk orig. GOT fake
 // hanya menjangkau rev (panggilan internal orig direct);
@@ -398,7 +459,8 @@ struct GotPatchX {
 std::vector<GotPatchX> g_gotPatchesX;
 void installGotFakesX(dt::Ctx& c, const char* anchorSym,
                       bool extraY = false,
-                      bool extraZ = false) {
+                      bool extraZ = false,
+                      bool extraAA = false) {
     struct Sink { const char* mangled; void* fn; };
     const Sink sinks[] = {
         {"_ZN8CFileMgr8OpenFileEPKcS1_",
@@ -659,16 +721,29 @@ void installGotFakesX(dt::Ctx& c, const char* anchorSym,
         {"_ZN9CPhysical15AddToMovingListEv",
          reinterpret_cast<void*>(&fakeZeroX)},
     };
+    // Batch63 _aa: sink dunia/audio live untuk ctor
+    // kendaraan nyata dua sisi e62 (orig direct tetap
+    // jalan; pos jauh di luar dunia membuat hasil orig
+    // nol juga, INFERENSI).
+    const Sink sinksAA[] = {
+        {"_ZN21CAEVehicleAudioEntity10InitialiseEP7CEntity",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CWorld19ProcessVerticalLineERK7CVectorfR9CColPointRP7CEntitybbbbbbP13CStoredCollPoly",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CWorld25FindObjectsKindaCollidingERK7CVectorfbPsibbbbb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+    };
     for (int side = 0; side < 2; ++side) {
         void* anchor = side ? c.revFn(anchorSym)
                             : c.origFn(anchorSym);
         if (!anchor) continue;
         // Gabung daftar: _x selalu, _y hanya extraY.
-        const Sink* lists[2] = {sinks, sinksY};
-        const size_t counts[2] = {
+        const Sink* lists[3] = {sinks, sinksY, sinksAA};
+        const size_t counts[3] = {
             sizeof sinks / sizeof sinks[0],
-            extraY ? sizeof sinksY / sizeof sinksY[0] : 0};
-        for (int li = 0; li < 2; ++li)
+            extraY ? sizeof sinksY / sizeof sinksY[0] : 0,
+            extraAA ? sizeof sinksAA / sizeof sinksAA[0] : 0};
+        for (int li = 0; li < 3; ++li)
         for (size_t si2 = 0; si2 < counts[li]; ++si2) {
             const Sink& sink = lists[li][si2];
             // Batch62 _z e69: SetTask/Clear/GetRecord nyata
@@ -678,6 +753,23 @@ void installGotFakesX(dt::Ctx& c, const char* anchorSym,
                 (std::strstr(sink.mangled, "CTaskManager") ||
                  std::strstr(sink.mangled,
                              "GetRecordAssociatedWithEvent")))
+                continue;
+            // Batch63 _aa e62: rev ctor kendaraan nyata
+            // seperti orig (fake GetNewVehicle membuat
+            // veh rev = buffer statis, aux pool orig tak
+            // terbandingkan); sink turunan PlaceOnRoad/
+            // ClearSpace/JoinCar/IsBoat juga nyata dua
+            // sisi. CWorld::Add/AddEntityToList tetap
+            // fake rev (daftar sektor orig live).
+            if (extraAA &&
+                (std::strstr(sink.mangled,
+                             "GetNewVehicleDependingOnCarModel") ||
+                 std::strstr(sink.mangled, "PlaceOnRoadProperly") ||
+                 std::strstr(sink.mangled,
+                             "ClearSpaceForMissionEntity") ||
+                 std::strstr(sink.mangled,
+                             "JoinCarWithRoadSystem") ||
+                 std::strstr(sink.mangled, "IsBoatModel")))
                 continue;
             void** slot = nullptr;
             if (side) {
@@ -1725,6 +1817,180 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     }
                 }
             }
+            if (g_mode >= 6) {
+                auto hasAA = [&](const char* sub) {
+                    return std::strstr(e.sym, sub) != nullptr;
+                };
+                if (hasAA("ComputeScriptCommandResponse")) {
+                    // Event vtable Clone + task kedua
+                    // sederhana di event+0x18 (seed _y
+                    // terhapus memset override; dipasang
+                    // ulang sesudah xa di bawah juga) +
+                    // tm[0] primary task agar cabang
+                    // MakeAbortable/Add sama dua sisi.
+                    // Probe 6: tanpa tm[0].
+                    put<void*>(s.auxBuf + 0x1000, 0,
+                               eventVtableAA());
+                    unsigned char* task2 = s.auxBuf + 0x1300;
+                    std::memset(task2, 0, 0x100);
+                    put<void*>(task2, 0, simpleTaskVtable());
+                    put<void*>(s.auxBuf + 0x1000, 0x18, task2);
+                    if (g_probe != 6)
+                        put<void*>(s.auxBuf + 0xC08, 0,
+                                   s.auxBuf + 0x1200);
+                }
+                if (hasAA("CreateCarForScript")) {
+                    // mi kendaraan penuh: vtable
+                    // CreateInstance -> clump seed,
+                    // colModel seed _w, wheelScale,
+                    // handlingId 0, warna 0.
+                    unsigned char* mi = s.auxBuf + 0x8C00;
+                    unsigned char* clump = s.auxBuf + 0x1400;
+                    std::memset(clump, 0, 0x60);
+                    clump[0] = 2; // RpClump type
+                    unsigned char* root = s.auxBuf + 0x1500;
+                    put<void*>(clump, 8, root);
+                    // Frame root + 4 anak roda id
+                    // 5,7,2,4 (GetWheelPosn TERAMATI).
+                    // child/next/root 0xB0/0xB8/0xC0
+                    // INFERENSI layout RwFrame DWARF.
+                    const int wheelIds[4] = {5, 7, 2, 4};
+                    // Offset plugin frame orig/rev:
+                    // orig 0x88F628 (header TERAMATI)
+                    // via base dladdr; rev by-name.
+                    int32_t plugOff[2] = {0xC8, 0xC8};
+                    {
+                        void* anchor = c.origFn(e.sym);
+                        Dl_info info{};
+                        if (anchor && dladdr(anchor, &info) &&
+                            info.dli_fbase) {
+                            int32_t v = *reinterpret_cast<
+                                int32_t*>(
+                                reinterpret_cast<uintptr_t>(
+                                    info.dli_fbase) +
+                                0x88F628);
+                            if (v >= 0xC8 && v < 0x1F0)
+                                plugOff[0] = v;
+                        }
+                        int32_t* rv = c.rev<int32_t*>(
+                            "_ZN19CVisibilityPlugins"
+                            "20ms_framePluginOffsetE");
+                        if (rv && *rv >= 0xC8 && *rv < 0x1F0)
+                            plugOff[1] = *rv;
+                    }
+                    auto seedFrame = [&](unsigned char* fr,
+                                         int id, float px,
+                                         float py) {
+                        std::memset(fr, 0, 0x200);
+                        // modelling identitas + pos.
+                        put<float>(fr, 0x20, 1.0f);
+                        put<float>(fr, 0x34, 1.0f);
+                        put<float>(fr, 0x48, 1.0f);
+                        put<float>(fr, 0x50, px);
+                        put<float>(fr, 0x54, py);
+                        put<float>(fr, 0x58, 0.3f);
+                        put<float>(fr, 0x5C, 1.0f);
+                        // ltm identitas.
+                        put<float>(fr, 0x60, 1.0f);
+                        put<float>(fr, 0x74, 1.0f);
+                        put<float>(fr, 0x88, 1.0f);
+                        put<float>(fr, 0x9C, 1.0f);
+                        // objectList sentinel kosong.
+                        put<void*>(fr, 0xA0, fr + 0xA0);
+                        put<void*>(fr, 0xA8, fr + 0xA0);
+                        put<void*>(fr, 0xC0, root);
+                        for (int32_t off : plugOff)
+                            put<int64_t>(fr, off, id);
+                    };
+                    seedFrame(root, 0, 0.0f, 0.0f);
+                    for (int j = 0; j < 4; ++j) {
+                        unsigned char* fr =
+                            s.auxBuf + 0x1700 + j * 0x200;
+                        seedFrame(fr, wheelIds[j],
+                                  (j & 1) ? 0.8f : -0.8f,
+                                  j < 2 ? 1.4f : -1.4f);
+                        put<void*>(fr, 0xB8,
+                                   j < 3 ? s.auxBuf + 0x1700 +
+                                               (j + 1) * 0x200
+                                         : nullptr);
+                    }
+                    put<void*>(root, 0xB0, s.auxBuf + 0x1700);
+                    put<void*>(mi, 0, miVtableAA());
+                    put<void*>(mi, 0x40, clump);
+                    put<float>(mi, 0x70, 0.7f);
+                    put<float>(mi, 0x74, 0.7f);
+                    put<int16_t>(mi, 0x7A, 0);
+                    mi[0x658] = 0; // numPossibleColours
+                }
+                if (hasAA("CTheScripts4Save") && g_probe != 5) {
+                    // Satu script aktif sah: ScriptsArray
+                    // [0] next/prev null, nama noname,
+                    // flag streamed/mission 0; pActive
+                    // menunjuknya. Probe 5: tanpa seed
+                    // ini (tabel nol _z).
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        unsigned char* gp =
+                            origSide ? g.globs[i].po
+                                     : g.globs[i].pr;
+                        if (!gp) continue;
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN11CTheScripts12ScriptsArrayE") == 0) {
+                            std::memcpy(gp + 0x10, "noname", 7);
+                            gp[0x119] = 0xFF; // brain type -1
+                            gp[0x123] = 1;    // death arrest
+                        } else if (std::strcmp(
+                                       kGlobs[i].sym,
+                                       "_ZN11CTheScripts14pActiveScriptsE") == 0) {
+                            // ScriptsArray dicari di bawah.
+                            put<void*>(gp, 0, nullptr);
+                        }
+                    }
+                    unsigned char* scriptsArray = nullptr;
+                    unsigned char* active = nullptr;
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        unsigned char* gp =
+                            origSide ? g.globs[i].po
+                                     : g.globs[i].pr;
+                        if (!gp) continue;
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN11CTheScripts12ScriptsArrayE") == 0)
+                            scriptsArray = gp;
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN11CTheScripts14pActiveScriptsE") == 0)
+                            active = gp;
+                    }
+                    // PC/Base = ScriptSpace sisi itu:
+                    // Save menulis PC-ScriptSpace, nol
+                    // mentah memberi selisih alamat antar
+                    // DSO di work-buffer.
+                    unsigned char* scriptSpace = nullptr;
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN11CTheScripts11ScriptSpaceE") == 0)
+                            scriptSpace =
+                                origSide ? g.globs[i].po
+                                         : g.globs[i].pr;
+                    }
+                    if (scriptsArray && scriptSpace) {
+                        put<void*>(scriptsArray, 0x18,
+                                   scriptSpace);
+                        put<void*>(scriptsArray, 0x20,
+                                   scriptSpace);
+                    }
+                    if (scriptsArray && active)
+                        put<void*>(active, 0, scriptsArray);
+                }
+            }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
                 // empty bytecode; bActive +0x114 stays 0.
@@ -1834,6 +2100,25 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     xa[0] = s.auxBuf + 0xA00;
                     xa[1] = s.auxBuf + 0xA00 + 0x220;
                 }
+            }
+            if (g_mode >= 6 &&
+                std::strstr(e.sym,
+                            "ComputeScriptCommandResponse")) {
+                // Memset override mode>=2 menghapus
+                // event+0x18/vtable; pasang ulang di sini.
+                put<void*>(s.auxBuf + 0x1000, 0,
+                           eventVtableAA());
+                put<void*>(s.auxBuf + 0x1000, 0x18,
+                           s.auxBuf + 0x1300);
+            }
+            if (g_mode >= 6 &&
+                std::strstr(e.sym, "CreateCarForScript")) {
+                // Pos jauh di luar dunia: ProcessVertical
+                // Line/FindObjects orig tak menemukan
+                // apa-apa seperti fake rev (INFERENSI).
+                sa[0] = 9000.0f;
+                sa[1] = 9000.0f;
+                sa[2] = 3.0f;
             }
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
@@ -2341,7 +2626,7 @@ void runCase(dt::Ctx& c, int first, int count,
     g_variant = mode >= 1;
     if (mode >= 3)
         installGotFakesX(c, kEntries[first].sym, mode >= 4,
-                         mode >= 5);
+                         mode >= 5, mode >= 6);
     g.installGlobals(c);
     // Batch62 _z cloud seed: s_vm + s_warGameService kedua
     // sisi (nama plain TERAMATI L30 asm label / L02 revstor).
@@ -2351,16 +2636,64 @@ void runCase(dt::Ctx& c, int first, int count,
     void** vmR = nullptr;
     void** warO = nullptr;
     void** warR = nullptr;
+    uint32_t *envKeyO = nullptr, *envKeyR = nullptr;
+    uint32_t savedEnvKeyO = 0, savedEnvKeyR = 0;
+    // Batch63 _aa e62: handling entry 0 dua sisi
+    // disamakan (orig live vs rev nol); simpan/pulih
+    // 0xE0 byte di mod_HandlingManager+0x14.
+    unsigned char* handlingO = nullptr;
+    unsigned char* handlingR = nullptr;
+    static unsigned char savedHandling[2][0xE0];
+    if (mode >= 6) {
+        handlingO = c.orig<unsigned char*>(
+            "mod_HandlingManager");
+        handlingR = c.rev<unsigned char*>(
+            "mod_HandlingManager");
+        const float seedF[][2] = {
+            {0x04, 1500.0f}, {0x0C, 3000.0f}, {0x10, 2.0f},
+            {0x24, 70.0f},   {0xAC, 1.0f},    {0xB8, 0.2f},
+            {0xBC, -0.1f}};
+        for (int side = 0; side < 2; ++side) {
+            unsigned char* h = side ? handlingR : handlingO;
+            if (!h) continue;
+            std::memcpy(savedHandling[side], h + 0x14, 0xE0);
+            std::memset(h + 0x14, 0, 0xE0);
+            for (auto& kv : seedF)
+                put<float>(h + 0x14, static_cast<size_t>(kv[0]),
+                           kv[1]);
+        }
+    }
     if (mode >= 5) {
         // Orig _ZL4s_vm/s_warGameService lokal (tak di
         // dynsym): alamat .bss TERAMATI L30/L02 header.
-        vmO = c.origAtFn ? c.origAt<void**>(0x8BD520)
-                         : reinterpret_cast<void**>(
-                               c.origFn("_ZL4s_vm"));
+        // Batch63: OrigSymAt hanya menerima alamat baris
+        // ledger (loader.cpp TERAMATI), jadi origAt(.bss)
+        // batch62 selalu null dan seed orig tak pernah
+        // terpasang (akar cloud crash _z, INFERENSI kuat).
+        // _aa: base orig via dladdr anchor (pola batch26).
+        uintptr_t origBase = 0;
+        if (mode >= 6) {
+            void* anchor = c.origFn(kEntries[first].sym);
+            Dl_info info{};
+            if (anchor && dladdr(anchor, &info) &&
+                info.dli_fbase)
+                origBase = reinterpret_cast<uintptr_t>(
+                    info.dli_fbase);
+        }
+        vmO = origBase ? reinterpret_cast<void**>(
+                             origBase + 0x8BD520)
+                       : (c.origAtFn
+                              ? c.origAt<void**>(0x8BD520)
+                              : reinterpret_cast<void**>(
+                                    c.origFn("_ZL4s_vm")));
         vmR = reinterpret_cast<void**>(c.revFn("_ZL4s_vm"));
-        warO = c.origAtFn ? c.origAt<void**>(0x8BDC90)
-                          : reinterpret_cast<void**>(
-                                c.origFn("s_warGameService"));
+        warO = origBase ? reinterpret_cast<void**>(
+                              origBase + 0x8BDC90)
+                        : (c.origAtFn
+                               ? c.origAt<void**>(0x8BDC90)
+                               : reinterpret_cast<void**>(
+                                     c.origFn(
+                                         "s_warGameService")));
         warR = reinterpret_cast<void**>(
             c.revFn("s_warGameService"));
         if (vmO) { savedVmO = *vmO; *vmO = fakeJavaVmX(); }
@@ -2373,6 +2706,27 @@ void runCase(dt::Ctx& c, int first, int count,
             savedWarR = *warR;
             *warR = &g_fakeFileHandle;
         }
+        // s_envKey 0x8BD528 (L30 TERAMATI): nol-kan agar
+        // NVThreadGetCurrentJNIEnv orig key_create +
+        // Attach fake, bukan env sisa proses induk.
+        // Probe 7 melewati ini (pembelah diagaa).
+        if (mode >= 6 && g_probe != 7) {
+            if (origBase)
+                envKeyO = reinterpret_cast<uint32_t*>(
+                    origBase + 0x8BD528);
+            envKeyR = c.revNamedFn
+                ? static_cast<uint32_t*>(c.revNamedFn(
+                      "rev__ZN12_GLOBAL__N_18s_envKeyE"))
+                : nullptr;
+            if (envKeyO) {
+                savedEnvKeyO = *envKeyO;
+                *envKeyO = 0;
+            }
+            if (envKeyR) {
+                savedEnvKeyR = *envKeyR;
+                *envKeyR = 0;
+            }
+        }
     }
     for (int i = 0; i < count; ++i)
         runEntry(c, kEntries[first + i], g, mode);
@@ -2381,6 +2735,16 @@ void runCase(dt::Ctx& c, int first, int count,
         if (vmR) *vmR = savedVmR;
         if (warO) *warO = savedWarO;
         if (warR) *warR = savedWarR;
+        if (envKeyO) *envKeyO = savedEnvKeyO;
+        if (envKeyR) *envKeyR = savedEnvKeyR;
+    }
+    if (mode >= 6) {
+        if (handlingO)
+            std::memcpy(handlingO + 0x14, savedHandling[0],
+                        0xE0);
+        if (handlingR)
+            std::memcpy(handlingR + 0x14, savedHandling[1],
+                        0xE0);
     }
     g.restoreGlobals();
     if (mode >= 3) restoreGotFakesX();
@@ -2920,6 +3284,14 @@ void runCaseDiagZ(dt::Ctx& c, int entryIdx, int side,
     g_diagSide = side;
     g_probe = probe;
     runCase(c, entryIdx, 1, 5);
+    g_probe = -1;
+    g_diagSide = -1;
+}
+void runCaseDiagAA(dt::Ctx& c, int entryIdx, int side,
+                   int probe = 0) {
+    g_diagSide = side;
+    g_probe = probe;
+    runCase(c, entryIdx, 1, 6);
     g_probe = -1;
     g_diagSide = -1;
 }
@@ -4725,20 +5097,26 @@ DT_TEST(save_wave15, save_w15_y_e41,
     runCase(c, 41, 1, 4);
 }
 
+// ---- Batch63 mode _aa (rerun batch62: 341 pass/4 fail/
+// 13 crash, 358 case; 297 simbol pass-only, 8 frontier
+// crash sole-variant e62/e69/e217/cloud x5, diagz 4 fail
+// probe + 5 crash). _z pass dipertahankan, _z crash ->
+// _aa, diagz -> diagaa probe di bawah. Akar/fix: lihat
+// komentar mode 6 di atas + proposals/batch63/save.md.
 // ---- Batch62 mode _z (rerun batch61: 336 pass/47 fail/
 // 16 crash, 399 case; 292 simbol pass-only, 13 frontier
 // sole-variant: crash orig-saja e62/e69/e217/cloud x5,
 // fail e127/e129/e192/e202/e203; diag_y 42 survive +
 // 8 crash orig). _y pass dipertahankan, frontier _y ->
 // _z, diag_y dipensiunkan -> diagz probe 9 case.
-DT_TEST(save_wave15, save_w15_z_e62,
+DT_TEST(save_wave15, save_w15_aa_e62,
     "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
-    runCase(c, 62, 1, 5);
+    runCase(c, 62, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e69,
+DT_TEST(save_wave15, save_w15_aa_e69,
     "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
-    runCase(c, 69, 1, 5);
+    runCase(c, 69, 1, 6);
 }
 
 DT_TEST(save_wave15, save_w15_y_e82,
@@ -4791,34 +5169,34 @@ DT_TEST(save_wave15, save_w15_y_e215,
     runCase(c, 215, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_z_e217,
+DT_TEST(save_wave15, save_w15_aa_e217,
     "_ZN11CTheScripts4SaveEv") {
-    runCase(c, 217, 1, 5);
+    runCase(c, 217, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e232,
+DT_TEST(save_wave15, save_w15_aa_e232,
     "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
-    runCase(c, 232, 1, 5);
+    runCase(c, 232, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e233,
+DT_TEST(save_wave15, save_w15_aa_e233,
     "_Z26LIB_GameServiceSaveToCloudPKhm") {
-    runCase(c, 233, 1, 5);
+    runCase(c, 233, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e239,
+DT_TEST(save_wave15, save_w15_aa_e239,
     "_Z29WarGameService_SaveScreenshotPKhi") {
-    runCase(c, 239, 1, 5);
+    runCase(c, 239, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e240,
+DT_TEST(save_wave15, save_w15_aa_e240,
     "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
-    runCase(c, 240, 1, 5);
+    runCase(c, 240, 1, 6);
 }
 
-DT_TEST(save_wave15, save_w15_z_e241,
+DT_TEST(save_wave15, save_w15_aa_e241,
     "_Z26WarGameService_SaveToCloudPKhi") {
-    runCase(c, 241, 1, 5);
+    runCase(c, 241, 1, 6);
 }
 
 DT_TEST(save_wave15, save_w15_y_e245,
@@ -4876,32 +5254,29 @@ DT_TEST(save_wave15, save_w15_y_e167,
     runCase(c, 167, 1, 4);
 }
 
-// Batch62 diagz tanpa klaim: probe keadaan (label
-// firstFail) untuk frontier yang _z-nya masih taruhan.
-DT_TEST(save_wave15, save_w15_diagz_e62_o_type9) {
-    runCaseDiagZ(c, 62, 0, 4);
+// Batch63 diagaa tanpa klaim: probe pembelah frontier
+// _aa (label firstFail bila survive).
+DT_TEST(save_wave15, save_w15_diagaa_e62_o) {
+    runCaseDiagAA(c, 62, 0);
 }
-DT_TEST(save_wave15, save_w15_diagz_e69_o) {
-    runCaseDiagZ(c, 69, 0);
+DT_TEST(save_wave15, save_w15_diagaa_e62_r) {
+    runCaseDiagAA(c, 62, 1);
 }
-DT_TEST(save_wave15, save_w15_diagz_e192_o_t00) {
-    runCaseDiagZ(c, 192, 0, 2);
+DT_TEST(save_wave15, save_w15_diagaa_e69_o_notm) {
+    runCaseDiagAA(c, 69, 0, 6);
 }
-DT_TEST(save_wave15, save_w15_diagz_e192_o_args01) {
-    runCaseDiagZ(c, 192, 0, 3);
+DT_TEST(save_wave15, save_w15_diagaa_e217_o_noactive) {
+    runCaseDiagAA(c, 217, 0, 5);
 }
-DT_TEST(save_wave15, save_w15_diagz_e192_r) {
-    runCaseDiagZ(c, 192, 1);
+DT_TEST(save_wave15, save_w15_diagaa_e217_o_bfailed) {
+    runCaseDiagAA(c, 217, 0, 1);
 }
-DT_TEST(save_wave15, save_w15_diagz_e202_o) {
-    runCaseDiagZ(c, 202, 0);
+DT_TEST(save_wave15, save_w15_diagaa_e240_o_noenvkey) {
+    runCaseDiagAA(c, 240, 0, 7);
 }
-DT_TEST(save_wave15, save_w15_diagz_e217_o) {
-    runCaseDiagZ(c, 217, 0);
+DT_TEST(save_wave15, save_w15_diagaa_e240_o) {
+    runCaseDiagAA(c, 240, 0);
 }
-DT_TEST(save_wave15, save_w15_diagz_e217_o_bfailed) {
-    runCaseDiagZ(c, 217, 0, 1);
-}
-DT_TEST(save_wave15, save_w15_diagz_e240_o) {
-    runCaseDiagZ(c, 240, 0);
+DT_TEST(save_wave15, save_w15_diagaa_e240_r) {
+    runCaseDiagAA(c, 240, 1);
 }

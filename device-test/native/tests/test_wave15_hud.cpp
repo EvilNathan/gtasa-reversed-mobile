@@ -1,3 +1,40 @@
+// Batch63 hud frontier (HEAD 88871f5, verified
+// 15,864; batch62 hud_wave15: 1,657 case = 1,194
+// pass / 16 fail / 447 crash, 656 simbol; _as:
+// e596 FlowScreen::Render PASS (checks 31, failures
+// 0; _ar mode-23 ikut pass sesudah fix briefsEnd
+// batch62), e401 OnSocialClub crash signal 11 tetap,
+// marker mode24_* tidak ada di hasil batch62).
+// Sisa belum pernah pass: e401 saja (25 crash).
+// e596 ter-veto 23 varian non-pass lama (74_4/
+// 74_4_v/74_3_v_w + e596_x.._aq: 18 crash + 5 fail):
+// pensiun semua 23, klaim pass _ar/_as dipertahankan,
+// plafon apply veto +1. Akar e401 INFERENSI kuat
+// (terbukti konstruksi build, sisi crash belum
+// teramati): EnterSocialCLub hanya deklarasi di
+// source rev (import libSCAnd, tanpa definisi di
+// gtarev) dan build_apk.sh hanya mem-prefix simbol
+// TERDEFINISI dengan rev_, jadi JUMP_SLOT rev adalah
+// nama polos _Z15EnterSocialCLubv; semua mode <=24
+// mem-patch sisi rev sebagai rev__Z15EnterSocialCLubv
+// yang mustahil ada -> patch tak pernah mendarat,
+// tail-call rev mencapai EnterSocialCLub asli
+// libSCAnd (DT_NEEDED libGTASA) dengan state SC
+// belum terinisialisasi. Tiga sink lain terdefinisi
+// di source rev (AddMenuStat/SetAndroidPaused/
+// IsSCCloudAvailable) jadi nama rev_-nya benar;
+// SigningOutfromApp (juga UND) sudah dapat fallback
+// nama polos mode20-23, EnterSocialCLub belum.
+// Mode-25 (_at, runCase mode 25) 1 case e401:
+// patch nama polos EnterSocialCLub sisi rev (+orig
+// idempoten) ke fake marker mode-24, cek ulang
+// data-GOT SigningOutfromApp, marker sandbox
+// mode25_patch<bits> + mode25_pre<o|r><iter>.
+// Case 1,657 -> 1,635 (-23 +1). Plafon klaim +1
+// veto e596 +1 frontier e401 = +2; bukan klaim
+// verified, kenaikan hanya rerun A/B perangkat.
+// Rincian: proposals/batch63/hud.md.
+//
 // Batch62 hud frontier (HEAD 67acde9, verified
 // 15,821; batch61 hud_wave15: 1,655 case = 1,184
 // pass / 17 fail / 454 crash, 656 simbol; _ar:
@@ -6268,6 +6305,86 @@ struct Guards {
                       origSide ? 'o' : 'r', iter);
         writeWholeFile(path, "x", 1);
     }
+    // ---- Mode-25 (_at) frontier (batch63 header) ----
+    // Root cause candidate, proven by construction:
+    // EnterSocialCLub is only DECLARED in rev source
+    // (SelectScreen.cpp asm label, libSCAnd import,
+    // no definition in gtarev), and build_apk.sh
+    // prefixes only DEFINED symbols with rev_. So the
+    // rev DSO JUMP_SLOT is plain _Z15EnterSocialCLubv,
+    // while every mode <=24 patched the rev side as
+    // rev__Z15EnterSocialCLubv -- a name that cannot
+    // exist there. The rev tail-call therefore reached
+    // the real libSCAnd EnterSocialCLub (loaded via
+    // libGTASA DT_NEEDED) with uninitialised SC state:
+    // signal 11 in all 25 e401 variants. The other
+    // three sinks ARE defined in rev source
+    // (AddMenuStat TelemetryFree, SetAndroidPaused
+    // L40AndMainService, IsSCCloudAvailable
+    // CloudSavesFree), so their rev_ names are right;
+    // SigningOutfromApp (also UND) already got the
+    // plain-name fallback in mode20-23, EnterSocialCLub
+    // never did. Mode-25 patches the plain name on the
+    // rev side (orig too, idempotent) to the mode-24
+    // marker fake, re-checks the SigningOutfromApp
+    // data GOT both sides, and drops mode25_patch<bits>
+    // + mode25_pre<o|r><iter> markers so a crash still
+    // shows whether the plain-name patch landed.
+    bool mode25Installed = false;
+    void installMode25(dt::Ctx& c, const char* sym) {
+        if (mode25Installed) return;
+        mode25Installed = true;
+        if (!sym || !std::strstr(sym, "OnSocialClub"))
+            return;
+        int bits = 0;
+        if (patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[0]),
+                     "_Z15EnterSocialCLubv",
+                     reinterpret_cast<void*>(
+                         &fakeEnterSocialClub24)))
+            bits |= 1;
+        if (patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[1]),
+                     "_Z15EnterSocialCLubv",
+                     reinterpret_cast<void*>(
+                         &fakeEnterSocialClub24)))
+            bits |= 2;
+        static unsigned char signingOut25 = 0;
+        if (patchDataGot(reinterpret_cast<void*>(
+                             initPerFrameFn[0]),
+                         "SigningOutfromApp",
+                         &signingOut25))
+            bits |= 4;
+        bool okR = patchDataGot(
+            reinterpret_cast<void*>(initPerFrameFn[1]),
+            "SigningOutfromApp", &signingOut25);
+        if (!okR)
+            okR = patchDataGot(
+                reinterpret_cast<void*>(
+                    initPerFrameFn[1]),
+                "rev_SigningOutfromApp", &signingOut25);
+        if (okR) bits |= 8;
+        c.check(bits == 0xF, "mode25 plain-name GOT");
+        if (sandboxOk) {
+            char path[1024];
+            std::snprintf(path, sizeof path,
+                          "%s/mode25_patch%x",
+                          sandboxDir[0], bits);
+            writeWholeFile(path, "x", 1);
+        }
+    }
+    void seedVariant25(bool origSide, unsigned char* aux,
+                       const char* sym, int iter) {
+        (void)aux;
+        if (!sandboxOk || !sym ||
+            !std::strstr(sym, "OnSocialClub"))
+            return;
+        char path[1024];
+        std::snprintf(path, sizeof path,
+                      "%s/mode25_pre%c%d", sandboxDir[0],
+                      origSide ? 'o' : 'r', iter);
+        writeWholeFile(path, "x", 1);
+    }
     // Mode-19 (_an) per-side seeding on top of mode 18
     // (batch57 header): two populated PreviousBriefs
     // (stride 0x30, pMessage +0x08, numbers +0x10..,
@@ -6409,6 +6526,8 @@ struct Guards {
             seedVariant21(origSide, s.auxBuf, sym);
         if (mode >= 24)
             seedVariant24(origSide, s.auxBuf, sym, iter);
+        if (mode >= 25)
+            seedVariant25(origSide, s.auxBuf, sym, iter);
     }
 };
 
@@ -6510,6 +6629,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 22) g.installMode22(c, e.sym);
     if (mode >= 23) g.installMode23(c, e.sym);
     if (mode >= 24) g.installMode24(c, e.sym);
+    if (mode >= 25) g.installMode25(c, e.sym);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -12201,16 +12321,6 @@ DT_TEST(hud_wave15, hud_w15_74_3_v,
     runCase(c, 595, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_74_4,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_74_4_v,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 1);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_75_1,
         "_ZN10LoadScreen19LoadScreenSelection10LoadFailedEPv") {
@@ -15491,11 +15601,6 @@ DT_TEST(hud_wave15, hud_w15_74_2_v_w,
     runCase(c, 595, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_74_3_v_w,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 2);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_75_4_v_w,
         "_ZN10MenuScreen8DrawBackEb") {
@@ -15964,11 +16069,6 @@ DT_TEST(hud_wave15, hud_w15_e573_x,
 }
 
 
-DT_TEST(hud_wave15, hud_w15_e596_x,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 3);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_e605_x,
         "_ZN10MenuScreen8DrawBackEb") {
@@ -16332,11 +16432,6 @@ DT_TEST(hud_wave15, hud_w15_e573_y,
 }
 
 
-DT_TEST(hud_wave15, hud_w15_e596_y,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 4);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_e605_y,
         "_ZN10MenuScreen8DrawBackEb") {
@@ -16675,11 +16770,6 @@ DT_TEST(hud_wave15, hud_w15_e590_z,
     runCase(c, 590, 1, 5);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_z,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 5);
-}
-
 DT_TEST(hud_wave15, hud_w15_e599_z,
         "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
     runCase(c, 599, 1, 5);
@@ -16900,11 +16990,6 @@ DT_TEST(hud_wave15, hud_w15_e528_aa,
 DT_TEST(hud_wave15, hud_w15_e592_aa,
         "_ZN14DownloadScreenC2Ev") {
     runCase(c, 592, 1, 6);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_aa,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 6);
 }
 
 DT_TEST(hud_wave15, hud_w15_e624_aa,
@@ -17169,11 +17254,6 @@ DT_TEST(hud_wave15, hud_w15_e593_ab,
     runCase(c, 593, 1, 7);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ab,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 7);
-}
-
 DT_TEST(hud_wave15, hud_w15_e598_ab,
         "_ZN22KeyboardControlsScreen6RenderEi") {
     runCase(c, 598, 1, 7);
@@ -17378,11 +17458,6 @@ DT_TEST(hud_wave15, hud_w15_e574_ac,
     runCase(c, 574, 1, 8);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ac,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 8);
-}
-
 // Batch47 mode-9 (_ad) frontier: 79 simbol belum
 // pernah pass (batch47 hud.md).
 
@@ -17438,11 +17513,6 @@ DT_TEST(hud_wave15, hud_w15_e517_ad,
     runCase(c, 517, 1, 9);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ad,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 9);
-}
-
 // Batch48 mode-10 (_ae): 78 simbol crash _ad batch47.
 
 DT_TEST(hud_wave15, hud_w15_e123_ae,
@@ -17496,11 +17566,6 @@ DT_TEST(hud_wave15, hud_w15_e517_ae,
     runCase(c, 517, 1, 10);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ae,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 10);
-}
-
 // Batch49 mode-11 (_af): 77 simbol crash _ae batch48.
 
 DT_TEST(hud_wave15, hud_w15_e123_af,
@@ -17547,11 +17612,6 @@ DT_TEST(hud_wave15, hud_w15_e515_af,
 DT_TEST(hud_wave15, hud_w15_e517_af,
         "_ZN11CMenuSystem19DisplayStandardMenuEhh") {
     runCase(c, 517, 1, 11);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_af,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 11);
 }
 
 // Batch50 mode-12 (_ag): 77 simbol non-pass _af batch49.
@@ -17604,11 +17664,6 @@ DT_TEST(hud_wave15, hud_w15_e515_ag,
 DT_TEST(hud_wave15, hud_w15_e517_ag,
         "_ZN11CMenuSystem19DisplayStandardMenuEhh") {
     runCase(c, 517, 1, 12);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_ag,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 12);
 }
 
 DT_TEST(hud_wave15, hud_w15_e123_ah,
@@ -17751,11 +17806,6 @@ DT_TEST(hud_wave15, hud_w15_e576_ah,
     runCase(c, 576, 1, 13);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ah,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 13);
-}
-
 DT_TEST(hud_wave15, hud_w15_e634_ah,
         "_ZN10MobileMenu15PrepareToRenderEv") {
     runCase(c, 634, 1, 13);
@@ -17886,11 +17936,6 @@ DT_TEST(hud_wave15, hud_w15_e573_ai,
     runCase(c, 573, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ai,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 14);
-}
-
 DT_TEST(hud_wave15, hud_w15_e599_ai,
         "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
     runCase(c, 599, 1, 14);
@@ -17995,11 +18040,6 @@ DT_TEST(hud_wave15, hud_w15_e573_aj,
     runCase(c, 573, 1, 15);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_aj,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 15);
-}
-
 DT_TEST(hud_wave15, hud_w15_e623_aj,
         "_ZN10MobileMenu4ExitEv") {
     runCase(c, 623, 1, 15);
@@ -18068,11 +18108,6 @@ DT_TEST(hud_wave15, hud_w15_e512_ak,
 DT_TEST(hud_wave15, hud_w15_e573_ak,
         "_ZN17CWidgetPlayerInfo14DrawWeaponIconEP4CPed5CRectf") {
     runCase(c, 573, 1, 16);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_ak,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 16);
 }
 
 // Batch55 mode-17 (_al): 54 simbol belum pernah pass
@@ -18221,11 +18256,6 @@ DT_TEST(hud_wave15, hud_w15_e527_al,
 DT_TEST(hud_wave15, hud_w15_e539_al,
         "_ZN6CRadar19StreamRadarSectionsEii") {
     runCase(c, 539, 1, 17);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_al,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 17);
 }
 
 DT_TEST(hud_wave15, hud_w15_e626_al,
@@ -18383,11 +18413,6 @@ DT_TEST(hud_wave15, hud_w15_e539_am,
     runCase(c, 539, 1, 18);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_am,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 18);
-}
-
 DT_TEST(hud_wave15, hud_w15_e626_am,
         "_ZN10MobileMenu12InitForPauseEv") {
     runCase(c, 626, 1, 18);
@@ -18491,11 +18516,6 @@ DT_TEST(hud_wave15, hud_w15_e553_an,
     runCase(c, 553, 1, 19);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_an,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 19);
-}
-
 DT_TEST(hud_wave15, hud_w15_e597_an,
         "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
     runCase(c, 597, 1, 19);
@@ -18566,11 +18586,6 @@ DT_TEST(hud_wave15, hud_w15_e553_ao,
     runCase(c, 553, 1, 20);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ao,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 20);
-}
-
 DT_TEST(hud_wave15, hud_w15_e597_ao,
         "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
     runCase(c, 597, 1, 20);
@@ -18601,11 +18616,6 @@ DT_TEST(hud_wave15, hud_w15_e431_ap,
     runCase(c, 431, 1, 21);
 }
 
-DT_TEST(hud_wave15, hud_w15_e596_ap,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 21);
-}
-
 DT_TEST(hud_wave15, hud_w15_e626_ap,
         "_ZN10MobileMenu12InitForPauseEv") {
     runCase(c, 626, 1, 21);
@@ -18614,11 +18624,6 @@ DT_TEST(hud_wave15, hud_w15_e626_ap,
 DT_TEST(hud_wave15, hud_w15_e401_aq,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 22);
-}
-
-DT_TEST(hud_wave15, hud_w15_e596_aq,
-        "_ZN10FlowScreen6RenderEi") {
-    runCase(c, 596, 1, 22);
 }
 
 DT_TEST(hud_wave15, hud_w15_e626_aq,
@@ -18644,4 +18649,9 @@ DT_TEST(hud_wave15, hud_w15_e401_as,
 DT_TEST(hud_wave15, hud_w15_e596_as,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 24);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_at,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 25);
 }

@@ -492,6 +492,7 @@ struct ScriptState {
     long assetRemain = 0;
     int openFileRet = 0;
     std::string lastPath;
+    int backendMemsetIdx = 0;
 };
 ScriptState g_ss;
 template <typename Fn>
@@ -1219,8 +1220,15 @@ void* rec_memset(void* dst, int val, size_t n) {
                 decltype(&rec_memset)>(real)(dst, val, n);
     RecGuard recGuard;
     std::string ns = num((long long)n);
-    if (val == 0 && (n == 0x90 || n == 0x20)) ns = "backend";
-    recOut("memset(dst=" + ptrTag(dst) + ",val=" + num(val) +
+    std::string ds = ptrTag(dst);
+    if (val == 0 && (n == 0x90 || n == 0x20)) {
+        // Batch63: memset backend alc_deinit; dst orig
+        // struct inline (asing), rev pointer fab. Urutan
+        // Playback lalu Capture yang dibandingkan.
+        ns = "backend";
+        ds = "backend" + num(g_ss.backendMemsetIdx++);
+    }
+    recOut("memset(dst=" + ds + ",val=" + num(val) +
            ",n=" + ns + ")");
     std::memset(dst, val, n);
     tryMutate({970});
@@ -1882,7 +1890,22 @@ void case_batch5_decode(dt::Ctx& c) {
             g_pre.mutateMode = 1030;
             g_mutateHook = [&](int) { at<long>(mh, 0xb6d8) += 1; };
             int r = callClaim([&] { return fn[side](mh); });
-            out("decode kind=" + num(kind) + " rc=" + num(r) +
+            // Batch63 TERAMATI: decode_the_frame orig
+            // tail-call postprocess_buffer (void); rc =
+            // sisa w0 turunan pointer (selisih antar-sisi
+            // = offset arena fab). Normalisasi relatif
+            // ke buf/mh agar perbandingan deterministik.
+            auto relRc = [&](const void* base, const char* tag) {
+                long long d = (long long)(int)((unsigned)r -
+                    (unsigned)(uintptr_t)base);
+                return d > -0x100000 && d < 0x100000
+                           ? std::string(tag) + "+" + num(d)
+                           : std::string();
+            };
+            std::string rcS = relRc(buf, "buf");
+            if (rcS.empty()) rcS = relRc(mh, "mh");
+            if (rcS.empty()) rcS = num(r);
+            out("decode kind=" + num(kind) + " rc=" + rcS +
                 " fill=" + num((long long)atc<size_t>(mh, 0xb468)) +
                 " clip=" + num((long long)atc<long>(mh, 0xb6d8)) +
                 " ntom=" + num((long long)atc<long>(mh, 0x91c0)) +
@@ -2196,7 +2219,10 @@ void case_batch5_alc(dt::Ctx& c) {
 }
 
 // ---------------------------------------------------------- echo
-void case_batch5_echo(dt::Ctx& c) {
+// Batch63: split per-kind; case gabungan crash sig11
+// tanpa PC, satu kind memveto EchoUpdate. Isolasi saja,
+// akar crash BELUM TERBUKTI.
+void case_batch5_echo(dt::Ctx& c, int onlyKind) {
     void *oFn, *rFn;
     bool ok = claimFn(c, "EchoUpdate", 0x3034F8, oFn, rFn);
     if (!ok) return;
@@ -2245,9 +2271,8 @@ void case_batch5_echo(dt::Ctx& c) {
                 f32q(atc<float>(state, 0x8c)) + " gains=" + gains);
         };
     };
-    for (int k = 0; k < 3; ++k)
-        script(c, {"echo kind=" + num(k), "cosf("}, {},
-               "EchoUpdate " + num(k), scr(k));
+    script(c, {"echo kind=" + num(onlyKind), "cosf("}, {},
+           "EchoUpdate " + num(onlyKind), scr(onlyKind));
 }
 
 // ---------------------------------------------------------- backend kecil
@@ -2558,6 +2583,14 @@ void case_batch5_opensl(dt::Ctx& c) {
           "got slCreateEngine");
     patch({"__android_log_print"}, (void*)rec_android_log, false,
           false, "got log");
+    // Batch63 INFERENSI crash opensl: jalur error
+    // LogSlError -> al_print menulis ke LogFile fab
+    // lewat fputs/fflush asli (FILE* palsu). Patch
+    // seperti case alc agar perekam yang menangani.
+    patch({"fputs"}, (void*)rec_fprintf, false, false,
+          "got fputs");
+    patch({"fflush"}, (void*)rec_fclose, false, false,
+          "got fflush");
     if (!ok) return;
     GlobalGuard guard;
     GlobalSlot logLevel, logFile;
@@ -2759,8 +2792,17 @@ void case_batch5_osnv(dt::Ctx& c) {
                         "NVLogError", nvLogError, guard);
     ok &= resolveGlobal(c, 0x8B4E81, {"rev_AND_AppInitialized"}, 1,
                         "AND_AppInitialized", appInit, guard);
+    // Batch63: kunci pthread NVThreadGetCurrentJNIEnv
+    // (orig .bss 0x8bd528) tidak di-seed; alokasi kunci
+    // proses beda 1 antar-DSO. Seed sama seperti
+    // batch2/batch4.
+    GlobalSlot envKey;
+    ok &= resolveGlobal(c, 0x8BD528,
+                        {"rev__ZN12_GLOBAL__N_18s_envKeyE"}, 4,
+                        "s_envKey", envKey, guard);
     if (!ok) return;
     auto seedJni = [&](int side, Fab& fab, bool withEnv) {
+        envKey.v<unsigned>(side) = 0xB2;
         g_jniFab = &fab;
         void* env = makeJniEnv(fab);
         g_pre.specific = withEnv ? env : nullptr;
@@ -3343,7 +3385,11 @@ std::string jpegSnap(const JpegFab& j) {
            " cinfoHash=" + hashNorm(c, 0x258) +
            " markerHash=" + hashNorm(j.marker, 0x108);
 }
-void case_batch5_jpeg(dt::Ctx& c) {
+// Batch63: split per family (0 huff, 1 markers,
+// 2 compress+skip, 3 vram); case gabungan crash sig11
+// tanpa PC memveto 9 simbol. Isolasi saja, akar crash
+// BELUM TERBUKTI.
+void case_batch5_jpeg(dt::Ctx& c, int family) {
     void *oHuff, *rHuff, *oConsume, *rConsume, *oRead, *rRead,
         *oRestart, *rRestart, *oToBuf, *rToBuf, *oComp, *rComp,
         *oVram, *rVram, *oSkip, *rSkip, *oToFile, *rToFile;
@@ -3487,9 +3533,10 @@ void case_batch5_jpeg(dt::Ctx& c) {
                 " entHash=" + hashNorm(j.entropy, 0x130));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 2; ++k)
-        script(c, {"huff kind=" + num(k)}, {},
-               "start_pass_huff_decoder " + num(k), huffScript(k));
+            script(c, {"huff kind=" + num(k)}, {},
+                   "start_pass_huff_decoder " + num(k), huffScript(k));
     // read_markers / read_restart_marker
     auto readScript = [&](int kind) {
         return [&, kind](int side) {
@@ -3521,8 +3568,9 @@ void case_batch5_jpeg(dt::Ctx& c) {
                 " err=" + num(err) + " " + jpegSnap(j));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 4; ++k)
-        script(c, {"readm kind=" + num(k)}, {},
+            script(c, {"readm kind=" + num(k)}, {},
                "read_markers " + num(k), readScript(k));
     auto restartScript = [&](int kind) {
         return [&, kind](int side) {
@@ -3549,8 +3597,9 @@ void case_batch5_jpeg(dt::Ctx& c) {
                 " err=" + num(err) + " " + jpegSnap(j));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 2; ++k)
-        script(c, {"restart kind=" + num(k)}, {},
+            script(c, {"restart kind=" + num(k)}, {},
                "read_restart_marker " + num(k), restartScript(k));
     // consume_markers
     auto consumeScript = [&](int kind) {
@@ -3610,8 +3659,9 @@ void case_batch5_jpeg(dt::Ctx& c) {
                 " " + jpegSnap(j));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 4; ++k)
-        script(c, {"consume kind=" + num(k),
+            script(c, {"consume kind=" + num(k),
                    "marker.read_markers"},
                {}, "consume_markers " + num(k), consumeScript(k));
     // JPegCompressScreen / ToBuffer / ToFile / HDSkip / Vram
@@ -3695,8 +3745,9 @@ void case_batch5_jpeg(dt::Ctx& c) {
             }
         };
     };
+    if (family == 2)
     for (int k = 0; k < 3; ++k)
-        script(c, {"comp kind=" + num(k), "RsGrabScreen("}, {},
+            script(c, {"comp kind=" + num(k), "RsGrabScreen("}, {},
                "JPegCompress* " + num(k), compScript(k));
     auto vramScript = [&](int kind) {
         return [&, kind](int side) {
@@ -3725,8 +3776,9 @@ void case_batch5_jpeg(dt::Ctx& c) {
                 hashBytes((unsigned char*)scanline.p[side], 0xA00));
         };
     };
+    if (family == 3)
     for (int k = 0; k < 2; ++k)
-        script(c, {"vram kind=" + num(k)}, {},
+            script(c, {"vram kind=" + num(k)}, {},
                "JPegDecompressToVramFromBuffer " + num(k),
                vramScript(k));
 }
@@ -3743,8 +3795,14 @@ DT_TEST(batch5, case_batch5_alc, "alc_cleanup", "alc_deinit",
         "ReleaseContext", "VerifyContext") {
     batch5lib::case_batch5_alc(c);
 }
-DT_TEST(batch5, case_batch5_echo, "EchoUpdate") {
-    batch5lib::case_batch5_echo(c);
+DT_TEST(batch5, case_batch5_echo0, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 0);
+}
+DT_TEST(batch5, case_batch5_echo1, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 1);
+}
+DT_TEST(batch5, case_batch5_echo2, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 2);
 }
 DT_TEST(batch5, case_batch5_backend, "alc_audiotrack_deinit",
         "SetRTPriority", "MOB_ConfigValueStr_KeyStr",
@@ -3774,15 +3832,24 @@ DT_TEST(batch5, case_batch5_menu, "_ZN10MenuScreen6OnBackEv",
         "_ZN10FlowScreen6OnBackEv") {
     batch5lib::case_batch5_menu(c);
 }
-DT_TEST(batch5, case_batch5_jpeg,
-        "_ZL23start_pass_huff_decoderP22jpeg_decompress_struct",
+DT_TEST(batch5, case_batch5_jpeg_huff,
+        "_ZL23start_pass_huff_decoderP22jpeg_decompress_struct") {
+    batch5lib::case_batch5_jpeg(c, 0);
+}
+DT_TEST(batch5, case_batch5_jpeg_markers,
         "_ZL15consume_markersP22jpeg_decompress_struct",
         "_ZL12read_markersP22jpeg_decompress_struct",
-        "_ZL19read_restart_markerP22jpeg_decompress_struct",
+        "_ZL19read_restart_markerP22jpeg_decompress_struct") {
+    batch5lib::case_batch5_jpeg(c, 1);
+}
+DT_TEST(batch5, case_batch5_jpeg_comp,
         "_Z26JPegCompressScreenToBufferP8RwCameraPPcPj",
         "_Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr",
-        "_Z30JPegDecompressToVramFromBufferP8RwRasterPPc",
         "_Z15HDSkipInputDataP22jpeg_decompress_structl",
         "_Z24JPegCompressScreenToFileP8RwCameraPKc") {
-    batch5lib::case_batch5_jpeg(c);
+    batch5lib::case_batch5_jpeg(c, 2);
+}
+DT_TEST(batch5, case_batch5_jpeg_vram,
+        "_Z30JPegDecompressToVramFromBufferP8RwRasterPPc") {
+    batch5lib::case_batch5_jpeg(c, 3);
 }

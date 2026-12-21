@@ -468,7 +468,138 @@ void* retPtr(int sink) {
 }
 int retInt(int sink) { return g_pre.retInt[sink][callIdx(sink)]; }
 bool recActive() { return g_inClaim && !g_inRecorder; }
+
+// Batch63 akar adapter: GOT libc sink yang dipatch juga dipakai
+// kode adapter sendiri di libdtrev yang sama. Recorder lama
+// memanggil std::strcpy/memcpy/... -> rekursi ke dirinya, dan
+// jalur !recActive return tanpa semantik -> seed std::strcpy/
+// memset dan normalisasi hash snap std::memcpy jadi no-op
+// (log@0 snap beda, crash agregat). Semantik manual + guard
+// di bawah wajib untuk semua recorder libc; jalur inactive
+// tetap menjalankan semantik nyata tanpa log.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+size_t realStrlen(const char* s) {
+    RecGuard guard;
+    size_t n = 0;
+    if (s) while (s[n]) ++n;
+    return n;
+}
+char* realStrcpy(char* d, const char* s) {
+    RecGuard guard;
+    if (d && s) {
+        size_t i = 0;
+        while (s[i]) { d[i] = s[i]; ++i; }
+        d[i] = 0;
+    }
+    return d;
+}
+char* realStrncat(char* d, const char* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        size_t i = realStrlen(d), j = 0;
+        while (j < n && s[j]) d[i++] = s[j++];
+        d[i] = 0;
+    }
+    return d;
+}
+char* realStrcat(char* d, const char* s) {
+    return realStrncat(d, s, ~(size_t)0);
+}
+int realStrcmp(const char* a, const char* b) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    size_t i = 0;
+    while (a[i] && a[i] == b[i]) ++i;
+    return (int)(unsigned char)a[i] - (int)(unsigned char)b[i];
+}
+int realStrncmp(const char* a, const char* b, size_t n) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (a[i] != b[i] || !a[i])
+            return (int)(unsigned char)a[i] -
+                   (int)(unsigned char)b[i];
+    }
+    return 0;
+}
+char* realStrstr(const char* a, const char* b) {
+    RecGuard guard;
+    if (!a || !b) return nullptr;
+    if (!b[0]) return const_cast<char*>(a);
+    for (size_t i = 0; a[i]; ++i) {
+        size_t j = 0;
+        while (b[j] && a[i + j] == b[j]) ++j;
+        if (!b[j]) return const_cast<char*>(a + i);
+    }
+    return nullptr;
+}
+char* realStrchr(const char* s, int ch) {
+    RecGuard guard;
+    if (!s) return nullptr;
+    for (size_t i = 0;; ++i) {
+        if (s[i] == (char)ch) return const_cast<char*>(s + i);
+        if (!s[i]) return nullptr;
+    }
+}
+void* realMemcpy(void* d, const void* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        unsigned char* dd = (unsigned char*)d;
+        const unsigned char* ss = (const unsigned char*)s;
+        for (size_t i = 0; i < n; ++i) dd[i] = ss[i];
+    }
+    return d;
+}
+void* realMemmove(void* d, const void* s, size_t n) {
+    RecGuard guard;
+    if (d && s) {
+        unsigned char* dd = (unsigned char*)d;
+        const unsigned char* ss = (const unsigned char*)s;
+        if (dd > ss && dd < ss + n) {
+            for (size_t i = n; i-- > 0;) dd[i] = ss[i];
+        } else {
+            for (size_t i = 0; i < n; ++i) dd[i] = ss[i];
+        }
+    }
+    return d;
+}
+void* realMemset(void* d, int v, size_t n) {
+    RecGuard guard;
+    if (d) {
+        unsigned char* dd = (unsigned char*)d;
+        for (size_t i = 0; i < n; ++i) dd[i] = (unsigned char)v;
+    }
+    return d;
+}
+int realMemcmp(const void* a, const void* b, size_t n) {
+    RecGuard guard;
+    if (!a || !b) return 0;
+    const unsigned char* aa = (const unsigned char*)a;
+    const unsigned char* bb = (const unsigned char*)b;
+    for (size_t i = 0; i < n; ++i)
+        if (aa[i] != bb[i]) return (int)aa[i] - (int)bb[i];
+    return 0;
+}
+int realAtoi(const char* s) {
+    RecGuard guard;
+    if (!s) return 0;
+    while (*s == ' ' || *s == '\t' || *s == '\n') ++s;
+    int sign = 1;
+    if (*s == '-' || *s == '+') { if (*s == '-') sign = -1; ++s; }
+    long v = 0;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return (int)(sign * v);
+}
 template <typename Fn> void invokeClaim(int idx, Fn&& fn) {
+    // Batch63 breadcrumb crash: baris terakhir di logcat
+    // menamai entry+side yang fault (agregat multi-simbol).
+    std::fprintf(stderr, "b63crumb claim=%d side=%d\n", idx,
+                 g_side);
+    std::fflush(stderr);
     bool saved = g_inClaim;
     g_inClaim = true;
     fn(g_claimFn[g_side][idx]);
@@ -500,6 +631,9 @@ void dumpState() {
 }
 void setMutate(int sink, int at, int mode,
                std::function<void(int)> fn) {
+    // Batch63: arm ulang wajib reset; tanpa ini mutasi kedua
+    // dalam satu script tidak pernah terpicu (checkerror mode=2).
+    g_mutated = false;
     g_mutSink = sink;
     g_mutAt = at;
     g_mutMode = mode;
@@ -750,7 +884,7 @@ char* rec_Strdup(const char* s) {
     if (!recActive()) return nullptr;
     ++g_count[kStrdup];
     char* ret = (char*)retPtr(kStrdup);
-    if (ret && s) std::strcpy(ret, s);
+    if (ret && s) realStrcpy(ret, s);
     logSink(kStrdup, "s=" + strTag(s) + ",ret=" + ptrTag(ret));
     maybeMutate(kStrdup);
     return ret;
@@ -812,35 +946,35 @@ void rec_GlBindAttribLoc(uint32_t a, uint32_t b, const char* s) {
     maybeMutate(kGlBindAttribLoc);
 }
 char* rec_Strcpy(char* d, const char* s) {
-    if (!recActive()) return d;
+    if (!recActive()) return realStrcpy(d, s);
     ++g_count[kStrcpy];
-    if (d && s) std::strcpy(d, s);
+    if (d && s) realStrcpy(d, s);
     logSink(kStrcpy, "d=" + ptrTag(d) + ",s=" + strTag(s));
     maybeMutate(kStrcpy);
     return d;
 }
 char* rec_Strncat(char* d, const char* s, size_t n) {
-    if (!recActive()) return d;
+    if (!recActive()) return realStrncat(d, s, n);
     ++g_count[kStrncat];
-    if (d && s) std::strncat(d, s, n);
+    if (d && s) realStrncat(d, s, n);
     logSink(kStrncat, "d=" + ptrTag(d) + ",s=" + strTag(s) +
                           ",n=" + num((long long)n));
     maybeMutate(kStrncat);
     return d;
 }
 int rec_Strcmp(const char* a, const char* b) {
-    if (!recActive()) return 0;
+    if (!recActive()) return realStrcmp(a, b);
     ++g_count[kStrcmp];
-    int ret = (a && b) ? std::strcmp(a, b) : 0;
+    int ret = (a && b) ? realStrcmp(a, b) : 0;
     logSink(kStrcmp, "a=" + strTag(a) + ",b=" + strTag(b) +
                          ",ret=" + num(ret));
     maybeMutate(kStrcmp);
     return ret;
 }
 char* rec_Strstr(const char* a, const char* b) {
-    if (!recActive()) return nullptr;
+    if (!recActive()) return realStrstr(a, b);
     ++g_count[kStrstr];
-    char* ret = (a && b) ? const_cast<char*>(std::strstr(a, b))
+    char* ret = (a && b) ? const_cast<char*>(realStrstr(a, b))
                          : nullptr;
     logSink(kStrstr, "a=" + strTag(a) + ",b=" + strTag(b) +
                          ",hit=" + num(ret ? 1 : 0));
@@ -857,27 +991,27 @@ void* rec_Malloc(size_t n) {
     return ret;
 }
 void* rec_Memcpy(void* d, const void* s, size_t n) {
-    if (!recActive()) return d;
+    if (!recActive()) return realMemcpy(d, s, n);
     ++g_count[kMemcpy];
-    if (d && s && n) std::memcpy(d, s, n);
+    if (d && s && n) realMemcpy(d, s, n);
     logSink(kMemcpy, "d=" + ptrTag(d) + ",s=" + ptrTag(s) +
                          ",n=" + num((long long)n));
     maybeMutate(kMemcpy);
     return d;
 }
 void* rec_Memmove(void* d, const void* s, size_t n) {
-    if (!recActive()) return d;
+    if (!recActive()) return realMemmove(d, s, n);
     ++g_count[kMemmove];
-    if (d && s && n) std::memmove(d, s, n);
+    if (d && s && n) realMemmove(d, s, n);
     logSink(kMemmove, "d=" + ptrTag(d) + ",s=" + ptrTag(s) +
                           ",n=" + num((long long)n));
     maybeMutate(kMemmove);
     return d;
 }
 void* rec_Memset(void* d, int v, size_t n) {
-    if (!recActive()) return d;
+    if (!recActive()) return realMemset(d, v, n);
     ++g_count[kMemset];
-    if (d && n) std::memset(d, v, n);
+    if (d && n) realMemset(d, v, n);
     logSink(kMemset, "d=" + ptrTag(d) + ",v=" + num(v) +
                          ",n=" + num((long long)n));
     maybeMutate(kMemset);
@@ -1383,6 +1517,26 @@ struct SavedGlobals {
     ~SavedGlobals() { restore(); }
 };
 
+// Batch63 alias fortify (lihat batch5): rev TU dengan dest
+// size diketahui memanggil __strcpy_chk/__strncat_chk/
+// __memcpy_chk/__memmove_chk, orig bentuk polos. Recorder
+// _chk mendelegasikan ke recorder polos agar log identik.
+char* rec_StrcpyChk(char* d, const char* s, size_t) {
+    return rec_Strcpy(d, s);
+}
+char* rec_StrncatChk(char* d, const char* s, size_t n,
+                     size_t) {
+    return rec_Strncat(d, s, n);
+}
+void* rec_MemcpyChk(void* d, const void* s, size_t n,
+                    size_t) {
+    return rec_Memcpy(d, s, n);
+}
+void* rec_MemmoveChk(void* d, const void* s, size_t n,
+                     size_t) {
+    return rec_Memmove(d, s, n);
+}
+
 bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
            const CDesc* claims, int nClaim,
            const GDesc* gdesc, int nGlob, const SDesc* sdesc,
@@ -1544,6 +1698,37 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
     }
+    // Batch63 alias fortify: patch __<sink>_chk di sisi mana pun
+    // yang punya slotnya, hanya sink polos terdeklarasi case ini.
+    {
+        struct ChkAlias { const char* plain; void* rec; };
+        const ChkAlias aliases[] = {
+            {"strcpy", (void*)&rec_StrcpyChk},
+            {"strncat", (void*)&rec_StrncatChk},
+            {"memcpy", (void*)&rec_MemcpyChk},
+            {"memmove", (void*)&rec_MemmoveChk}};
+        for (const ChkAlias& al : aliases) {
+            bool declared = false;
+            for (int i = 0; i < nSink; ++i)
+                if (std::strcmp(sdesc[i].name, al.plain) == 0)
+                    declared = true;
+            if (!declared) continue;
+            std::string chk =
+                std::string("__") + al.plain + "_chk";
+            for (int side = 0; side < 2; ++side) {
+                for (void** slot : findGotSlots(
+                         g_claimFn[side][0], chk.c_str())) {
+                    bool dup = false;
+                    for (auto& patch : s.patches)
+                        if (patch.slot == slot) dup = true;
+                    if (dup) continue;
+                    s.patches.emplace_back();
+                    if (!s.patches.back().apply(slot, al.rec))
+                        ok = false;
+                }
+            }
+        }
+    }
     c.check(ok, stage(6));
     return ok;
 }
@@ -1563,6 +1748,52 @@ void seedAll(int side) {
     std::strcpy((char*)fab(side, 21), "pixel {a;b;}");
     std::strcpy((char*)fab(side, 22), "vertex {c;d;}");
     std::strcpy((char*)fab(side, 23), "file.cpp");
+}
+
+// Batch63 diag: firstFail terpotong 511 char oleh hash snap
+// sehingga sisi rev tidak pernah terbaca. stripSnap membuang
+// g[... ]f[... ] dari pesan; snapDiff menamai indeks global/fab
+// pertama yang hash-nya beda (state divergen, bukan arg sink).
+std::string stripSnap(const std::string& s) {
+    size_t a = s.find(",g[");
+    if (a == std::string::npos) a = s.find(" g[");
+    if (a == std::string::npos) return s;
+    size_t b = s.rfind(']');
+    std::string tail =
+        (b != std::string::npos && b + 1 < s.size())
+            ? s.substr(b + 1) : "";
+    return s.substr(0, a) + tail;
+}
+std::string snapDiff(const std::string& x, const std::string& y) {
+    auto hashes = [](const std::string& s, const char* tag) {
+        std::vector<std::string> out;
+        size_t a = s.find(tag);
+        if (a == std::string::npos) return out;
+        a += 2;
+        size_t b = s.find(']', a);
+        if (b == std::string::npos) return out;
+        size_t p = a;
+        while (p < b) {
+            size_t q = s.find(',', p);
+            if (q == std::string::npos || q > b) q = b;
+            out.push_back(s.substr(p, q - p));
+            p = q + 1;
+        }
+        return out;
+    };
+    const char* tags[2] = {"g[", "f["};
+    for (int t = 0; t < 2; ++t) {
+        auto hx = hashes(x, tags[t]), hy = hashes(y, tags[t]);
+        size_t n = hx.size() < hy.size() ? hx.size() : hy.size();
+        for (size_t i = 0; i < n; ++i)
+            if (hx[i] != hy[i])
+                return std::string(" snapdiff=") + tags[t][0] +
+                       num((long long)i);
+        if (hx.size() != hy.size())
+            return std::string(" snapdiff=") + tags[t][0] +
+                   num((long long)n) + "len";
+    }
+    return " snapdiff=none";
 }
 
 template <typename Fn>
@@ -1591,12 +1822,14 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        std::string lo =
+            i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr =
+            i < logs[1].size() ? logs[1][i] : "<habis>";
         std::string msg =
             std::string(what) + " log beda @" +
-            num((long long)i) + " orig=" +
-            (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" +
-            (i < logs[1].size() ? logs[1][i] : "<habis>");
+            num((long long)i) + " orig=" + stripSnap(lo) +
+            " rev=" + stripSnap(lr) + snapDiff(lo, lr);
         c.check(false, msg.c_str());
         return;
     }
@@ -1612,8 +1845,16 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     }
     for (const std::string& w : absent) {
         if (joined.find(w) != std::string::npos) {
+            std::string line;
+            for (const std::string& l : logs[0])
+                if (l.find(w) != std::string::npos) {
+                    line = stripSnap(l);
+                    break;
+                }
+            if (line.size() > 160) line = line.substr(0, 160);
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " @ " + line)
                                .c_str());
             return;
         }
@@ -2099,7 +2340,7 @@ void runHandles(dt::Ctx& c) {
            {"emu_TexturingSetEnhancedDetail[sink](a=1,",
             "emu_SetCameraBasedNormals[sink](a=1,",
             "emu_TextureSetDetailTexture[sink](p=F7+0x0,a=3,",
-            "emu_glDisable[sink](a=3040,",
+            "emu_glDisable[sink](a=3008,",
             "call Enhancements flags",
             "call Enhancements null",
             "call ForceZOff on", "call DecalZ on",
@@ -2746,10 +2987,10 @@ void runPlant(dt::Ctx& c) {
          "rev__ZN9CPlantMgr22m_UnusedLocTriListHeadE", false, 0, 0},
         {"_ZN9CPlantMgr21m_CloseLocTriListHeadE", 0x8EB998, 32,
          "rev__ZN9CPlantMgr21m_CloseLocTriListHeadE", false, 0, 0},
-        {"PC_PlantTextureTab0", 0x8F2008, 32,
-         "rev_PC_PlantTextureTab0", false, 0, 0},
-        {"PC_PlantModelsTab0", 0x8F20A8, 32,
-         "rev_PC_PlantModelsTab0", false, 0, 0}};
+        {"_ZN9CPlantMgr19PC_PlantTextureTab0E", 0x8F2008, 32,
+         "rev__ZN9CPlantMgr19PC_PlantTextureTab0E", false, 0, 0},
+        {"_ZN9CPlantMgr18PC_PlantModelsTab0E", 0x8F20A8, 32,
+         "rev__ZN9CPlantMgr18PC_PlantModelsTab0E", false, 0, 0}};
     static const SDesc sd[] = {
         {"_ZN10CMemoryMgr6MallocEm", (void*)&rec_MemMgrMalloc,
          0x6F7A68},
@@ -2881,9 +3122,9 @@ void runTexDb(dt::Ctx& c) {
          false, 0, 0},
         {"RQCaps", 0x896130, 16, "rev_RQCaps", false, 0, 0},
         {"_ZZN22TextureDatabaseRuntime15UpdateStreamingEfbE"
-         "11texelOverrun", 0x89AA84, 4,
+         "12texelOverrun", 0x89AA84, 4,
          "rev__ZZN22TextureDatabaseRuntime15UpdateStreamingEfbE"
-         "11texelOverrun", true, 0, 0}};
+         "12texelOverrun", true, 0, 0}};
     static const SDesc sd[] = {
         {"_Z14RwRasterCreateiiii", (void*)&rec_RasterCreate, 0x272E34},
         {"_ZN9RQTexture6CreateE15RQTextureFormatjjb",
@@ -3305,12 +3546,14 @@ void runMisc(dt::Ctx& c) {
         {"_ZL23openGLSubmitNoLightNodeP14RxPipelineNodePK19"
          "RxPipelineNodeParam", 0x276B2C}};
     static const GDesc gd[] = {
-        {"_ZL9gMainHeap", 0xD28370, 120, "rev__ZL9gMainHeap", true,
+        {"_ZL9gMainHeap", 0xD28370, 120,
+         "rev__ZN12_GLOBAL__N_19gMainHeapE", true,
          0, 0},
-        {"_ZL10gSmallHeap", 0xD283E8, 120, "rev__ZL10gSmallHeap",
+        {"_ZL10gSmallHeap", 0xD283E8, 120,
+         "rev__ZN12_GLOBAL__N_110gSmallHeapE",
          true, 0, 0},
         {"_ZL15gScratchPadHeap", 0xD28460, 120,
-         "rev__ZL15gScratchPadHeap", true, 0, 0},
+         "rev__ZN12_GLOBAL__N_115gScratchPadHeapE", true, 0, 0},
         {"_ZL10LogoRaster", 0x89A350, 8, "rev__ZL10LogoRaster", true,
          0, 0},
         {"_ZL13openGLImmPool", 0x89A780, 8, "rev__ZL13openGLImmPool",
