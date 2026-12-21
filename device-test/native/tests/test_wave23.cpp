@@ -59,6 +59,7 @@
 #include <climits>
 #include <cmath>
 #include <csetjmp>
+#include <csignal>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -5078,6 +5079,30 @@ struct Cfg {
     float viewMat[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
 };
 
+// batch48: crash guard per sisi (instance_delete/
+// occluder sig11 batch47 tanpa nama tahap).
+sigjmp_buf g_crashJmp;
+volatile int g_crashSig = 0;
+volatile int g_crashArmed = 0;
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, 1);
+    }
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
+void crashInstall() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    std::signal(SIGSEGV, crashHandler);
+    std::signal(SIGABRT, crashHandler);
+    std::signal(SIGBUS, crashHandler);
+    std::signal(SIGFPE, crashHandler);
+    std::signal(SIGILL, crashHandler);
+}
+
 struct Fix {
     dt::Ctx* c = nullptr;
     bool ok = false;
@@ -5769,12 +5794,39 @@ struct Fix {
     template <typename Body>
     void trial(const Cfg& cfg, const char* what, Body&& body) {
         if (!ok) return;
+        crashInstall();
         seedAll(0, cfg);
-        int64_t ra = body(0);
+        int64_t ra = 0;
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            ra = body(0);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            ra = -1000 - g_crashSig;
+            char lbl[128];
+            std::snprintf(lbl, sizeof lbl,
+                          "%s crash side0 sig%d", what,
+                          (int)g_crashSig);
+            c->expectEq(0, 1, lbl);
+        }
         int64_t ca = 0, cb = 0;
         auto xa = capture(0, ca);
         seedAll(1, cfg);
-        int64_t rb = body(1);
+        int64_t rb = 0;
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            rb = body(1);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            rb = -1000 - g_crashSig;
+            char lbl[128];
+            std::snprintf(lbl, sizeof lbl,
+                          "%s crash side1 sig%d", what,
+                          (int)g_crashSig);
+            c->expectEq(0, 1, lbl);
+        }
         auto xb = capture(1, cb);
         char label[128];
         std::snprintf(label, sizeof label, "%s ret", what);

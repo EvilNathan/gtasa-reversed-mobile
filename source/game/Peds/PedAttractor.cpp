@@ -195,8 +195,12 @@ CTask* CPedAttractor::GetTaskForPed(CPed* ped) const {
 // 0x59FB4C: a replaced task is untracked and destroyed only if
 // it was never used; a used one is simply dropped (quirk kept).
 // The new task is always tracked in ms_tasks, even if null.
-// New pairs start with slot/matchID -1 (TERAMATI); the original
-// also copies 7 uninitialised stack bytes into the pair padding,
+// New pairs start with slot -1 / matchID 0 (TERAMATI disasm
+// 0x59FC18: mov w9,-1; str x9,[pair+0x10] stores the packed
+// qword 0x00000000FFFFFFFF; batch47 A/B BroadcastDeparture/
+// manager BroadcastArrival/RegisterPed failed aux pair+0x14
+// orig=00 rev=ff with matchID -1 here); the original also
+// copies 7 uninitialised stack bytes into the pair padding,
 // which is not reproduced (BELUM TERBUKTI what they held).
 void CPedAttractor::SetTaskForPed(CPed* ped, CTask* task) {
     for (uint32 i = 0; i < m_pedTaskPairs.numEntries; i++) {
@@ -217,7 +221,7 @@ void CPedAttractor::SetTaskForPed(CPed* ped, CTask* task) {
     pair.m_pPed = ped;
     pair.m_pTask = task;
     pair.m_iSlot = -1;
-    pair.m_matchID = -1;
+    pair.m_matchID = 0;
     pair.m_bUsedTask = false;
     m_pedTaskPairs.Add(pair);
     ms_tasks.Add(task);

@@ -132,7 +132,14 @@ extern "C" void frame_fixed_reset(L23MpgHandle* fr) {
     F<int64_t>(fr, 0x9500) = -1;
     F<int64_t>(fr, 0x9468) = 0;
     F<int64_t>(fr, 0x9508) = 0; F<int64_t>(fr, 0x9510) = 0;
-    F<double>(fr, 0x94d8) = -1.0;
+    F<double>(fr, 0x94d8) = -1.0; // lastscale
+    // Batch48 INFERENSI: maxoutburst (0x94d0) juga -1.
+    // make_decode_tables memakai p_outscale hanya bila
+    // maxoutburst<0; tanpa ini handle baru (calloc/malloc
+    // bersih) maxoutburst=0 -> decwin semua nol -> output
+    // synth nol/clip 0 (simulasi host rev L1/L3, A/B batch47
+    // do_layer1 orig rc=183 rev rc=0).
+    F<double>(fr, 0x94d0) = -1.0; // maxoutburst
     F<int32_t>(fr, 0x94e0) = -1;
     F<int32_t>(fr, 0x94e4) = -1;
     F<int32_t>(fr, 0x9518) = 0;
@@ -489,6 +496,11 @@ extern "C" void INT123_do_rva(L23MpgHandle* fr) {
     if (peak * really > 1.0) really = 1.0 / peak; // debug omitted
     if (really != Fv<double>(fr, 0x94d8) || Fv<int32_t>(fr, 0xb6cc) != 0) {
         F<double>(fr, 0x94d8) = really;
+        // Batch48 INFERENSI: maxoutburst ikut disimpan --
+        // make_decode_tables membaca maxoutburst (>=0) sebagai
+        // skala decwin; tanpa ini gain RVA/volume tidak pernah
+        // masuk decwin dan skala tetap outscale mentah.
+        F<double>(fr, 0x94d0) = really;
         using After = void (*)(L23MpgHandle*);
         if (auto fn = Fv<After>(fr, 0x9408)) fn(fr);
     }
@@ -512,31 +524,37 @@ extern "C" int mpg123_getvolume(L23MpgHandle* fr, double* base, double* really, 
 // synth_mono.h: mono = run stereo synth into stack temp, compact every
 // other sample; m2s = run with outchan=1, duplicate each sample in place.
 namespace {
-using SynthFn = void (*)(const void*, int, L23MpgHandle*, int);
+// Batch48: wrapper mono/m2s mengembalikan clip synth dalam
+// (func_synth_mono = int (*)(...) di L25; do_layer1/2/3
+// menjumlahkan return synth_mono ke total clip). Model void
+// lama membuat total clip sampah pada jalur mono.
+using SynthFn = int (*)(const void*, int, L23MpgHandle*, int);
 template <typename T, int N, int Off>
-void synth_mono(const void* band, L23MpgHandle* fr) {
+int synth_mono(const void* band, L23MpgHandle* fr) {
     T temp[2 * N];
     unsigned char* out = Fv<unsigned char*>(fr, 0xb458);
     int64_t old = Fv<int32_t>(fr, 0xb468); // ldrsw in binary
     F<T*>(fr, 0xb458) = temp;
     F<int64_t>(fr, 0xb468) = 0;
-    Fv<SynthFn>(fr, Off)(band, 0, fr, 0);
+    int clip = Fv<SynthFn>(fr, Off)(band, 0, fr, 0);
     F<unsigned char*>(fr, 0xb458) = out;
     T* dst = reinterpret_cast<T*>(out + old);
     for (int i = 0; i < N; i++) dst[i] = temp[2 * i];
     F<int64_t>(fr, 0xb468) = old + int64_t(N * sizeof(T));
+    return clip;
 }
 template <typename T, int N, int Off>
-void synth_m2s(const void* band, L23MpgHandle* fr) {
+int synth_m2s(const void* band, L23MpgHandle* fr) {
     unsigned char* out = Fv<unsigned char*>(fr, 0xb458);
-    Fv<SynthFn>(fr, Off)(band, 0, fr, 1);
+    int clip = Fv<SynthFn>(fr, Off)(band, 0, fr, 1);
     T* end = reinterpret_cast<T*>(out + Fv<int64_t>(fr, 0xb468));
     for (int i = 0; i < N; i++) end[-2 * N + 2 * i + 1] = end[-2 * N + 2 * i];
+    return clip;
 }
 } // namespace
 
 #define SYNTH(name, T, N, Off, kind) \
-    extern "C" void INT123_synth_##name(const void* band, L23MpgHandle* fr) { kind<T, N, Off>(band, fr); }
+    extern "C" int INT123_synth_##name(const void* band, L23MpgHandle* fr) { return kind<T, N, Off>(band, fr); }
 SYNTH(1to1_mono, int16_t, 32, 0x91d8, synth_mono)
 SYNTH(1to1_m2s, int16_t, 32, 0x91d8, synth_m2s)
 SYNTH(2to1_mono, int16_t, 16, 0x91f8, synth_mono)

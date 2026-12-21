@@ -1488,20 +1488,20 @@ void Interior_c::FurnishBedroom() {
             int32 type, infoDir, ix, iy, tx, ty;
             switch (dir) {
             case 0:
-                type = 4; infoDir = 1;
+                type = 4; infoDir = 3; // batch48 disasm 0x52EEF8
                 ix = along + 2; iy = m_box->m_depth - 2;
                 tx = along + 2; ty = m_box->m_depth - 3;
                 break;
             case 1:
-                type = 4; infoDir = 2;
+                type = 4; infoDir = 0; // batch48 disasm 0x52EF1C
                 ix = 1; iy = along + 2; tx = 2; ty = along + 2;
                 break;
             case 2:
-                type = 3; infoDir = 1;
+                type = 3; infoDir = 3; // batch48 disasm 0x52EF40
                 ix = along + 2; iy = 1; tx = along + 2; ty = 2;
                 break;
             default:
-                type = 3; infoDir = 2;
+                type = 3; infoDir = 0; // batch48 disasm 0x52EF5C
                 ix = m_box->m_width - 2; iy = along + 2;
                 tx = m_box->m_width - 3; ty = along + 2;
                 break;
@@ -2756,8 +2756,10 @@ uint8 InteriorGroup_c::ArePathsLoaded() {
     float minX = 999999.0f, minY = 999999.0f;
     float maxX = -999999.0f, maxY = -999999.0f;
     for (int32 i = 0; i < 8; i++) {
-        CVector corner(At<float>(colModel, (i & 1) ? 0x0C : 0x00),
-                       At<float>(colModel, (i & 2) ? 0x10 : 0x04),
+        // batch48 disasm 0x531434: array corner orig
+        // bit1=y, bit2=x (rev lama terbalik).
+        CVector corner(At<float>(colModel, (i & 2) ? 0x0C : 0x00),
+                       At<float>(colModel, (i & 1) ? 0x10 : 0x04),
                        At<float>(colModel, (i & 4) ? 0x14 : 0x08));
         CVector world = *EntityMatrix(m_pEntity) * corner;
         if (world.x < minX) minX = world.x;

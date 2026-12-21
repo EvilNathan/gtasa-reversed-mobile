@@ -252,13 +252,19 @@ void png_set_alpha_mode(Png* png, int mode, double output_gamma) {
     png_set_alpha_mode_fixed(png, mode, fixed);
 }
 
-// 0x29A004..0x29A144 simple transformation setters. TERAMATI bits:
-// expand/palette_to_rgb/tRNS_to_alpha all 0x20001000 in this build.
-void png_set_expand(Png* png) { rtran_set(png, 0x20001000); }
-void png_set_palette_to_rgb(Png* png) { rtran_set(png, 0x20001000); }
+// 0x29A004..0x29A144 simple transformation setters. Batch48:
+// expand/palette_to_rgb/tRNS_to_alpha = 0x02001000 (bit25 tRNS
+// + bit12 expand), expand_16 = 0x02001200. Bukti A/B batch47
+// png direct0: orig trans=02001080 rev=20001080 (bit7 compose
+// dari alpha-mode sama); konsumen rev sendiri menguji
+// trans & 0x2000000 (L19 baris 630/830/1949), jadi konstanta
+// lama 0x20001000 adalah nol ekstra -- bit29 tidak pernah
+// dibaca siapa pun dan jalur tRNS-expand mati di rev.
+void png_set_expand(Png* png) { rtran_set(png, 0x02001000); }
+void png_set_palette_to_rgb(Png* png) { rtran_set(png, 0x02001000); }
 void png_set_expand_gray_1_2_4_to_8(Png* png) { rtran_set(png, 0x1000); }
-void png_set_tRNS_to_alpha(Png* png) { rtran_set(png, 0x20001000); }
-void png_set_expand_16(Png* png) { rtran_set(png, 0x20001200); }
+void png_set_tRNS_to_alpha(Png* png) { rtran_set(png, 0x02001000); }
+void png_set_expand_16(Png* png) { rtran_set(png, 0x02001200); }
 void png_set_gray_to_rgb(Png* png) { rtran_set(png, 0x5000); }
 
 // 0x29A2C8 png_set_read_user_transform_fn: no NULL/app check. TERAMATI.

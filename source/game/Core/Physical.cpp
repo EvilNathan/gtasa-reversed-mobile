@@ -1237,10 +1237,20 @@ bool CPhysical::ApplyCollision(CEntity* entity, CColPoint& colPoint,
         impulse = -vn * m_fMass;
         if (!m_nPhysicalFlags.bDoorPhysics &&
             !m_nPhysicalFlags.bHangingPhysics) {
-            CVector dv = normal * (impulse / m_fMass);
+            // batch48 disasm 0x4E57AC: dv=normal*impulse,
+            // speed=fmadd(dv,1/mass,speed) per komponen
+            // (rev lama normal*(impulse/mass) eksak 0,
+            // orig residual 0x32C00000 pada A/B).
+            CVector dv = normal * impulse;
             if (m_nPhysicalFlags.bPoolBallPhysics)
                 dv.z = 0.0f;
-            m_vecMoveSpeed += dv;
+            const float invMass = 1.0f / m_fMass;
+            m_vecMoveSpeed.x =
+                std::fma(dv.x, invMass, m_vecMoveSpeed.x);
+            m_vecMoveSpeed.y =
+                std::fma(dv.y, invMass, m_vecMoveSpeed.y);
+            m_vecMoveSpeed.z =
+                std::fma(dv.z, invMass, m_vecMoveSpeed.z);
         }
         ReportCollisionAudio(this, entity,
                              colPoint.m_dataA.m_nSurfaceType,

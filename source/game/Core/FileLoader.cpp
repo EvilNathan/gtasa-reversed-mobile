@@ -1624,12 +1624,12 @@ int32 CFileLoader::LoadObject(const char* line) {
                         &flags);
         else if (numLodDistances == 2)
             std::sscanf(line, "%d %s %s %d %f %f %d", &id, name,
-                        txdName, &numLodDistances, &extraLod[0],
-                        &lodDistance, &flags);
+                        txdName, &numLodDistances, &lodDistance,
+                        &extraLod[0], &flags); // batch48 A/B: lod pertama
         else if (numLodDistances == 3)
             std::sscanf(line, "%d %s %s %d %f %f %f %d", &id, name,
-                        txdName, &numLodDistances, &extraLod[0],
-                        &extraLod[1], &lodDistance, &flags);
+                        txdName, &numLodDistances, &lodDistance,
+                        &extraLod[0], &extraLod[1], &flags);
     }
     CAtomicModelInfo* modelInfo =
         (flags & 0x1000) ? CModelInfo::AddDamageAtomicModel(id)
@@ -1665,12 +1665,12 @@ int32 CFileLoader::LoadTimeObject(const char* line) {
         else if (numLodDistances == 2)
             std::sscanf(line, "%d %s %s %d %f %f %d %d %d", &id,
                         name, txdName, &numLodDistances,
-                        &extraLod[0], &lodDistance, &flags,
+                        &lodDistance, &extraLod[0], &flags,
                         &timeOn, &timeOff);
         else if (numLodDistances == 3)
             std::sscanf(line, "%d %s %s %d %f %f %f %d %d %d", &id,
                         name, txdName, &numLodDistances,
-                        &extraLod[0], &extraLod[1], &lodDistance,
+                        &lodDistance, &extraLod[0], &extraLod[1],
                         &flags, &timeOn, &timeOff);
     }
     CAtomicModelInfo* modelInfo = CModelInfo::AddTimeModel(id);

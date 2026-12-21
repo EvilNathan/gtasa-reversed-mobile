@@ -649,7 +649,7 @@ void CStreaming::InitImageList() { // 0x3913F8
         ms_files[i].m_lsn = 0;
     }
     std::strcpy(ms_files[0].m_name, "TEXDB\\GTA3.IMG");
-    ms_files[0].m_lsn = CdStreamOpen(ms_files[0].m_name, false);
+    ms_files[0].m_lsn = CdStreamOpen("TEXDB\\GTA3.IMG", false); // batch48 disasm 0x391468: literal, bukan buffer
     ms_files[0].m_bRegister = true;
     gGta3ImageIndex = 0;
     // AddImageToList inlined for the interior image: first
@@ -663,7 +663,7 @@ void CStreaming::InitImageList() { // 0x3913F8
     }
     if (slot != -1) {
         std::strcpy(ms_files[slot].m_name, "TEXDB\\GTA_INT.IMG");
-        ms_files[slot].m_lsn = CdStreamOpen(ms_files[slot].m_name, false);
+        ms_files[slot].m_lsn = CdStreamOpen("TEXDB\\GTA_INT.IMG", false); // batch48 disasm 0x391538
         ms_files[slot].m_bRegister = true;
     }
 }

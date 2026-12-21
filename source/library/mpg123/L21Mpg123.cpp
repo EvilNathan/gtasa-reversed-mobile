@@ -479,7 +479,14 @@ int INT123_decode_update(Mpg123Handle *mh) {
     long bytes = (mh->af.encoding & 0x4000) ? samples * 4 : samples * mh->af.encsize;
     mh->outblock = static_cast<std::size_t>(bytes * mh->af.channels);
     long mono = mh->p.flags & 7;
-    mh->single = mono ? static_cast<int>(mono - 1) : (mh->af.channels == 1 ? -1 : 3);
+    // Batch48: single terbalik di rev lama. SINGLE_STEREO=-1
+    // untuk output 2 channel, SINGLE_MIX=3 untuk output mono
+    // (L25 konstanta + do_layer3 switch). Bukti A/B batch47
+    // do_layer1: orig rc=183 (clip synth_stereo) rev rc=0 --
+    // rev single=3 pada output stereo membuat do_layer1/2
+    // memanggil synth_mono(fraction[3]) di luar array [2][32]
+    // (simulasi host rev: single=3, rc sampah, fill separuh).
+    mh->single = mono ? static_cast<int>(mono - 1) : (mh->af.channels == 1 ? 3 : -1);
     if (INT123_set_synth_functions(mh) != 0) return MPG123_ERR;
     INT123_do_rva(mh);
     return MPG123_OK;

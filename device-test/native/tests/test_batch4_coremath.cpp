@@ -1142,7 +1142,7 @@ Sink g_sinks[] = {
     {"_Z16RwRenderStateGet13RwRenderStatePv", "RwRenderStateGet", "ip", 'P', "", "", ""},
     {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "pp", 'I', "", "", ""},
     {"_Z16SaveGameForPause10eSaveTypesPc", "SaveGameForPause", "is", 'I', "", "", ""},
-    {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "VimV", 'I', "transformvectorsm", "", ""},
+    {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "pimV", 'I', "transformvectorsm", "", ""},
     {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', "", "", ""},
     {"_Z17Menu_SaveSettingsv", "Menu_SaveSettings", "", 'I', "", "", ""},
     {"_Z17OS_ScreenGetWidthv", "OS_ScreenGetWidth", "", 'P', "", "", ""},
@@ -1213,18 +1213,18 @@ Sink g_sinks[] = {
     {"_ZN10CGameLogic17LaRiotsActiveHereEv", "CGameLogic::LaRiotsActiveHere", "", 'I', "", "", ""},
     {"_ZN10CMemoryMgr11MallocAlignEmm", "CMemoryMgr::MallocAlign", "ll", 'I', "", "", ""},
     {"_ZN10CMemoryMgr6MallocEm", "CMemoryMgr::Malloc", "l", 'I', "", "", ""},
-    {"_ZN10CModelInfo11AddPedModelEi", "CModelInfo::AddPedModel", "i", 'I', "", "", ""},
-    {"_ZN10CModelInfo12AddTimeModelEi", "CModelInfo::AddTimeModel", "i", 'I', "", "", ""},
+    {"_ZN10CModelInfo11AddPedModelEi", "CModelInfo::AddPedModel", "i", 'P', "", "", ""},
+    {"_ZN10CModelInfo12AddTimeModelEi", "CModelInfo::AddTimeModel", "i", 'P', "", "", ""},
     // batch47 spec sp bukan sq: &id out-param murni, q membaca slot belum terinisialisasi
     {"_ZN10CModelInfo12GetModelInfoEPKcPi", "CModelInfo::GetModelInfo#id", "sp", 'P', "getmodelinfo", "", ""},
     {"_ZN10CModelInfo12GetModelInfoEPKcii", "CModelInfo::GetModelInfo#range", "sii", 'P', "getmodelinfo2", "", ""},
-    {"_ZN10CModelInfo13AddClumpModelEi", "CModelInfo::AddClumpModel", "i", 'I', "", "", ""},
-    {"_ZN10CModelInfo14AddAtomicModelEi", "CModelInfo::AddAtomicModel", "i", 'I', "", "", ""},
-    {"_ZN10CModelInfo14AddWeaponModelEi", "CModelInfo::AddWeaponModel", "i", 'I', "", "", ""},
-    {"_ZN10CModelInfo15AddVehicleModelEi", "CModelInfo::AddVehicleModel", "i", 'I', "", "", ""},
+    {"_ZN10CModelInfo13AddClumpModelEi", "CModelInfo::AddClumpModel", "i", 'P', "", "", ""},
+    {"_ZN10CModelInfo14AddAtomicModelEi", "CModelInfo::AddAtomicModel", "i", 'P', "", "", ""},
+    {"_ZN10CModelInfo14AddWeaponModelEi", "CModelInfo::AddWeaponModel", "i", 'P', "", "", ""},
+    {"_ZN10CModelInfo15AddVehicleModelEi", "CModelInfo::AddVehicleModel", "i", 'P', "", "", ""},
     {"_ZN10CModelInfo16Get2dEffectStoreEv", "CModelInfo::Get2dEffectStore", "", 'P', "", "", ""},
     {"_ZN10CModelInfo18GetModelInfoUInt16EPKcPt", "CModelInfo::GetModelInfoUInt16", "pq", 'P', "", "", ""},
-    {"_ZN10CModelInfo20AddDamageAtomicModelEi", "CModelInfo::AddDamageAtomicModel", "i", 'I', "", "", ""},
+    {"_ZN10CModelInfo20AddDamageAtomicModelEi", "CModelInfo::AddDamageAtomicModel", "i", 'P', "", "", ""},
     {"_ZN10COcclusion6AddOneEfffffffffjb", "COcclusion::AddOne", "pfffffffffio", 'I', "", "", ""},
     {"_ZN10CPedGroups7ProcessEv", "CPedGroups::Process", "p", 'I', "", "", ""},
     {"_ZN10CPlaceable14AllocateMatrixEv", "CPlaceable::AllocateMatrix", "p", 'I', "allocmat", "", ""},
@@ -1296,7 +1296,7 @@ Sink g_sinks[] = {
     {"_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity", "CPointLights::AddLight", "yvvffffyop", 'I', "", "", ""},
     {"_ZN12CPostEffects12MobileRenderEv", "CPostEffects::MobileRender", "", 'I', "", "", ""},
     {"_ZN12CTaskManager7SetTaskEP5CTaskib", "CTaskManager::SetTask", "ppio", 'I', "", "", ""},
-    {"_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi", "CCarEnterExit::GetNearestCarDoor", "ppVq", 'I', "nearestdoor", "", ""},
+    {"_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi", "CCarEnterExit::GetNearestCarDoor", "pppq", 'I', "nearestdoor", "", ""},
     {"_ZN13CMovingThings19Render_BeforeCloudsEv", "CMovingThings::Render_BeforeClouds", "", 'I', "", "", ""},
     {"_ZN13CMovingThings6RenderEv", "CMovingThings::Render", "", 'I', "", "", ""},
     {"_ZN13CPedModelInfo30AnimatePedColModelSkinnedWorldEP7RpClump", "CPedModelInfo::AnimatePedColModelSkinnedWorld", "pp", 'I', "", "", ""},
@@ -1312,7 +1312,7 @@ Sink g_sinks[] = {
     {"_ZN14CCarFXRenderer21InitialiseDirtTextureEv", "CCarFXRenderer::InitialiseDirtTexture", "", 'I', "", "", ""},
     {"_ZN14CDamageManager15SetEngineStatusEj", "CDamageManager::SetEngineStatus", "pi", 'I', "", "", ""},
     {"_ZN14CEntryInfoNodedlEPv", "CEntryInfoNode::operator delete", "p", 'I', "", "", ""},
-    {"_ZN14CEntryInfoNodenwEm", "CEntryInfoNode::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN14CEntryInfoNodenwEm", "CEntryInfoNode::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN14CLoadingScreen14NewChunkLoadedEv", "CLoadingScreen::NewChunkLoaded", "", 'I', "", "", ""},
     {"_ZN14CLoadingScreen15DisplayPCScreenEv", "CLoadingScreen::DisplayPCScreen", "", 'I', "", "", ""},
     {"_ZN14COnscreenTimer17ProcessForDisplayEv", "COnscreenTimer::ProcessForDisplay", "p", 'I', "", "", ""},
@@ -1366,7 +1366,7 @@ Sink g_sinks[] = {
     {"_ZN17CWidgetPlayerInfo23PassesDisplayConditionsEv", "CWidgetPlayerInfo::PassesDisplayConditions", "p", 'I', "", "", ""},
     {"_ZN18CCustomRoadsignMgr20RenderRoadsignAtomicEP8RpAtomicRK7CVector", "CCustomRoadsignMgr::RenderRoadsignAtomic", "ppp", 'I', "", "", ""},
     {"_ZN18CPtrNodeDoubleLinkdlEPv", "CPtrNodeDoubleLink::operator delete", "p", 'I', "", "", ""},
-    {"_ZN18CPtrNodeDoubleLinknwEm", "CPtrNodeDoubleLink::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN18CPtrNodeDoubleLinknwEm", "CPtrNodeDoubleLink::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN18CTaskSimpleJetPack11DropJetPackEP4CPed", "CTaskSimpleJetPack::DropJetPack", "pp", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins12PluginAttachEv", "CVisibilityPlugins::PluginAttach", "", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera", "CVisibilityPlugins::SetRenderWareCamera", "p", 'I', "", "", ""},
@@ -2271,6 +2271,12 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
     } else if (sem == "settrans") {
         float* m = (float*)argPtr(0);
         if (m) {
+            // batch48: SetTranslate orig = identitas
+            // 3x3 + translate (Matrix.cpp); handler lama
+            // hanya translate -> rotasi sampah stack
+            // pada matriks temp TestSphere (world mat hash).
+            std::memset(m, 0, 0x40);
+            m[0] = m[5] = m[10] = 1.0f;
             m[12] = argsF[1]; m[13] = argsF[2]; m[14] = argsF[3];
         }
     } else if (sem == "resetorient") {
@@ -4705,6 +4711,16 @@ void commonSeed() {
         Preset q; q.fab = 22; g_virtPreset[i] = {q};
     }
     pFab("_Z13FindPlayerPedi", {{15, 0}});
+    // batch48: Add*Model ret pointer; tanpa preset
+    // mi null -> crash Add2dEffect/InitModelInfo.
+    for (const char* m : {"CModelInfo::AddAtomicModel",
+                          "CModelInfo::AddDamageAtomicModel",
+                          "CModelInfo::AddTimeModel",
+                          "CModelInfo::AddClumpModel",
+                          "CModelInfo::AddWeaponModel",
+                          "CModelInfo::AddPedModel",
+                          "CModelInfo::AddVehicleModel"})
+        pFab(m, {{5, 0}, {5, 0}, {5, 0}, {5, 0}});
     pFab("_Z17FindPlayerVehicleib", {{16, 0}});
     pFab("_ZN4CPad6GetPadEi", {{14, 0}});
     pInt("rand", {12345, 23456, 34567, 45678});
@@ -5225,14 +5241,15 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
         {"_ZN16cHandlingDataMgr16LoadHandlingDataEv", 0x55F898},
         {"_ZN11CWeaponInfo14LoadWeaponDataEv", 0x560EA8},
     };
-    // batch47: sink 160 LoadLine TIDAK dipatch di case
+    // batch48: sink 161 LoadLine TIDAK dipatch di case
+    // (batch47 salah indeks 160=LoadCollisionModelVer3)
     // ini: klaim LoadLevel/ObjectTypes/Scene/2dEffect
     // se-TU dengan LoadLine di rev (panggilan direct/
     // inline -> ReadLine sink), sedangkan orig lewat
     // GOT -> LoadLine sink; log asimetris (batch46
     // logdiff LoadLine vs ReadLine). Tanpa patch,
     // LoadLine asli dua sisi sama-sama ke ReadLine sink.
-    static const int sinkIds[] = {6,11,15,20,21,25,29,32,33,43,46,61,67,71,81,82,84,87,91,92,95,100,103,104,108,109,110,111,112,113,114,115,116,117,118,119,120,121,138,139,142,151,152,156,157,158,159,161,172,174,175,176,198,200,201,202,205,209,210,212,213,214,222,232,236,237,240,243,244,245,246,247,248,251,252,253,254,255,256,273,274,275,283,284,294,404,417,443,450,463,465,476,482,483,484,485,486,487,491,497,498,512,513,514,515,516,517,518,519,520,521,522,524,525,526,527,528,529,530,536,537,539,540,541,562,563,564,565,567,568,569,570,571,603,604,605,606};
+    static const int sinkIds[] = {6,11,15,20,21,25,29,32,33,43,46,61,67,71,81,82,84,87,91,92,95,100,103,104,108,109,110,111,112,113,114,115,116,117,118,119,120,121,138,139,142,151,152,156,157,158,159,160,172,174,175,176,198,200,201,202,205,209,210,212,213,214,222,232,236,237,240,243,244,245,246,247,248,251,252,253,254,255,256,273,274,275,283,284,294,404,417,443,450,463,465,476,482,483,484,485,486,487,491,497,498,512,513,514,515,516,517,518,519,520,521,522,524,525,526,527,528,529,530,536,537,539,540,541,562,563,564,565,567,568,569,570,571,603,604,605,606};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 10, patches, grestore,
                    sinkIds, 137, "loaders")) return;

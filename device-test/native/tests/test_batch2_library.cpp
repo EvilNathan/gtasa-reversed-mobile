@@ -200,6 +200,8 @@
 
 #include <cmath>
 #include <cstdarg>
+#include <csetjmp>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -440,6 +442,25 @@ std::string hashNorm(const void* ptr, size_t n) {
                 }
             }
         }
+        if (!hit && v >= 0x10000) {
+            // Batch48: kata yang menunjuk ke DSO mana pun
+            // (vtable, string rodata, fnPtr tabel
+            // JNINativeMethod) alamatnya tak pernah sama
+            // orig vs rev -- hash mentahnya bukan oracle.
+            // Normalisasi ke kategori saja; identitas semantik
+            // tetap dilog sink pemilik (RegisterNatives
+            // name:sig:fn, ptrTag bernama). Bukti batch47:
+            // nv JNI_OnLoad 1 failure memcpy 312 srcHash beda
+            // padahal RegisterNatives sesudahnya sama persis;
+            // globalctor TheCamera hash beda (vtable).
+            Dl_info info{};
+            if (dladdr(reinterpret_cast<void*>((uintptr_t)v),
+                       &info) &&
+                info.dli_fbase) {
+                code = 0xD0000000ull;
+                hit = true;
+            }
+        }
         if (hit) std::memcpy(buf.data() + off, &code, 8);
     }
     return hashBytes(buf.data(), n);
@@ -574,11 +595,57 @@ void recOut(const std::string& s) {
     g_inRecorder = saved;
 }
 
+
+// Batch48 crash-guard library (pola coremath batch44-47):
+// crash badan klaim di dalam script diubah jadi fail
+// bernama skrip+sisi+signal+log terakhir, sisi lain dan
+// skrip lain tetap jalan. Crash tetap fail (veto), hanya
+// terlokalisasi -- 9 case library batch47 crash tanpa nama
+// skrip (dsp/png batch2, alc/nvos/jpeg/android batch3,
+// zlib_deflate/alc/nv batch4). Handler hanya terpasang
+// selama script(); crash di luar armed (komparasi/teardown)
+// dipulihkan ke default + re-raise agar record crash
+// loader tetap valid.
+sigjmp_buf g_crashJmp;
+volatile sig_atomic_t g_crashArmed = 0;
+volatile sig_atomic_t g_crashSig = 0;
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, sig);
+    }
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    _exit(128 + sig);
+}
+struct CrashGuard {
+    static constexpr int kSigs[5] = {SIGSEGV, SIGBUS, SIGABRT,
+                                     SIGILL, SIGFPE};
+    struct sigaction old[5];
+    CrashGuard() {
+        struct sigaction sa {};
+        sa.sa_handler = crashHandler;
+        sigemptyset(&sa.sa_mask);
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &sa, &old[i]);
+    }
+    ~CrashGuard() {
+        g_crashArmed = 0;
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &old[i], nullptr);
+    }
+};
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const std::string& what, Fn&& fn) {
+    CrashGuard crashGuard;
     std::vector<std::string> logs[2];
+    std::string crashInfo[2];
     for (int side = 0; side < 2; ++side) {
         g_side = side;
         g_out.clear();
@@ -588,8 +655,35 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_inClaim = false;
         g_inRecorder = false;
         resetSide(side);
-        fn(side);
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            fn(side);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            std::string last =
+                g_out.empty() ? std::string("<belum ada log>")
+                              : g_out.back();
+            if (last.size() > 120) last.resize(120);
+            crashInfo[side] =
+                std::string(side == 0 ? "orig" : "rev") +
+                " sig=" + num((long long)g_crashSig) +
+                " sesudah " + last;
+        }
         logs[side] = g_out;
+    }
+    if (!crashInfo[0].empty() || !crashInfo[1].empty()) {
+        c.check(false,
+                (what + " crash " +
+                 (crashInfo[0].empty() ? std::string("-")
+                                       : crashInfo[0]) +
+                 " | " +
+                 (crashInfo[1].empty() ? std::string("-")
+                                       : crashInfo[1]))
+                    .c_str());
+        return;
     }
     if (logs[0] != logs[1]) {
         size_t i = 0;
@@ -912,9 +1006,13 @@ void* rec_memcpy(void* dst, const void* src, size_t n) {
             return reinterpret_cast<
                 decltype(&rec_memcpy)>(real)(dst, src, n);
     RecGuard recGuard;
+    // Batch48: srcHash ternormalisasi pointer (hashNorm) --
+    // tabel JNINativeMethod JNI_OnLoad berisi pointer
+    // name/sig/fnPtr DSO masing-masing, hash mentah selalu
+    // beda; isi semantiknya dilog jniRegisterNatives.
     recOut("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
            ",n=" + num((long long)n) + ",srcHash=" +
-           hashBytes(static_cast<const unsigned char*>(src), n) +
+           hashNorm(src, n) +
            ")");
     std::memcpy(dst, src, n);
     tryMutate({920});
@@ -3120,6 +3218,28 @@ void case_batch2_mpg123(dt::Ctx& c) {
     patch({"strerror"}, (void*)rec_strerror, false, false,
           "got strerror");
     if (!ok) return;
+    // Batch48: synth plain untuk seed tabel synths
+    // decode_update (setup, tidak diklaim; identitas dilog
+    // ptrTag lewat registerNamed setupFn).
+    void* synthPlain[4][2] = {};
+    void* synthS32[4][2] = {};
+    {
+        const char* names[4] = {"INT123_synth_1to1",
+                                "INT123_synth_2to1",
+                                "INT123_synth_4to1",
+                                "INT123_synth_ntom"};
+        const char* names32[4] = {"INT123_synth_1to1_s32",
+                                  "INT123_synth_2to1_s32",
+                                  "INT123_synth_4to1_s32",
+                                  "INT123_synth_ntom_s32"};
+        for (int i = 0; i < 4; ++i) {
+            ok &= setupFn(c, names[i], synthPlain[i][0],
+                          synthPlain[i][1]);
+            ok &= setupFn(c, names32[i], synthS32[i][0],
+                          synthS32[i][1]);
+        }
+    }
+    if (!ok) return;
 
     // INT123_open_stream
     auto openScript = [&](int kind) {
@@ -3343,6 +3463,35 @@ void case_batch2_mpg123(dt::Ctx& c) {
             if (kind == 3) rate = 48000;
             at<long>(mh, 0xb488) = rate;
             if (kind == 5) at<long>(mh, 0xb578 + 8) = 0x20 | 2;
+            // Batch48: seed yang hilang (batch47 semua kind
+            // rc=-1 kedua sisi, model hilang): audio_caps
+            // pars+0x38=0xb5b0 pola fmt_all, p.down_sample
+            // pars+0x18=0xb590 untuk half/quarter (freq_fit
+            // memilih rate dari down_sample, bukan af.rate),
+            // force_rate pars+0x10=0xb588 untuk ntom 48000,
+            // tabel synths 0x91d8 (set_synth_functions/
+            // find_dectype menolak tabel kosong err37), dan
+            // maxoutburst=-1. Kind4 caps hanya enc idx4
+            // (signed24 0x5080, bit 0x4000) agar jalur
+            // outblock faktor-4 benar terlatih. Simulasi
+            // host rev: semua kind rc=0, down/single sesuai
+            // model. Risiko lapis berikut: malloc
+            // frame_buffers di set_synth_functions.
+            for (int i = 0; i < 0xf0; ++i)
+                mh[0xb5b0 + i] = (unsigned char)(
+                    kind == 4 ? (i % 12 == 4 ? 1 : 0)
+                              : (i % 12 == 6 ? 0 : 1));
+            if (kind == 1) at<int>(mh, 0xb590) = 1;
+            if (kind == 2) at<int>(mh, 0xb590) = 2;
+            if (kind == 3) at<long>(mh, 0xb588) = 48000;
+            at<double>(mh, 0x94d0) = -1.0; // maxoutburst
+            for (int t = 0; t < 4; ++t)
+                for (int a = 0; a < 4; ++a)
+                    for (int b = 0; b < 4; ++b)
+                        at<void*>(mh, 0x91d8 +
+                                           (t * 16 + a * 4 + b) * 8) =
+                            b == 3 ? synthS32[a][side]
+                                   : synthPlain[a][side];
             int r = callClaim([&] { return updFn[side](mh); });
             out("decodeUpdate rc=" + num(r) +
                 " down=" + num(atc<int>(mh, 0x942c)) +

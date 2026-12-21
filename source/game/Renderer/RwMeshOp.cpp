@@ -2033,7 +2033,14 @@ RpMeshHeader* GenerateCommon(RpBuildMesh* mesh, RwBool preprocess,
         std::memcpy(indices, outMeshes[i]->indices,
                     meshEl->numIndices * 2);
         indices += meshEl->numIndices;
-        EngineFree(outMeshes[i]->indices);
+        // Batch48: free the outMesh allocation itself, not
+        // its interior indices lane (outMesh + 1). Orig
+        // TriStripMeshGenerate 0x2C135C loads outMeshes[i]
+        // into x0 before the engine-free call (TERAMATI
+        // disasm); freeing indices aborted every
+        // GenerateCommon entry (wave15 world_06..11,
+        // handy TS via RpGeometryUnlock -> _rpMeshOptimise).
+        EngineFree(outMeshes[i]);
         outMeshes[i] = nullptr;
     }
     EngineFree(triangles);

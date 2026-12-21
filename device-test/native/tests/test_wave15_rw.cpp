@@ -323,6 +323,34 @@ int32_t rasterCreateStub(void* a, void* b, void* c, void* d) {
     *reinterpret_cast<int32_t*>(r + 0x34) = h;
     return 1;
 }
+// Batch48: stdFunc slot 9 (ImageFindRasterFormat) is an
+// out-param function: the real _rwOpenGLImageFindRasterFormat
+// fills raster width/height/depth=0/cType/cFormat (BaConvGl
+// TERAMATI). The generic stub returned success without
+// writing the stack raster, so RwImageFindRasterFormat read
+// uninitialised cType/cFormat and the matfx bump cases
+// compared stack residue as raster-create flags
+// (log[3/4].c orig=0 rev=20302=0x4F4E). Model the contract:
+// dims from the image, depth 0, cType=type, cFormat=0x05
+// (8888) for texture type 4.
+int32_t imageFindRasterFormatStub(void* a, void* b, void* c,
+                                  void* d) {
+    g_log.push_back({9, (intptr_t)a, (intptr_t)b, (intptr_t)c,
+                     (intptr_t)d});
+    unsigned char* raster = static_cast<unsigned char*>(a);
+    const unsigned char* image =
+        static_cast<const unsigned char*>(b);
+    if (raster && image) {
+        *reinterpret_cast<int32_t*>(raster + 0x18) =
+            *reinterpret_cast<const int32_t*>(image + 0x04);
+        *reinterpret_cast<int32_t*>(raster + 0x1C) =
+            *reinterpret_cast<const int32_t*>(image + 0x08);
+        *reinterpret_cast<int32_t*>(raster + 0x20) = 0;
+        raster[0x2C] = (uint8_t)(intptr_t)c; // cType
+        raster[0x2E] = 0x05;                 // cFormat 8888
+    }
+    return 1;
+}
 int32_t rgbaToPixelStub(void* a, void* b, void* c, void* d) {
     g_log.push_back({2, (intptr_t)a, (intptr_t)b, (intptr_t)c,
                      (intptr_t)d});
@@ -443,6 +471,8 @@ bool openEngine(dt::Ctx& c, Eng& e) {
             poke<void*>(s.eng, 0x80 + 8 * i, (void*)stubFor(i));
         poke<void*>(s.eng, 0xA0, (void*)&rasterCreateStub);
         poke<void*>(s.eng, 0x90, (void*)&rgbaToPixelStub);
+        poke<void*>(s.eng, 0xC8,
+                    (void*)&imageFindRasterFormatStub);
         poke<void*>(s.eng, 0x168, s.eng + 0x168); // dirtyFrameList
         poke<void*>(s.eng, 0x170, s.eng + 0x168);
         poke<int32_t>(s.eng, 0x284, 0x100000);
@@ -520,6 +550,11 @@ struct Fixture {
     void* ptrLane[4];
     void* stream = nullptr;
     bool streamWrite = false;
+    // Batch48: real objects for entries that destroy their
+    // argument (aux interior pointers abort in free):
+    // RpHAnimHierarchyDestroy, _rpMeshOptimise.
+    void* hierarchy = nullptr;
+    void* buildMesh = nullptr;
     // Batch44: engine block base, so lanes into module
     // globals normalise by offset like every other known
     // buffer (see normBytes).
@@ -610,6 +645,35 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             std::memcpy(v + 0x08, "test", 5);
             selfLink(v, 0x28);                // dictLink
         }
+    } else if (fam == kSkin && idx == 1 &&
+               contains(sym, "PrepareAtomicMatrix")) {
+        // Batch48: kinds Aaa -- view1 is the hierarchy, not
+        // a second skin. Skin layout there read as flags=2
+        // (NOMATRICES) + pNodeInfo=1, faulting in
+        // RwFrameGetLTM(pNodeInfo[0].pFrame). Seed the
+        // hanim hierarchy layout: flags 0, 2 nodes,
+        // identity matrix array, node frames live.
+        poke<int32_t>(v, 0x00, 0);            // flags
+        poke<int32_t>(v, 0x04, 2);            // numNodes
+        poke<void*>(v, 0x08, v + 0x600);      // pMatrixArray
+        poke<void*>(v, 0x10, nullptr);        // unaligned
+        unsigned char* nodes = v + 0x400;
+        for (int i = 0; i < 2; ++i) {
+            poke<int32_t>(nodes + i * 0x18, 0x00, i);
+            poke<int32_t>(nodes + i * 0x18, 0x04, i);
+            poke<void*>(nodes + i * 0x18, 0x10,
+                        i ? fx.child : fx.frame);
+            unsigned char* m = v + 0x600 + i * 0x40;
+            poke<float>(m, 0x00, 1.0f);
+            poke<float>(m, 0x14, 1.0f);
+            poke<float>(m, 0x28, 1.0f);
+            poke<uint32_t>(m, 0x0C, 0x20003);
+        }
+        poke<void*>(v, 0x18, nodes);          // pNodeInfo
+        poke<void*>(v, 0x20, fx.frame);       // parentFrame
+        poke<void*>(v, 0x28, nullptr);
+        poke<int32_t>(v, 0x30, 0);
+        poke<void*>(v, 0x38, nullptr);        // currentAnim
     } else if (fam == kSkin) {
         poke<uint32_t>(v, 0x00, 2);           // numBones
         poke<uint32_t>(v, 0x04, 1);           // numUsedBones
@@ -637,13 +701,34 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
         poke<void*>(v, 0x50, v + 0x500);      // meshRLECount
         poke<void*>(v, 0x58, v + 0x540);      // meshRLE
         poke<void*>(v, 0x60, nullptr);        // unaligned
+        if (contains(sym, "SplitDataCreate") ||
+            contains(sym, "SplitDataDestroy")) {
+            // Batch48: create/destroy free
+            // matrixRemapIndices; the aux-interior seed
+            // (v+0x4C0) aborts in free on both sides.
+            // A skin without split data is the valid
+            // pre-create state; stream entries keep the
+            // populated split seed above.
+            poke<void*>(v, 0x48, nullptr);
+            poke<void*>(v, 0x50, nullptr);
+            poke<void*>(v, 0x58, nullptr);
+        }
     } else if (fam == kHAnim || fam == kUvAnim) {
+        // Batch48: SetCurrentAnim kinds aa -- view0
+        // interpolator, view1 animation. Seeding view1 as
+        // a second interpolator made animation->interpInfo
+        // point at its currentAnim struct, so the copied
+        // callbacks were garbage lanes.
+        const bool setCurrent =
+            contains(sym, "InterpolatorSetCurrentAnim");
         bool anim = contains(sym, "RtAnimAnimation") ||
                     contains(sym, "RpUVAnimAddRef") ||
                     contains(sym, "RpUVAnimDestroy") ||
                     contains(sym, "RpUVAnimGetName") ||
-                    contains(sym, "KeyFrameStream");
-        bool interp = contains(sym, "RtAnimInterpolator");
+                    contains(sym, "KeyFrameStream") ||
+                    (setCurrent && idx == 1);
+        bool interp = contains(sym, "RtAnimInterpolator") &&
+                      !(setCurrent && idx == 1);
         if (anim || interp) {
             // Batch47: real keyframe sizes (hanim 0x30,
             // uvanim 0x28; stream-write stride TERAMATI
@@ -795,7 +880,61 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             selfLink(v, 0x20);
             poke<void*>(v, 0x30, fx.atomic);
             poke<void*>(v, 0x38, fx.light);
+            // Batch48 overlays: the build-mesh seed is not
+            // a tie / rights object. TieDestroy unlinked
+            // through the triangle counts at +0 (sig11);
+            // Write*Rights dereference pipeline+0x40
+            // unchecked (null in the build-mesh seed).
+            if (contains(sym, "_rpTieDestroy")) {
+                selfLink(v, 0x00);           // lAtomicInWorldSector
+                poke<void*>(v, 0x10, fx.atomic);
+                selfLink(v, 0x18);           // lWorldSectorInAtomic
+                poke<void*>(v, 0x28, fx.sector);
+            } else if (contains(sym, "_rpLightTieDestroy")) {
+                selfLink(v, 0x00);           // lightInWorldSector
+                poke<void*>(v, 0x10, fx.light);
+                selfLink(v, 0x18);           // WorldSectorInLight
+                poke<void*>(v, 0x28, fx.sector);
+            } else if (contains(sym, "WriteSectRights") ||
+                       contains(sym, "WriteWorldRights")) {
+                // Pipeline at sector+0xD8 / world+0xA0;
+                // pluginId/extra at pipeline+0x40/+0x44.
+                poke<void*>(v,
+                            contains(sym, "WriteSectRights")
+                                ? 0xD8
+                                : 0xA0,
+                            v + 0x400);
+                poke<int32_t>(v, 0x440, 0x120);
+                poke<int32_t>(v, 0x444, 7);
+            }
         }
+    } else if (idx == 0 &&
+               contains(sym, "MatFXOpenGLAllInOneRenderCB")) {
+        // Batch48: view0 is RwResEntry (0x30) + header
+        // (numMeshes u16 at +0x32) + one
+        // RxOpenGLMeshInstanceData (0x58) at +0x34,
+        // material at instance+0x48. The generic seed put
+        // a self-link at +0x30, so numMeshes/material were
+        // pointer fragments.
+        std::memset(v, 0, 0x100);
+        poke<uint16_t>(v, 0x32, 1);           // numMeshes
+        unsigned char* inst = v + 0x34;
+        poke<uint32_t>(inst, 0x00, 4);        // primType
+        poke<uint32_t>(inst, 0x0C, 4);        // numVertices
+        poke<uint32_t>(inst, 0x3C, 6);        // numIndices
+        poke<void*>(inst, 0x40, v + 0x400);   // indexData
+        poke<void*>(inst, 0x48, fx.mat);      // material
+        poke<int32_t>(inst, 0x50, 0);         // vertexAlpha
+    } else if (idx == 0 &&
+               contains(sym, "MatFXOpenGLDefaultRender")) {
+        // Batch48: view0 is the mesh instance data itself.
+        std::memset(v, 0, 0x100);
+        poke<uint32_t>(v, 0x00, 4);           // primType
+        poke<uint32_t>(v, 0x0C, 4);           // numVertices
+        poke<uint32_t>(v, 0x3C, 6);           // numIndices
+        poke<void*>(v, 0x40, v + 0x400);      // indexData
+        poke<void*>(v, 0x48, fx.mat);         // material
+        poke<int32_t>(v, 0x50, 0);            // vertexAlpha
     } else {
         // MatFX dual/res-entry/mesh-instance, handy data lane,
         // txd parent: pointer lanes into the view + real objects.
@@ -1135,6 +1274,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 "_Z22RpHAnimHierarchyAttachP16RpHAnimHierarchy")(
                 hierarchy);
         }
+        fx.hierarchy = hierarchy;
     }
     crumb(s, "seed-enrich-skin");
     if ((fam == kSkin || fam == kHandy) && fx.geom && fx.atomic) {
@@ -1199,6 +1339,85 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
             if (void* f = s.sym(wr)) poke<void*>(info, 0x40, f);
             if (void* f = s.sym(sz)) poke<void*>(info, 0x48, f);
         }
+    }
+    // Batch48 per-entry real state (see proposal):
+    if (contains(sym, "_rpMeshOptimise")) {
+        // Optimise destroys the build mesh; the aux seed's
+        // interior meshTriangles abort in free. Real
+        // _rpBuildMeshCreate object, same 2 triangles.
+        void* bm = s.fn<void* (*)(uint32_t)>(
+            "_Z18_rpBuildMeshCreatej")(4);
+        if (bm) {
+            poke<uint32_t>(bm, 0x04, 2);      // numTriangles
+            unsigned char* tris = at<unsigned char*>(bm, 0x08);
+            const uint16_t idx[2][3] = {{0, 1, 2}, {0, 2, 3}};
+            for (int i = 0; i < 2; ++i) {
+                for (int j = 0; j < 3; ++j)
+                    poke<uint16_t>(tris + i * 0x10, 2 * j,
+                                   idx[i][j]);
+                poke<void*>(tris + i * 0x10, 0x08, fx.mat);
+            }
+            fx.buildMesh = bm;
+        }
+    }
+    if (contains(sym, "RpBuildMeshGenerateTriStrip")) {
+        // View1 is RpTriStripData: stripCB at +0x08 was
+        // the meshTriangles pointer (called as code,
+        // sig11). Install the real Quick strip callback.
+        unsigned char* data = fx.aux + 0x800;
+        poke<int32_t>(data, 0x00, 0);         // ignoreWinding
+        if (void* f = s.sym("_Z19RpTriStripMeshQuickP14RpTriStripMeshPv"))
+            poke<void*>(data, 0x08, f);       // stripCB
+        poke<void*>(data, 0x10, nullptr);     // data
+    }
+    if (contains(sym, "TxdStoreFindCB")) {
+        // FindCB registers the gta_int/gta3 databases and
+        // searches them; with none loaded GetDatabase
+        // returns null and GetTexture dereferences the
+        // registered null. Seed two empty loaded
+        // databases (TDBArray: numAlloced/numEntries/
+        // dataPtr; db name at +0x08, hashOffsets array
+        // at +0x100, numHashes at +0x110) so the search
+        // misses cleanly and falls through to the dict.
+        if (void* loaded = s.sym(
+                "_ZN22TextureDatabaseRuntime6loadedE")) {
+            static const char* names[2] = {"gta_int", "gta3"};
+            void** arr = static_cast<void**>(
+                std::malloc(4 * sizeof(void*)));
+            for (int i = 0; i < 2; ++i) {
+                unsigned char* db = static_cast<unsigned char*>(
+                    std::calloc(1, 0x118));
+                poke<const char*>(db, 0x08, names[i]);
+                uint32_t* offs = static_cast<uint32_t*>(
+                    std::calloc(2, sizeof(uint32_t)));
+                poke<uint32_t>(db, 0x100, 2); // numAlloced
+                poke<uint32_t>(db, 0x104, 2); // numEntries
+                poke<uint32_t*>(db, 0x108, offs);
+                poke<uint32_t>(db, 0x110, 1); // numHashes
+                arr[i] = db;
+            }
+            poke<uint32_t>(loaded, 0x00, 4);
+            poke<uint32_t>(loaded, 0x04, 2);
+            poke<void**>(loaded, 0x08, arr);
+        }
+    }
+    if (contains(sym, "MatFXOpenGLAllInOneRenderCB") ||
+        contains(sym, "MatFXOpenGLDefaultRender") ||
+        contains(sym, "RpAtomicInstance") ||
+        contains(sym, "AtomicDefaultRenderCallBack") ||
+        contains(sym, "RpClumpRender")) {
+        // DrawStored dereferences the emu array handle;
+        // there is no GL device in this fixture. The
+        // engine's own skip-blend gate
+        // (skipBlendRender && emu_InternalBlendEnabled)
+        // makes DrawStored return before the draw, so
+        // instance/render-state/material dispatch still
+        // runs on both sides. Fork-per-case contains the
+        // global mutation.
+        if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
+            reinterpret_cast<void (*)(bool)>(f)(true);
+        if (void* blend = s.sym("emu_InternalBlendEnabled"))
+            *static_cast<unsigned char*>(blend) = 1;
     }
     fx.stream = nullptr;
     fx.streamWrite = false;
@@ -1548,7 +1767,20 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         case 'b': xa[xi++] = fx.bbox; break;
         case 'x': xa[xi++] = fx.verts; break;
         case 'u': xa[xi++] = fx.indices; break;
-        case 'a': xa[xi++] = fx.aux + (auxIdx++ % 3) * 0x800; break;
+        case 'a': {
+            // Batch48: destroy-argument entries get the
+            // real seeded object, not the aux view.
+            int ai = auxIdx++;
+            if (ai == 0 && fx.buildMesh &&
+                contains(e.sym, "_rpMeshOptimise"))
+                xa[xi++] = fx.buildMesh;
+            else if (ai == 0 && fx.hierarchy &&
+                     contains(e.sym, "RpHAnimHierarchyDestroy"))
+                xa[xi++] = fx.hierarchy;
+            else
+                xa[xi++] = fx.aux + (ai % 3) * 0x800;
+            break;
+        }
         case 's': xa[xi++] = seen[(int)'s']++ ? fx.str2 : fx.str; break;
         case 'y': xa[xi++] = fx.out + (j & 3) * 4; break;
         case 'z': xa[xi++] = fx.fout; break;
@@ -1917,6 +2149,24 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
                 for (size_t off : {0x1Cu, 0x2Cu, 0x3Cu})
                     if (off + 4 <= aux->size())
                         std::memset(aux->data() + off, 0, 4);
+        }
+        if (contains(en.sym, "SplitDataCreate")) {
+            // Batch48: split lanes point into one heap
+            // allocation at unaligned offsets
+            // (meshRLECount=data+numBones), so normBytes
+            // left them raw. Collapse non-null lanes to
+            // the heap class; null-vs-pointer and the
+            // split counts still compare exact.
+            for (auto* aux : {&o.aux, &r.aux})
+                for (size_t off : {0x48u, 0x50u, 0x58u}) {
+                    uint64_t lane = 0;
+                    if (off + 8 <= aux->size())
+                        std::memcpy(&lane, aux->data() + off, 8);
+                    if (lane) {
+                        uint64_t cls = 0xB003;
+                        std::memcpy(aux->data() + off, &cls, 8);
+                    }
+                }
         }
         expectNorm(c, o.aux, r.aux, lab("aux"));
         expectNorm(c, o.mat, r.mat, lab("mat"));

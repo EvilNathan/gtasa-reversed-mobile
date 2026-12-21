@@ -110,6 +110,8 @@
 // apply_verified hanya yang lulus.
 #include <cmath>
 #include <cstdarg>
+#include <csetjmp>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -502,11 +504,57 @@ void recOut(const std::string& s) {
     g_inRecorder = saved;
 }
 
+
+// Batch48 crash-guard library (pola coremath batch44-47):
+// crash badan klaim di dalam script diubah jadi fail
+// bernama skrip+sisi+signal+log terakhir, sisi lain dan
+// skrip lain tetap jalan. Crash tetap fail (veto), hanya
+// terlokalisasi -- 9 case library batch47 crash tanpa nama
+// skrip (dsp/png batch2, alc/nvos/jpeg/android batch3,
+// zlib_deflate/alc/nv batch4). Handler hanya terpasang
+// selama script(); crash di luar armed (komparasi/teardown)
+// dipulihkan ke default + re-raise agar record crash
+// loader tetap valid.
+sigjmp_buf g_crashJmp;
+volatile sig_atomic_t g_crashArmed = 0;
+volatile sig_atomic_t g_crashSig = 0;
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, sig);
+    }
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    _exit(128 + sig);
+}
+struct CrashGuard {
+    static constexpr int kSigs[5] = {SIGSEGV, SIGBUS, SIGABRT,
+                                     SIGILL, SIGFPE};
+    struct sigaction old[5];
+    CrashGuard() {
+        struct sigaction sa {};
+        sa.sa_handler = crashHandler;
+        sigemptyset(&sa.sa_mask);
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &sa, &old[i]);
+    }
+    ~CrashGuard() {
+        g_crashArmed = 0;
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &old[i], nullptr);
+    }
+};
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const std::string& what, Fn&& fn) {
+    CrashGuard crashGuard;
     std::vector<std::string> logs[2];
+    std::string crashInfo[2];
     for (int side = 0; side < 2; ++side) {
         g_side = side;
         g_out.clear();
@@ -516,8 +564,35 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_inClaim = false;
         g_inRecorder = false;
         resetSide(side);
-        fn(side);
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            fn(side);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            std::string last =
+                g_out.empty() ? std::string("<belum ada log>")
+                              : g_out.back();
+            if (last.size() > 120) last.resize(120);
+            crashInfo[side] =
+                std::string(side == 0 ? "orig" : "rev") +
+                " sig=" + num((long long)g_crashSig) +
+                " sesudah " + last;
+        }
         logs[side] = g_out;
+    }
+    if (!crashInfo[0].empty() || !crashInfo[1].empty()) {
+        c.check(false,
+                (what + " crash " +
+                 (crashInfo[0].empty() ? std::string("-")
+                                       : crashInfo[0]) +
+                 " | " +
+                 (crashInfo[1].empty() ? std::string("-")
+                                       : crashInfo[1]))
+                    .c_str());
+        return;
     }
     if (logs[0] != logs[1]) {
         size_t i = 0;
@@ -2544,6 +2619,44 @@ void case_batch3_mpg123(dt::Ctx& c) {
             int r = callClaim(
                 [&] { return doLayer[layer - 1][side](mh); });
             out("do layer=" + num(layer) + " rc=" + num(r));
+            // Batch48 diagnostik clip: batch47 do_layer1
+            // orig rc=183 rev rc=0. Akar rev yang sudah
+            // difix: single terbalik (synth_mono fraction[3])
+            // + decwin nol (maxoutburst). Log skala synth
+            // agar sisa beda clip terlokalisasi (decwinmax
+            // x1000, maxoutburst/lastscale x1000, bo, outmax).
+            {
+                double dw = 0;
+                const double* decwin =
+                    atc<const double*>(mh, 0x4870);
+                if (decwin)
+                    for (int i = 0; i < 544; ++i) {
+                        double v = decwin[i];
+                        if (v > dw) dw = v;
+                        if (-v > dw) dw = -v;
+                    }
+                long long fill = atc<long long>(mh, 0xb468);
+                const unsigned char* buf =
+                    atc<const unsigned char*>(mh, 0xb458);
+                int omx = 0;
+                if (buf)
+                    for (long long i = 0; i + 1 < fill; i += 2) {
+                        int v = (short)(buf[i] | (buf[i + 1] << 8));
+                        if (v > omx) omx = v;
+                        if (-v > omx) omx = -v;
+                    }
+                out("synth decwinmax=" +
+                    num((long long)(dw * 1000)) +
+                    " maxoutburst=" +
+                    num((long long)(atc<double>(mh, 0x94d0) *
+                                    1000)) +
+                    " lastscale=" +
+                    num((long long)(atc<double>(mh, 0x94d8) *
+                                    1000)) +
+                    " bo=" + num(atc<int>(mh, 0x485c)) +
+                    " fill=" + num(fill) +
+                    " outmax=" + num(omx));
+            }
             handleSnap(mh, "mh");
             // buffer output: data ptr +0x? buffer struct di handle;
             // snapshot hybrid/ssave area terkuantisasi

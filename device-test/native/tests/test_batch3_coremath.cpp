@@ -717,7 +717,7 @@ Sink g_sinks[] = {
     {"_Z16RwFrameTranslateP7RwFramePK5RwV3d15RwOpCombineType", "RwFrameTranslate", "pVp", 'P', "", "", ""},
     {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "pp", 'I', "", "", ""},
     {"_Z16TransformVectorsP5RwV3diRK16CSimpleTransformPKS_", "TransformVectors#st", "VipV", 'I', "transformvectors", "", ""},
-    {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "VimV", 'I', "transformvectorsm", "", ""},
+    {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "pimV", 'I', "transformvectorsm", "", ""},
     {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', "", "", ""},
     {"_Z17RwCameraEndUpdateP8RwCamera", "RwCameraEndUpdate", "p", 'I', "", "", ""},
     {"_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType", "RwMatrixTranslate", "mVp", 'P', "", "", ""},
@@ -784,12 +784,12 @@ Sink g_sinks[] = {
     {"_ZN12CPostEffects31FilterFX_RestoreDayNightBalanceEv", "CPostEffects::FilterFX_RestoreDayNightBalance", "", 'I', "", "", ""},
     {"_ZN12CPostEffects35FilterFX_StoreAndSetDayNightBalanceEv", "CPostEffects::FilterFX_StoreAndSetDayNightBalance", "", 'I', "", "", ""},
     {"_ZN12CPostEffects40InfraredVisionSetLightsForDefaultObjectsEv", "CPostEffects::InfraredVisionSetLightsForDefaultObjects", "", 'I', "", "", ""},
-    {"_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi", "CCarEnterExit::GetNearestCarDoor", "ppVq", 'I', "nearestdoor", "", ""},
+    {"_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi", "CCarEnterExit::GetNearestCarDoor", "pppq", 'I', "nearestdoor", "", ""},
     {"_ZN14CBaseModelInfo11Get2dEffectEi", "CBaseModelInfo::Get2dEffect", "pi", 'P', "", "", ""},
     {"_ZN14CBaseModelInfo6AddRefEv", "CBaseModelInfo::AddRef", "p", 'P', "", "", ""},
     {"_ZN14CCarFXRenderer21InitialiseDirtTextureEv", "CCarFXRenderer::InitialiseDirtTexture", "", 'I', "", "", ""},
     {"_ZN14CEntryInfoNodedlEPv", "CEntryInfoNode::operator delete", "p", 'I', "", "", ""},
-    {"_ZN14CEntryInfoNodenwEm", "CEntryInfoNode::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN14CEntryInfoNodenwEm", "CEntryInfoNode::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN14CLoadingScreen14NewChunkLoadedEv", "CLoadingScreen::NewChunkLoaded", "", 'I', "", "", ""},
     {"_ZN14CLoadingScreen15DisplayPCScreenEv", "CLoadingScreen::DisplayPCScreen", "", 'I', "", "", ""},
     {"_ZN14CPlayerPedData14DeAllocateDataEv", "CPlayerPedData::DeAllocateData", "p", 'I', "", "", ""},
@@ -819,9 +819,9 @@ Sink g_sinks[] = {
     {"_ZN18CPtrListDoubleLink5FlushEv", "CPtrListDoubleLink::Flush", "p", 'I', "", "", ""},
     {"_ZN18CPtrListSingleLink5FlushEv", "CPtrListSingleLink::Flush", "p", 'I', "", "", ""},
     {"_ZN18CPtrNodeDoubleLinkdlEPv", "CPtrNodeDoubleLink::operator delete", "p", 'I', "", "", ""},
-    {"_ZN18CPtrNodeDoubleLinknwEm", "CPtrNodeDoubleLink::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN18CPtrNodeDoubleLinknwEm", "CPtrNodeDoubleLink::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN18CPtrNodeSingleLinkdlEPv", "CPtrNodeSingleLink::operator delete", "p", 'I', "", "", ""},
-    {"_ZN18CPtrNodeSingleLinknwEm", "CPtrNodeSingleLink::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN18CPtrNodeSingleLinknwEm", "CPtrNodeSingleLink::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump", "CVisibilityPlugins::GetClumpAlpha", "p", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici", "CVisibilityPlugins::SetModelInfoIndex", "pi", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins18RenderAlphaAtomicsEv", "CVisibilityPlugins::RenderAlphaAtomics", "", 'I', "", "", ""},
@@ -847,7 +847,7 @@ Sink g_sinks[] = {
     {"_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff", "Fx_c::AddSparks", "pVVfivyff", 'I', "", "", ""},
     {"_ZN6CClock16GetIsTimeInRangeEhh", "CClock::GetIsTimeInRange", "yy", 'I', "", "", ""},
     {"_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed", "CCrime::ReportCrime", "ppp", 'I', "", "", ""},
-    {"_ZN6CDummynwEm", "CDummy::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN6CDummynwEm", "CDummy::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b", "CGlass::WindowRespondsToCollision", "pfvvo", 'I', "", "", ""},
     {"_ZN6CGlass25WindowRespondsToExplosionEP7CEntity7CVector", "CGlass::WindowRespondsToExplosion", "pv", 'I', "", "_ZN6CGlass25WindowRespondsToExplosionEP7CEntityRK7CVector", "pV"},
     {"_ZN6CGlass29WindowRespondsToSoftCollisionEP7CEntityf", "CGlass::WindowRespondsToSoftCollision", "pf", 'I', "", "", ""},
@@ -883,7 +883,7 @@ Sink g_sinks[] = {
     {"_ZN7CObject25SetMatrixForTrainCrossingEP7CMatrixf", "CObject::SetMatrixForTrainCrossing", "mf", 'I', "", "", ""},
     {"_ZN7CObject26DeleteAllTempObjectsInAreaE7CVectorf", "CObject::DeleteAllTempObjectsInArea", "vf", 'I', "", "", ""},
     {"_ZN7CObjectC1Eib", "CObject::CObject", "pio", 'A', "ctorzero", "", ""},
-    {"_ZN7CObjectnwEm", "CObject::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN7CObjectnwEm", "CObject::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN7CVector9NormaliseEv", "CVector::Normalise", "V", 'F', "normalise", "", ""},
     {"_ZN7CWeapon19GenerateDamageEventEP4CPedP7CEntity11eWeaponTypei14ePedPieceTypesi", "CWeapon::GenerateDamageEvent", "pppipi", 'I', "", "", ""},
     {"_ZN8CCarCtrl24IsThisVehicleInterestingEP8CVehicle", "CCarCtrl::IsThisVehicleInteresting", "p", 'I', "", "", ""},
@@ -923,7 +923,7 @@ Sink g_sinks[] = {
     {"_ZN9C2dEffect31Roadsign_GetNumLettersFromFlagsE18CRoadsignAttrFlags", "C2dEffect::Roadsign_GetNumLettersFromFlags", "p", 'I', "", "", ""},
     {"_ZN9CBuildingC1Ev", "CBuilding::CBuilding#C1", "p", 'A', "ctorzero", "", ""},
     {"_ZN9CBuildingC2Ev", "CBuilding::CBuilding#C2", "p", 'A', "ctorzero", "", ""},
-    {"_ZN9CBuildingnwEm", "CBuilding::operator new", "l", 'I', "alloc", "", ""},
+    {"_ZN9CBuildingnwEm", "CBuilding::operator new", "l", 'P', "alloc", "", ""},
     {"_ZN9CColStore10AddColSlotEPKc", "CColStore::AddColSlot", "s", 'I', "", "", ""},
     {"_ZN9CColStore11FindColSlotEPKc", "CColStore::FindColSlot", "s", 'I', "", "", ""},
     {"_ZN9CColStore14GetBoundingBoxEi", "CColStore::GetBoundingBox", "i", 'P', "", "", ""},
@@ -1525,6 +1525,12 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
     } else if (sem == "settrans") {
         float* m = (float*)argPtr(0);
         if (m) {
+            // batch48: SetTranslate orig = identitas
+            // 3x3 + translate (Matrix.cpp); handler lama
+            // hanya translate -> rotasi sampah stack
+            // pada matriks temp TestSphere (world mat hash).
+            std::memset(m, 0, 0x40);
+            m[0] = m[5] = m[10] = 1.0f;
             m[12] = argsF[1]; m[13] = argsF[2]; m[14] = argsF[3];
         }
     } else if (sem == "resetorient") {
@@ -3228,6 +3234,16 @@ void commonSeed() {
     poolSeed("_ZN6CPools15ms_pVehiclePoolE", 11, 12, 13, 0);
     poolSeed("_ZN6CPools14ms_pObjectPoolE", 11, 12, 13, 0);
     pFab("FindPlayerPed", {{15, 0}});
+    // batch48: Add*Model ret pointer; tanpa preset
+    // mi null -> crash Add2dEffect/InitModelInfo.
+    for (const char* m : {"CModelInfo::AddAtomicModel",
+                          "CModelInfo::AddDamageAtomicModel",
+                          "CModelInfo::AddTimeModel",
+                          "CModelInfo::AddClumpModel",
+                          "CModelInfo::AddWeaponModel",
+                          "CModelInfo::AddPedModel",
+                          "CModelInfo::AddVehicleModel"})
+        pFab(m, {{5, 0}, {5, 0}, {5, 0}, {5, 0}});
     pFab("FindPlayerVehicle", {{16, 0}});
     pInt("rand", {12345, 23456, 34567, 45678});
     pInt("OS_TimeMS", {1000, 1010, 1020, 1030, 1040, 1050});
@@ -3719,6 +3735,11 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
                     "_ZN17CVehicleModelInfo8AddRemapEPKc"}, "loaders")) return;
     auto seed = [] {
         commonSeed(); allVirt(1);
+        // batch48: virt AsAtomic(2)/AsDamage(3) harus
+        // return mi fabrikasi, bukan 1 (allVirt) ->
+        // crash FindRelatedModelInfoCB dua sisi.
+        virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+        virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
         at<int16_t>(fab(5), 0x2A) = -1;
         pInt("CFileMgr::OpenFile", {123, 124, 125, 126, 127, 128});
         pStr("GetFrameNodeName", {"modela_dam"});

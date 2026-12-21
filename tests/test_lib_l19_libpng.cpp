@@ -135,7 +135,7 @@ int main() {
         png_set_expand(p.get());
         png_set_strip_16(p.get());
         png_set_gray_to_rgb(p.get());
-        CHECK(p->transformations == (0x20001000u | 0x400u | 0x5000u));
+        CHECK(p->transformations == (0x02001000u | 0x400u | 0x5000u));
         p->flags |= 0x40;
         std::size_t before = app_errors.size();
         png_set_scale_16(p.get());

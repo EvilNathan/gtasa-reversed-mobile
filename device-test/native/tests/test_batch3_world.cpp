@@ -58,6 +58,8 @@
 #define _GNU_SOURCE 1
 #include "../framework.h"
 
+#include <csetjmp>
+#include <csignal>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -119,7 +121,8 @@ void* g_vt[32] = {};
 std::string ptrTag(const void* p) {
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
-    if (v < 0x10000) return num((long long)v);
+    if (v < 0x10000 || (int64_t)v > -0x10000) // batch48: -4 bukan asing
+        return num((long long)(int64_t)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
     for (int i = 0; i < kNumFab; ++i) {
@@ -225,7 +228,11 @@ uint64_t hashNorm(const unsigned char* p, size_t n) {
                 code = 0x610B000000000000ull |
                        (uint64_t)i << 24 | (uint64_t)(q - base);
         }
-        if (!code && w == reinterpret_cast<uintptr_t>(g_vt))
+        if (!code &&
+            (w == reinterpret_cast<uintptr_t>(g_vt) ||
+             // batch48: byteMap pool di fab byte-array
+             // menimpa 2 byte rendah vptr seedAll.
+             (w ^ reinterpret_cast<uintptr_t>(g_vt)) < 0x10000))
             code = 0x7700000000000000ull;
         for (int i = 0; i < g_nCb && !code; ++i)
             if ((void*)w == g_cbFn[g_side][i])
@@ -1060,8 +1067,15 @@ void recCore(int sink, RecArgs& a) {
         line += "s" + num(i) + "=" + fhex(argF(a, i));
     }
     for (int i = 0; i < sd.nStack; ++i) {
+        // batch48: PlaceFurniture arg stack terakhir
+        // uint8 flag; byte atas slot stack sampah
+        // caller (AAPCS) -> bandingkan selebar tipe.
+        uint64_t stv = a.st[i];
+        if (i == 0 &&
+            std::strcmp(sd.shortName, "PlaceFurnitureSink") == 0)
+            stv &= 0xFF;
         line += ",st" + num(i) + "=" +
-                ptrTag(reinterpret_cast<const void*>(a.st[i]));
+                ptrTag(reinterpret_cast<const void*>(stv));
     }
     if (sd.ret == Ret::I)
         line += ",ret=" +
@@ -1571,6 +1585,31 @@ void seedAll(int side) {
     g_virtMode = 1;
 }
 
+// batch48: crash guard per sisi. Tanpa ini crash
+// place_*/kitchen/lounge membunuh case tanpa nama
+// sisi/tahap; kini jadi fail bernama + log terakhir.
+sigjmp_buf g_crashJmp;
+volatile int g_crashSig = 0;
+volatile int g_crashArmed = 0;
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, 1);
+    }
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
+void crashInstall() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    std::signal(SIGSEGV, crashHandler);
+    std::signal(SIGABRT, crashHandler);
+    std::signal(SIGBUS, crashHandler);
+    std::signal(SIGFPE, crashHandler);
+    std::signal(SIGILL, crashHandler);
+}
+
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
@@ -1590,7 +1629,22 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_mutFn = nullptr;
         g_invokeCallback = false;
         seedAll(side);
-        fn(side);
+        crashInstall();
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            fn(side);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            std::string last =
+                g_out.empty() ? "<kosong>" : g_out.back();
+            if (last.size() > 120) last = last.substr(0, 120);
+            g_out.push_back("crash side" + num(side) + " sig" +
+                            num((long long)g_crashSig) +
+                            " last=" + last);
+        }
         logs[side] = g_out;
     }
     if (logs[0] != logs[1]) {
@@ -1614,6 +1668,48 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
             num((long long)i) + " char" + num((long long)j) +
             " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j) +
             " | orig=" + lo + " rev=" + lr;
+        // batch48 fabDiff: lane fab/global yang hash
+        // ternormalisasinya beda di akhir skrip +
+        // offset kata pertama beda (maks 4) agar
+        // hash lane tak bernama bisa ditriase.
+        {
+            std::string fd = " fabdiff[";
+            int shown = 0;
+            for (int fi = 0; fi < kNumFab && shown < 4; ++fi) {
+                g_side = 0;
+                uint64_t h0 = hashNorm(g_fab[0][fi], kFabSize);
+                g_side = 1;
+                uint64_t h1 = hashNorm(g_fab[1][fi], kFabSize);
+                if (h0 == h1) continue;
+                if (shown) fd += ";";
+                fd += "F" + num(fi);
+                int words = 0;
+                for (size_t off = 0;
+                     off + 8 <= kFabSize && words < 4; off += 8) {
+                    uint64_t w0, w1;
+                    std::memcpy(&w0, g_fab[0][fi] + off, 8);
+                    std::memcpy(&w1, g_fab[1][fi] + off, 8);
+                    // Lewati kata pointer fabrikasi/global
+                    // (alamat beda antar sisi, ternormalisasi).
+                    g_side = 0;
+                    bool p0 = ptrTag((const void*)w0).rfind("asing", 0) != 0 &&
+                              w0 >= 0x10000;
+                    g_side = 1;
+                    bool p1 = ptrTag((const void*)w1).rfind("asing", 0) != 0 &&
+                              w1 >= 0x10000;
+                    if (w0 == w1 || (p0 && p1)) continue;
+                    char buf[64];
+                    std::snprintf(buf, sizeof buf,
+                                  "+0x%zx:%016llx/%016llx", off,
+                                  (unsigned long long)w0,
+                                  (unsigned long long)w1);
+                    fd += buf;
+                    ++words;
+                }
+                ++shown;
+            }
+            msg += fd + "]";
+        }
         c.check(false, msg.c_str());
         return;
     }
@@ -2029,14 +2125,17 @@ void seedStream(int side, int variant) {
     std::strcpy(reinterpret_cast<char*>(glob(side, 0)), "X.IMG");
     globI32(side, 1, 0, 99);
     globPtr(side, 13, 0, 19);
-    // Pool bangunan fab10, entri fab11 stride 0x60,
-    // byteMap fab12.
+    // Pool bangunan fab10, entri fab9 stride 0x60,
+    // byteMap fab8. batch48: fab11/fab12 dual-use
+    // colData/colSphere seedModelInfo; model int16
+    // entri+0x32 menimpa byte pointer fab14 di
+    // fab11+0x30 -> hash f11 beda semua case stream.
     globPtr(side, 12, 0, 10);
-    fabPtr(side, 10, 0, 11);
-    fabPtr(side, 10, 8, 12);
+    fabPtr(side, 10, 0, 9);
+    fabPtr(side, 10, 8, 8);
     fabI32(side, 10, 0x10, 2);
     for (int e = 0; e < 2; ++e) {
-        unsigned char* ent = fab(side, 11) + e * 0x60;
+        unsigned char* ent = fab(side, 9) + e * 0x60;
         // batch47: entri pool stride 0x60 tidak punya
         // vtable (hanya base fab yang di-seed setup);
         // DeleteRwObject virtual RemoveBigBuildings
@@ -2047,7 +2146,7 @@ void seedStream(int side, int variant) {
             e == 1 ? (1 << 8) : 0;
         *reinterpret_cast<int16_t*>(ent + 0x32) = 7;
         ent[0x5A] = 1;
-        fab(side, 12)[e] = 0;
+        fab(side, 8)[e] = 0;
     }
     // Daftar sektor: node fab2 -> fab4, entitas
     // fab3/fab5.
@@ -2280,7 +2379,11 @@ const char* const kGlassSinks[] = {
     "CVectorNormalise", "FindGroundZFor3DCoord", "rand",
     "AllocateMatrix", "UpdateMatrix", "MatrixMulVector"};
 const char* const kStreamSinks[] = {
-    "CdStreamOpen", "strcpySink", "RemoveTxd", "RemoveCol",
+    // batch48: strcpySink dicabut: orig AddImageToList
+    // strcpy PLT, rev strcpy inline compiler (disasm
+    // orig 0x391648); tanpa sink keduanya menulis
+    // nama yang sama ke ms_files.
+    "CdStreamOpen", "RemoveTxd", "RemoveCol",
     "RemoveIpl", "UnLoadPathFindData", "RemoveAnimBlock",
     "RemoveStreamedScript", "RpClumpGtaCancelStream",
     "IsPedAppropriate", "FindPlayerPed", "EntityIsVisible"};

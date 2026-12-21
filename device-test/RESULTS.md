@@ -676,3 +676,26 @@ Hasil ~/workspace/gtasa-results/2026-12-21-batch47/.
 Frontier batch48: hud crash sisa 1206, vehicle crash 473, ped
 crash 184, wave15 crash 30, coremath batch2/3/4 fail sisa, world
 Interior/streaming sisa, library 482.
+
+## 2026-12-21 batch48 fix + rerun
+
+6 worker slice paralel (hud, vehicle, ped, wave15, coremath+world,
+library) + opencode muse-ember-1.1-free timeout 240s tanpa output
+(bridge tetap belum terbukti, tidak memblokir). Fix: hud mode-10 _ae
+78 case (62 nama blip radar, statik reset, Shutdown slot), vehicle
+mode-5 _z 106 case, ped mode-5 _z 102 entry + pensiun 199 +
+PedAttractor matchID, wave15 GenerateCommon free interior + matfx
+stub + seed skin/hanim/world/txd, coremath/world source
+Streaming/Interior/FileLoader/Physical + oracle, library png expand
+bit + mpg123 single/decwin + hash DSO + crash-guard. APK
+cases=15744 signer 4027eaca. Rerun SM-A5560 12 grup: hud 865/2156
+crash 1274, vehicle 326/929 crash 538, ped 446/511 crash 63,
+wave15 252/503 fail 243 (regresi pass 469->252, veto menahan),
+coremath batch2/3/4 pass 1/1/1, batch3world 0/39, wave23 8/10,
+library batch2 7/29 batch3 9/53 batch4 19/34. Apply veto 12 file:
+raised=46, verified 15.184 -> 15.230/18.265 (83,38%); game 13.594,
+library 1.636. Vetoed 22.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch48/.
+Frontier batch49: wave15 regresi fail 243 (akar stub/seed batch48),
+hud crash 1274, vehicle crash 538, ped crash 63, coremath/world
+fail sisa, library 472.

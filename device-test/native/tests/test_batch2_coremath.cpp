@@ -1204,6 +1204,12 @@ extern "C" void b2cm_handler(int id, Capture* capPtr) {
     } else if (sem == "settrans") {
         float* m = (float*)argPtr(0);
         if (m) {
+            // batch48: SetTranslate orig = identitas
+            // 3x3 + translate (Matrix.cpp); handler lama
+            // hanya translate -> rotasi sampah stack
+            // pada matriks temp TestSphere (world mat hash).
+            std::memset(m, 0, 0x40);
+            m[0] = m[5] = m[10] = 1.0f;
             m[12] = argsF[1]; m[13] = argsF[2]; m[14] = argsF[3];
         }
     } else if (sem == "resetorient") {
@@ -2465,11 +2471,10 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
              return ptrTag(r0) + "," + ptrTag(r1) + "," + ptrTag(r2);
          },
          {"CALL CDummy::~CDummy", "CEntity::~CEntity[sink](F0+96",
-          // batch47: D0 me-reset vptr ke vtable CEntity
-          // asli sebelum virt DeleteRwObject (disasm
-          // 0x4CA74C), jadi VIRT@72 stub tak pernah
-          // terpanggil; ResolveReferences sesudahnya.
-          "CEntity::ResolveReferences[sink](F1",
+          // batch48: ResolveReferences excluded simetris
+          // sejak batch44 (direct se-TU rev), want
+          // batch47 mustahil terpenuhi.
+
           "CPlaceable::~CPlaceable[sink](F1",
           "CMatrix::~CMatrix[sink](F3+", "_ZdlPv[sink](F3"},
          {}},

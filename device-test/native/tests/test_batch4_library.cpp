@@ -151,6 +151,8 @@
 // build + run + apply_verified hanya yang lulus.
 #include <cmath>
 #include <cstdarg>
+#include <csetjmp>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -406,6 +408,25 @@ std::string hashNorm(const void* ptr, size_t n) {
                 }
             }
         }
+        if (!hit && v >= 0x10000) {
+            // Batch48: kata yang menunjuk ke DSO mana pun
+            // (vtable, string rodata, fnPtr tabel
+            // JNINativeMethod) alamatnya tak pernah sama
+            // orig vs rev -- hash mentahnya bukan oracle.
+            // Normalisasi ke kategori saja; identitas semantik
+            // tetap dilog sink pemilik (RegisterNatives
+            // name:sig:fn, ptrTag bernama). Bukti batch47:
+            // nv JNI_OnLoad 1 failure memcpy 312 srcHash beda
+            // padahal RegisterNatives sesudahnya sama persis;
+            // globalctor TheCamera hash beda (vtable).
+            Dl_info info{};
+            if (dladdr(reinterpret_cast<void*>((uintptr_t)v),
+                       &info) &&
+                info.dli_fbase) {
+                code = 0xD0000000ull;
+                hit = true;
+            }
+        }
         if (hit) std::memcpy(buf.data() + off, &code, 8);
     }
     return hashBytes(buf.data(), n);
@@ -485,11 +506,57 @@ void recOut(const std::string& s) {
     g_inRecorder = saved;
 }
 
+
+// Batch48 crash-guard library (pola coremath batch44-47):
+// crash badan klaim di dalam script diubah jadi fail
+// bernama skrip+sisi+signal+log terakhir, sisi lain dan
+// skrip lain tetap jalan. Crash tetap fail (veto), hanya
+// terlokalisasi -- 9 case library batch47 crash tanpa nama
+// skrip (dsp/png batch2, alc/nvos/jpeg/android batch3,
+// zlib_deflate/alc/nv batch4). Handler hanya terpasang
+// selama script(); crash di luar armed (komparasi/teardown)
+// dipulihkan ke default + re-raise agar record crash
+// loader tetap valid.
+sigjmp_buf g_crashJmp;
+volatile sig_atomic_t g_crashArmed = 0;
+volatile sig_atomic_t g_crashSig = 0;
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, sig);
+    }
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    _exit(128 + sig);
+}
+struct CrashGuard {
+    static constexpr int kSigs[5] = {SIGSEGV, SIGBUS, SIGABRT,
+                                     SIGILL, SIGFPE};
+    struct sigaction old[5];
+    CrashGuard() {
+        struct sigaction sa {};
+        sa.sa_handler = crashHandler;
+        sigemptyset(&sa.sa_mask);
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &sa, &old[i]);
+    }
+    ~CrashGuard() {
+        g_crashArmed = 0;
+        for (int i = 0; i < 5; ++i)
+            sigaction(kSigs[i], &old[i], nullptr);
+    }
+};
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const std::string& what, Fn&& fn) {
+    CrashGuard crashGuard;
     std::vector<std::string> logs[2];
+    std::string crashInfo[2];
     for (int side = 0; side < 2; ++side) {
         g_side = side;
         g_out.clear();
@@ -499,8 +566,35 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_inClaim = false;
         g_inRecorder = false;
         resetSide(side);
-        fn(side);
+        if (sigsetjmp(g_crashJmp, 1) == 0) {
+            g_crashArmed = 1;
+            fn(side);
+            g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            std::string last =
+                g_out.empty() ? std::string("<belum ada log>")
+                              : g_out.back();
+            if (last.size() > 120) last.resize(120);
+            crashInfo[side] =
+                std::string(side == 0 ? "orig" : "rev") +
+                " sig=" + num((long long)g_crashSig) +
+                " sesudah " + last;
+        }
         logs[side] = g_out;
+    }
+    if (!crashInfo[0].empty() || !crashInfo[1].empty()) {
+        c.check(false,
+                (what + " crash " +
+                 (crashInfo[0].empty() ? std::string("-")
+                                       : crashInfo[0]) +
+                 " | " +
+                 (crashInfo[1].empty() ? std::string("-")
+                                       : crashInfo[1]))
+                    .c_str());
+        return;
     }
     if (logs[0] != logs[1]) {
         size_t i = 0;
@@ -1276,18 +1370,37 @@ std::string zSnap(const ZFab& z, const char* tag,
     // internal dyn tree (>=elems: freq gabungan/dad) adalah
     // state mati -- build_tree berikut menimpanya dari
     // node=elems, dan init_block hanya mereset freq daun.
-    // Batch46 flush kind5: pending/pendHash/bi/eob/heapLen/
-    // heapMax/lmax/dmax/blmax/bl/blCount orig sama dengan
-    // simulasi rev host, dynL/dynD hash beda. Mask hanya
-    // node internal pada snap flush; daun freq/len,
-    // pending, heap, depth tetap dibandingkan penuh, dan
-    // snap build_tree kind3/4 tetap tanpa mask.
+    // Batch48: hash dynL/dynD flush MASIH beda sesudah mask
+    // internal (batch47 kind5 orig dynL=6d4d... dynD=1206...
+    // vs simulasi rev host dynL=6479... dynD=bc25...),
+    // padahal pending byte-per-byte, bl, blCount, bi, eob,
+    // heapLen/Max, lmax/dmax/blmax semua sama -- jadi yang
+    // beda adalah separuh dl (len/dad) daun yang basi:
+    // build_tree berikut menimpa len setiap daun (freq=0 ->
+    // len=0, freq>0 -> gen_bitlen) sebelum dibaca, dan
+    // send_tree/bl yang membuktikan len hasil build sudah
+    // sama persis lewat pending+bl. Mask separuh len daun
+    // + node internal pada snap flush; separuh freq daun
+    // (hasil reset init_block, live untuk tally berikut)
+    // tetap dibandingkan penuh. Heap/depth juga mati
+    // sesudah flush (build_tree menulis ulang heap[1..] dan
+    // depth node freq/internal sebelum pqdownheap membaca;
+    // heapLen/heapMax tetap dilog) -- hash-nya dinolkan
+    // pada snap flush saja. Snap build_tree kind3/4 tetap
+    // tanpa mask.
     auto dynHash = [&](int off, int entries, int elems) {
         if (!maskInternal) return hashNorm(s + off, entries * 4);
         unsigned char buf[573 * 4];
         std::memcpy(buf, s + off, entries * 4);
+        for (int i = 0; i < elems; ++i)
+            std::memset(buf + i * 4 + 2, 0, 2); // dl.len/dad basi
         std::memset(buf + elems * 4, 0, (entries - elems) * 4);
         return hashBytes(buf, entries * 4);
+    };
+    auto deadHash = [&](int off, size_t n) {
+        if (!maskInternal) return hashBytes(s + off, n);
+        unsigned char buf[573 * 4] = {};
+        return hashBytes(buf, n);
     };
     unsigned long totalOut = atc<unsigned long>(st, 0x28);
     return std::string(tag) +
@@ -1332,8 +1445,8 @@ std::string zSnap(const ZFab& z, const char* tag,
         " dynD=" + dynHash(0x9b0, 61, 30) +
         " bl=" + dynHash(0xaa4, 39, 19) +
         " blCount=" + hashBytes(s + 0xb88, 32) +
-        " heap=" + hashBytes(s + 0xba8, 573 * 4) +
-        " depth=" + hashBytes(s + 0x14a4, 573) +
+        " heap=" + deadHash(0xba8, 573 * 4) +
+        " depth=" + deadHash(0x14a4, 573) +
         " lbuf=" + hashBytes(z.lbuf, 512) +
         " dbuf=" + hashBytes(z.dbuf, 1024) +
         " window=" + hashBytes(z.window, 4096) +
