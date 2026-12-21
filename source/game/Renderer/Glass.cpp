@@ -151,10 +151,12 @@ void shatterWindow(CEntity* entity, CCollisionData* colData,
         velocity, hitPos, 0.1f,
         (objectFlags(entity) >> 4) & 1, singlePane, 1, false);
     objectFlags(entity) |= kGlassBrokenAltogether;
-    // Clear bCollisionProcessed (bit 1) and bIsVisible (bit 7)
-    // in the whole 64-bit flags word.
+    // batch53 TERAMATI disasm 0x6D17E8 mov x10,#-0x82
+    // (=~0x81) + A/B batch52 F1+0x28 orig 0 rev 1 dari
+    // seed 0x81: clear bit 0 (bUsesCollision) dan
+    // bit 7 (bIsVisible), bukan bit 1.
     *reinterpret_cast<uint64*>(
-        reinterpret_cast<char*>(entity) + 0x28) &= ~uint64(0x82);
+        reinterpret_cast<char*>(entity) + 0x28) &= ~uint64(0x81);
 }
 
 } // namespace
@@ -376,10 +378,17 @@ void CGlass::GeneratePanesForWindow(uint32 type, CVector pos,
                 m.tz = pos.z + upNorm.z * alongUp +
                        rightNorm.z * alongRight;
 
-                pane->MoveSpeed.x =
+                // batch53 TERAMATI disasm 0x6D12E0..0x6D131C:
+                // dua rand dulu, baru MoveSpeed ditulis
+                // sekaligus; rev lama menulis x di antara
+                // rand (hash aGlassPanes beda di log rand
+                // kedua, A/B batch52 glass).
+                float moveX =
                     velocity.x + randCentered() * 0.0015f;
-                pane->MoveSpeed.y =
+                float moveY =
                     velocity.y + randCentered() * 0.0015f;
+                pane->MoveSpeed.x = moveX;
+                pane->MoveSpeed.y = moveY;
                 pane->MoveSpeed.z = velocity.z;
                 if (speed != 0.0f) {
                     CVector dir(m.tx - hitPos.x, m.ty - hitPos.y,
@@ -389,9 +398,14 @@ void CGlass::GeneratePanesForWindow(uint32 type, CVector pos,
                     pane->MoveSpeed.y += dir.y * speed;
                     pane->MoveSpeed.z += dir.z * speed;
                 }
-                pane->Spin.x = randCentered() * 0.002f;
-                pane->Spin.y = randCentered() * 0.002f;
-                pane->Spin.z = randCentered() * 0.002f;
+                // batch53 TERAMATI disasm 0x6D1384..0x6D13D4:
+                // tiga rand dulu, baru Spin ditulis sekaligus.
+                float spinX = randCentered() * 0.002f;
+                float spinY = randCentered() * 0.002f;
+                float spinZ = randCentered() * 0.002f;
+                pane->Spin.x = spinX;
+                pane->Spin.y = spinY;
+                pane->Spin.z = spinZ;
 
                 if (type == 0 || type == 2) {
                     pane->TimeOfActivation = ext_timeMs;
@@ -430,8 +444,9 @@ void CGlass::WindowRespondsToCollision(CEntity* entity, float force,
             ->m_pColModel->m_pColData;
     if (!colData || colData->m_nNoOfTriangles != 2) {
         objectFlags(entity) |= kGlassBrokenAltogether;
+        // batch53: mask sama ~0x81 (lihat shatterWindow).
         *reinterpret_cast<uint64*>(
-            reinterpret_cast<char*>(entity) + 0x28) &= ~uint64(0x82);
+            reinterpret_cast<char*>(entity) + 0x28) &= ~uint64(0x81);
         return;
     }
     shatterWindow(entity, colData, force > 300.0f ? 0 : 1, velocity,
@@ -470,11 +485,15 @@ void CGlass::WindowRespondsToExplosion(CEntity* entity,
                         delta.z * delta.z);
     if (d < 10.0f) {
         float scale = 0.3f / d;
+        // batch53 TERAMATI disasm 0x6D1970..0x6D19E0:
+        // tail-call, s4..s6 tetap pos entitas sebagai
+        // hitPos (bukan explosionPos); A/B batch52
+        // MoveSpeed pane cocok hitPos=pos.
         WindowRespondsToCollision(
             entity, 10000.0f,
             CVector(delta.x * scale, delta.y * scale,
                     delta.z * scale),
-            explosionPos, true);
+            pos, true);
     } else if (d < 30.0f) {
         objectFlags(entity) |= kGlassShattered;
     }

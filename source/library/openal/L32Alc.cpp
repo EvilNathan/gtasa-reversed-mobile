@@ -990,7 +990,10 @@ void InitDeviceDefaults(ALCdevice *dev) {
     dev->UpdateSize = 1024;
     dev->NumUpdates = 4;
     dev->MaxNoOfSources = 256;
-    dev->AuxiliaryEffectSlotMax = 64;
+    // Batch53: default orig 4, bukan 64 (TERAMATI batch52
+    // alcOpenDevice 0 auxMax orig=4 rev=64, config kosong;
+    // config "slots" tetap boleh menaikkan 1..64 di bawah).
+    dev->AuxiliaryEffectSlotMax = 4;
     dev->NumMonoSources = 255;
     dev->NumStereoSources = 1;
     dev->NumAuxSends = 4;

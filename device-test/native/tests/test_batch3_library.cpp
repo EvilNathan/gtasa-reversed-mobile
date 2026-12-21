@@ -2150,7 +2150,7 @@ void case_batch3_png(dt::Ctx& c) {
             // orig read_buffer null di titik itu. Log state
             // begin (di luar klaim) agar firstFail berikut
             // menunjukkan field pra-klaim yang beda.
-            if (x.pngPtr)
+            if (x.pngPtr) {
                 out("png-pre readBuf=" +
                     num(atc<void*>(x.pngPtr, 0x490) != nullptr) +
                     " readBufSize=" +
@@ -2159,6 +2159,31 @@ void case_batch3_png(dt::Ctx& c) {
                     num((long long)atc<size_t>(x.pngPtr, 0x280)) +
                     " idatReadSize=" +
                     num((long long)atc<size_t>(x.pngPtr, 0x4a0)));
+                // Batch53: png-pre batch52 cocok kedua sisi
+                // tapi direct7 tetap orig malloc(86) vs rev
+                // free(asing) @12. Tambah state big-row/
+                // transformasi pra-klaim: free rev bisa
+                // big_row_buf/big_prev_row di start_row
+                // (oldBig rev >= kebutuhan -> tanpa malloc
+                // pengganti) atau read_buffer di
+                // ensure_read_buffer; baris ini membedakan.
+                out("png-pre2 bigRow=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x430)) +
+                    " bigPrev=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x4a8)) +
+                    " oldBig=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x488)) +
+                    " rowBuf=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x260)) +
+                    " prevRow=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x258)) +
+                    " trans=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x16c)) +
+                    " flags=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x168)) +
+                    " mode=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x164)));
+            }
             at<int>(x.display, 0x10) = stride;
             if (useBg) at<void*>(x.display, 0x20) = x.background;
             g_pre.mutateMode = 900;
@@ -2698,6 +2723,17 @@ void case_batch3_mpg123(dt::Ctx& c) {
                         if (-v > omx) omx = -v;
                         if (v == 32767 || v == -32768) ++sat;
                     }
+                // Batch53: fraction SEBELUM baris synth dan
+                // dipecah 4x16; batch52 baris synth (sat
+                // 183 vs 314) adalah firstFail sehingga
+                // dump fraction sesudahnya tak terbaca.
+                const double* fraction =
+                    atc<const double*>(mh, 0xb7f0);
+                for (int fi = 0; fi < 4; ++fi)
+                    out("fraction" + num(fi) + " " +
+                        (fraction
+                             ? doubleDump(fraction + fi * 16, 16)
+                             : std::string("-")));
                 out("synth decwinmax=" +
                     num((long long)(dw * 1000)) +
                     " maxoutburst=" +
@@ -2710,17 +2746,9 @@ void case_batch3_mpg123(dt::Ctx& c) {
                     " fill=" + num(fill) +
                     " outmax=" + num(omx) +
                     " sat=" + num(sat));
-                // Batch52: rc do_layer adalah jumlah clip
-                // synth; ambang clip orig/rev sama persis
-                // (32767/-32768, disasm synth_1to1), jadi
-                // beda rc 183 vs 314 ada di fraction/sum.
-                // Dump fraction[2][32] (pointer mh+0xb7f0)
-                // sebelum baris rc.
-                const double* fraction =
-                    atc<const double*>(mh, 0xb7f0);
-                out("fraction " +
-                    (fraction ? doubleDump(fraction, 64)
-                              : std::string("-")));
+                // rc do_layer = jumlah clip synth; ambang
+                // clip orig/rev sama (32767/-32768), beda
+                // ada di fraction (dump di atas)/sum.
             }
             out("do layer=" + num(layer) + " rc=" + num(r));
             handleSnap(mh, "mh");
@@ -3723,6 +3751,19 @@ void jpegInitSource(void* cinfo) {
 }
 int jpegFillInput(void* cinfo) {
     RecGuard recGuard;
+    // Batch53: cap fill 32x per skrip. Case ini timeout
+    // 10s sejak batch49 (EOI fill batch50 tidak menyembuh-
+    // kan); bila hang-nya loop fill tanpa kemajuan, cap
+    // mengembalikan FALSE (suspend) agar decoder berhenti
+    // dan hasil kedua sisi bisa dibandingkan, bukan
+    // timeout tanpa firstFail. Fill sah per skrip << 32
+    // (stream sekali + EOI sesekali).
+    if (g_jpegFillCount >= 32) {
+        if (g_jpegFillCount == 32)
+            recOut("src.fill_input_buffer cap=32");
+        ++g_jpegFillCount;
+        return 0;
+    }
     unsigned char* src = at<unsigned char*>((unsigned char*)cinfo,
                                             0x28);
     int r = 0;

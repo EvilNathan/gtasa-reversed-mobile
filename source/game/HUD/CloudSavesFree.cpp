@@ -179,7 +179,7 @@ void OS_ApplicationPreinit() {
     if ((OS_ServiceAppCommand("IsAmazonBuild", "") & 1) != 0)
         SetupDataDownload();
     SetJNEEnvFunc(
-        reinterpret_cast<void* (*)(void*)>(AND_GetJNIFunc()));
+        reinterpret_cast<void* (*)()>(AND_GetJNIFunc()));
     hasTouchScreen = OS_GetDeviceInfo(1) != 0;
 }
 

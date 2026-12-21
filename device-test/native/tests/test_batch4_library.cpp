@@ -1455,7 +1455,18 @@ void zSnapOut(const ZFab& z, const char* tag,
         " prevMatch=" + num(atc<unsigned>(s, 0x8c)) +
         " prevLen=" + num(atc<unsigned>(s, 0xa0)) +
         " matchAvail=" + num(atc<int>(s, 0x90)) +
-        " insH=" + num(atc<unsigned>(s, 0x68)) +
+        // Batch53: ins_h state mati saat lookahead==0 --
+        // fill_window menghitungnya ulang dari
+        // window[strstart..strstart+1] sebelum
+        // INSERT_STRING berikutnya memakai, dan tanpa
+        // input baru tidak ada insert. Batch52 deflate1
+        // satu-satunya beda insH orig=0 rev=11392 pada
+        // lookahead=0/strstart=9000, pending/out sama.
+        // Nilai tetap dilog penuh bila lookahead>0.
+        " insH=" +
+        (atc<unsigned>(s, 0x9c) == 0
+             ? std::string("dead")
+             : num(atc<unsigned>(s, 0x68))) +
         " dataType=" + num(atc<unsigned char>(s, 0x30)));
     out(std::string(tag) +
         " heapLen=" + num(atc<int>(s, 0x149c)) +
@@ -2339,23 +2350,25 @@ void case_batch4_globalctor(dt::Ctx& c) {
                     // lokalisasi lebih halus. Ctor CCam di
                     // source game, di luar scope library.
                     if (g.size > 512) {
-                        // Batch52: chunk per segmen 512B
-                        // dengan offset; satu baris lama
-                        // terpotong sebelum sisi rev
-                        // (batch51 global ctor 0).
+                        // Batch53: segmen 256B, chunk 32B.
+                        // Batch52 TheCamera chunks@512 beda
+                        // di chunk 64B ke-1..4 (offset
+                        // 576..831, Cams[0]+200..455); ctor
+                        // CCam di source game di luar scope
+                        // library, lokalisasi 32B saja.
                         for (size_t base = 0; base < g.size;
-                             base += 512) {
+                             base += 256) {
                             std::string chunks =
                                 std::string(g.name) +
                                 " chunks@" + num((long long)base) +
                                 "=";
-                            size_t segEnd = g.size - base > 512
-                                                ? base + 512
+                            size_t segEnd = g.size - base > 256
+                                                ? base + 256
                                                 : g.size;
                             for (size_t off = base; off < segEnd;
-                                 off += 64) {
-                                size_t n = segEnd - off > 64
-                                               ? 64
+                                 off += 32) {
+                                size_t n = segEnd - off > 32
+                                               ? 32
                                                : segEnd - off;
                                 chunks += hashNorm(
                                     (unsigned char*)g.slot.p[side] +

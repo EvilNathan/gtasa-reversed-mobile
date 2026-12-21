@@ -3862,12 +3862,37 @@ int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
     out(line);
     return ret;
 }
+// batch53: slot 10 GetBoundRect mengembalikan CRect
+// di s0..s3; virtStub generik tidak menulis register
+// float, jadi rect orig/rev sampah register caller
+// (RemoveAndAdd orig masuk loop sektor, rev tidak,
+// A/B batch52 batch3_physical). Spesialisasi menulis
+// rect preset (vec + f) ke s0..s3 kedua sisi.
+struct VirtRectRet { float a, b, c, d; };
+VirtRectRet virtRectStub(int64_t x0, int64_t x1, int64_t x2,
+                         float s0, float s1, float s2) {
+    if (!g_inClaim || g_inRecorder) return {0, 0, 0, 0};
+    RecGuard recGuard;
+    int idx = g_virtCount[10]++;
+    Preset preset;
+    if (!g_virtPreset[10].empty())
+        preset = g_virtPreset[10]
+            [idx < (int)g_virtPreset[10].size()
+                 ? idx
+                 : (int)g_virtPreset[10].size() - 1];
+    out("VIRT@80[sink](" + ptrTag((const void*)(uintptr_t)x0) +
+        ",ret=rect)");
+    (void)x1; (void)x2; (void)s0; (void)s1; (void)s2;
+    return {preset.vec[0], preset.vec[1], preset.vec[2],
+            preset.f};
+}
 template <int... Is>
 void initVtableImpl(std::integer_sequence<int, Is...>) {
     ((g_vtbl[Is] = (void*)&virtStub<Is>), ...);
 }
 void initVtable() {
     initVtableImpl(std::make_integer_sequence<int, 64>{});
+    g_vtbl[10] = (void*)&virtRectStub;
 }
 void seedVptr(void* obj) { *reinterpret_cast<void**>(obj) = g_vtbl; }
 

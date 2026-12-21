@@ -101,7 +101,10 @@ AndroidFile::AndroidFile()
     : nv(nullptr), fp(nullptr), async(false), createdEmpty(false),
       asyncBuffer(nullptr), asyncRemaining(0),  // +0x20 not init'd in
                                                 // original; host shortcut
-      pad24(0), nextAsync(nullptr), subSize(-1), subOffset(-1) {}
+      // Batch53: subOffset awal 0 (TERAMATI batch52
+      // OS_FileOpen 0 subOffset orig=0 rev=-1); subSize -1
+      // tetap. OS_FileSubHandle/zip += offset kini tepat.
+      pad24(0), nextAsync(nullptr), subSize(-1), subOffset(0) {}
 
 // ---------------------------------------------------------------- file
 
@@ -296,7 +299,7 @@ void OS_FileSubHandle(void* handle, int offset, int size) {
     auto* file = static_cast<AndroidFile*>(handle);
     OS_FileSetPosition(handle, offset);
     file->subSize = size;
-    file->subOffset += offset;  // fresh handle: offset - 1 TERAMATI
+    file->subOffset += offset;  // fresh handle (awal 0): = offset
 }
 
 int OS_FileSetPosition(void* handle, int pos) {

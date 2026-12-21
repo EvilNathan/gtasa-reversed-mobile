@@ -2585,6 +2585,12 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
                                         f[3], (void*)fab(4));
              void* r1 = callClaim<D0Fn>("CPlaceable::~CPlaceable",
                                         f[4], (void*)fab(7));
+             // batch53: normalisasi sama seperti skrip
+             // sebelumnya (D0 orig tanpa dummy-store,
+             // rev dummy-store); A/B batch52 skrip ini
+             // F7+0x18 orig 0 rev &gDummyMatrix dan
+             // VIRT@72 hilang di rev.
+             at<void*>(fab(7), 0x18) = nullptr;
              void* r2 = callClaim<D0Fn>("CEntity::~CEntity", f[1],
                                         (void*)fab(7));
              return ptrTag(r0) + "," + ptrTag(r1) + "," + ptrTag(r2);
@@ -3260,7 +3266,7 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
          {"CALL CRenderer::RenderOneNonRoad",
           "RwRenderStateSet[sink](20,",
           "CALL CRenderer::GetObjectsInFrustum", "ScanWorld",
-          "CB:ListModels"},
+          "CB:CRenderer::ScanSectorList_ListModels"},
          {"SetupVehicleVariables"}},
     };
     runScripts(c, claims, 5, scripts, "renderer");

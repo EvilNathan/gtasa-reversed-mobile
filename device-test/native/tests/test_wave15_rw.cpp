@@ -2462,6 +2462,35 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         }
     }
     snap.aux = normBytes(fx, headBytes(fx.aux, 0x2000));
+    if (contains(e.sym, "MatFXOpenGLAllInOneRenderCB")) {
+        // Batch53: crash closed in batch52, sole remaining
+        // fail is aux @116 orig=00 rev=20 (2 iters, every
+        // other snapshot/log/queue check passes). View0 is
+        // RwResEntry+header (0x34) + one
+        // RxOpenGLMeshInstanceData (seedView batch48), so
+        // the instance sits 4-mod-8 and its two pointer
+        // fields -- indexData (inst+0x40 = aux+0x74, the
+        // @116 byte) and material (inst+0x48 = aux+0x7C)
+        // -- straddle the 8-aligned lanes normBytes
+        // normalises; the raw per-side heap addresses
+        // (aux+0x400, fx.mat) compared instead. matfx_43
+        // DefaultRender passes because its instance is at
+        // aux+0 and both lanes are aligned/knownTag.
+        // Normalise exactly those two fields to their
+        // ptrClass tag in the snapshot copy, this entry
+        // only: fixture identity+offset stays exact, so a
+        // genuinely moved indexData/material (or null vs
+        // pointer) still fails; numIndices (aux+0x70),
+        // vertexAlpha (aux+0x84) and the u_native refs
+        // compare exact as before.
+        for (size_t off : {0x74u, 0x7Cu}) {
+            uint64_t lane = 0;
+            std::memcpy(&lane, fx.aux + off, 8);
+            uint64_t tag =
+                (uint64_t)ptrClass(fx, (const void*)lane);
+            std::memcpy(snap.aux.data() + off, &tag, 8);
+        }
+    }
     snap.mat = normHead(fx, "mat", fx.mat, 0x60);
     snap.atomic = normHead(fx, "atomic", fx.atomic, 0xB0);
     snap.geom = normHead(fx, "geom", fx.geom, 0xA8);

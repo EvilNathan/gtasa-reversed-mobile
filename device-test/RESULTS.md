@@ -778,3 +778,26 @@ library 1.662. Vetoed 11. Hasil
 ~/workspace/gtasa-results/2026-12-21-batch52/.
 Frontier batch53: hud crash 1349, vehicle crash 409/fail 160,
 ped crash 28, wave15 fail 1, coremath/world sisa, library 446.
+
+## 2026-12-21 batch53 fix + rerun
+
+6 worker slice paralel (hud, vehicle, ped, wave15, coremath/world,
+library) + opencode muse-ember-1.1-free timeout 240s tanpa output
+(bridge tetap belum terbukti, tidak memblokir). Fix: hud mode-15
+_aj 61 + koreksi mangling kGlobs 8 + by-address orig (975/2412,
+crash 1394), vehicle mode-10 _ae 69 + pensiun veto 6 + PreRender
+old-speed + UpdateWheelMatrix tx/ty/tz (390/1013, crash 424
+fail 199), ped mode-10 _u 29 (472/493, crash 20), wave15
+matfx_42 ptrClass snapshot (503/503 tuntas), coremath/world
+Interior cache width/depth + Glass mask/hitPos (batch3world
+38/39, wave23 10/10), library alc auxMax 4 + subOffset 0 +
+diagnostik png/mpg123/globalctor (batch2 10/29, batch3 10/53,
+batch4 21/34). APK cases=16066 signer 4027eaca. Catatan:
+install pertama terputus restart VM dan rerun awal memakai APK
+lama (angka identik batch52, dibuang); install ulang terverifikasi
+lastUpdateTime lalu rerun penuh 12 grup. Apply veto 12 file:
+raised=19, verified 15.433 -> 15.452/18.265 (84,60%); game
+13.790, library 1.662. Vetoed 22.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch53/.
+Frontier batch54: hud crash 1394, vehicle crash 424/fail 199,
+ped crash 20, coremath/world sisa, library 446.

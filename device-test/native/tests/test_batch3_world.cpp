@@ -437,7 +437,11 @@ const SinkDesc kSinks[] = {
     {"_ZN10Interior_c11PlaceObjectEhP11Furniture_cffff", "PlaceObjectSink", 0x52dc48, 3, 4, 0, Ret::I, Handler::ptr},
     {"_ZN10Interior_c14PlaceFurnitureEP11Furniture_ciifiiPiS2_h", "PlaceFurnitureSink", 0x52cfdc, 8, 1, 1, Ret::I, Handler::placefurn},
     {"_ZN10Interior_c20PlaceFurnitureOnWallEiiifiiiiPiS0_S0_S0_S0_S0_", "PlaceOnWallSink", 0x52d810, 8, 1, 6, Ret::I, Handler::onwall},
-    {"_ZN10Interior_c22PlaceFurnitureInCornerEiiifiiiPiS0_S0_S0_S0_", "PlaceInCornerSink", 0x52da70, 7, 1, 5, Ret::I, Handler::incorner},
+    // batch53 TERAMATI disasm FurnishLounge 0x53292C..:
+    // out pertama (&corner) di x7, empat out berikut di
+    // stack; spec lama 7/5 membuat handler menulis lewat
+    // st[4] sampah (crash orig lounge sebelum sink).
+    {"_ZN10Interior_c22PlaceFurnitureInCornerEiiifiiiPiS0_S0_S0_S0_", "PlaceInCornerSink", 0x52da70, 8, 1, 4, Ret::I, Handler::incorner},
     {"_ZN10Interior_c14SetTilesStatusEiiiiih", "SetTilesStatus", 0x52d724, 7, 0, 0, Ret::V, Handler::none},
     {"_ZN10Interior_c14SetCornerTilesEiiih", "SetCornerTiles", 0x52dfd8, 5, 0, 0, Ret::V, Handler::none},
     {"_ZN10Interior_c9AddGotoPtEiiff", "AddGotoPt", 0x52e9b0, 3, 2, 0, Ret::V, Handler::none},
@@ -1008,9 +1012,11 @@ void runHandler(int sink, RecArgs& a) {
         if (p) {
             int vals[5] = {(int)a.x[5] == -1 ? 0 : (int)a.x[5],
                            0, 2, 2, 1};
-            for (int i = 0; i < 5; ++i)
+            if (a.x[7])
+                *reinterpret_cast<int*>(a.x[7]) = vals[0];
+            for (int i = 0; i < 4; ++i)
                 if (a.st[i])
-                    *reinterpret_cast<int*>(a.st[i]) = vals[i];
+                    *reinterpret_cast<int*>(a.st[i]) = vals[i + 1];
         }
         a.retI = reinterpret_cast<uint64_t>(p);
         break;
@@ -1301,11 +1307,19 @@ uint64_t recVirt(uint64_t x0, uint64_t x1, uint64_t x2,
     // 6 SetModelIndex, 7 SetModelIndexNoCreate;
     // snapshot state tetap dibandingkan penuh.
     const bool x1Arg = (I == 3 || I == 5 || I == 6 || I == 7);
+    // batch53 TERAMATI disasm RemoveModel 0x39205C:
+    // slot 5 pada modelInfo = GetModelType() tanpa
+    // argumen (x1 sampah, asing di delete_behind);
+    // slot 5 entitas = SetIsStatic(bool). Nilai >1
+    // bukan bool -> placeholder; bool dimask selebar
+    // tipe agar bit atas register tak jadi oracle.
+    const bool x1Show = x1Arg && !(I == 5 && x1 > 1);
+    const uint64_t x1Val = I == 5 ? (x1 & 0xFF) : x1;
     out("Virt" + num(I) + "[sink](x0=" +
         ptrTag(reinterpret_cast<const void*>(x0)) +
         ",x1=" +
-        (x1Arg ? ptrTag(reinterpret_cast<const void*>(x1))
-               : std::string("-")) +
+        (x1Show ? ptrTag(reinterpret_cast<const void*>(x1Val))
+                : std::string("-")) +
         ",ret=" + ptrTag(reinterpret_cast<const void*>(ret)) +
         "," + snap() + ")");
     (void)x2; (void)x3;

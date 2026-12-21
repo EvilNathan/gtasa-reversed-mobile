@@ -5583,6 +5583,13 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
                   : node == 7 ? 3
                               : -1;
     CMatrix matrix(&frame->modelling, false);
+    // Orig 0x679E00 saves modelling tx/ty before the
+    // scale/rotate (SetScale zeroes pos) and restores
+    // them after, writing suspension height to tz
+    // (0x67A2E4..0x67A30C); rev clobbered tx to 0 and
+    // wrote height to ty (batch52 aux @7696).
+    const float savedTx = matrix.tx;
+    const float savedTy = matrix.ty;
     float scale = m_wheelScale;
     if (wheel >= 0 && (wheel == 1 || wheel == 3))
         scale = At<float>(this, 0x59C + 4);
@@ -5594,11 +5601,9 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
         if (status == 1)
             pitch += std::sin(pitch) * 0.6f;
         matrix.Rotate(pitch, 0.0f, steer);
-        float suspensionHeight = m_aWheelSuspensionHeights[wheel];
-        float ratio = m_aWheelRatios[wheel];
-        float height = suspensionHeight +
-                       (1.0f - ratio) * m_fLineLength[wheel];
-        matrix.ty = height;
+        matrix.tx = savedTx;
+        matrix.ty = savedTy;
+        matrix.tz = m_aWheelSuspensionHeights[wheel];
         // Orig 0x67A234 compares wheel status == 1 only;
         // no status-2 zero-scale (batch52 TERAMATI: seeded
         // status 2 zeroed modelling xx vs orig).
@@ -6356,6 +6361,18 @@ void CAutomobile::PreRender() {
         frameMatrix.tz = framePos.z;
         frameMatrix.UpdateRW();
     }
+    // Orig 0x67B7AC: old speeds snapshot after panels/
+    // chassis, before misc components. Rev never wrote
+    // them (batch52 PreRender @2770 orig=00 rev=80,
+    // seeded oldMoveSpeed.x=1.0 vs orig move+friction=0).
+    m_vecOldMoveSpeed = CVector(
+        m_vecMoveSpeed.x + m_vecMoveFriction.x,
+        m_vecMoveSpeed.y + m_vecMoveFriction.y,
+        m_vecMoveSpeed.z + m_vecMoveFriction.z);
+    m_vecOldTurnSpeed = CVector(
+        m_vecTurnSpeed.x + m_vecTurnFriction.x,
+        m_vecTurnSpeed.y + m_vecTurnFriction.y,
+        m_vecTurnSpeed.z + m_vecTurnFriction.z);
     // Misc components (towtruck/forklift/packer/dozer/dumper/androm).
     if (m_aCarNodes[20])
         SetComponentRotation(m_aCarNodes[20], 0,

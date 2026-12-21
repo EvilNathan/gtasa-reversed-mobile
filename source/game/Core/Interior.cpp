@@ -1602,8 +1602,16 @@ void Interior_c::FurnishKitchen() {
 }
 
 void Interior_c::Kitchen_FurnishEdges() {
-    int32 width1 = m_box->m_width - 1;
-    int32 depth1 = m_box->m_depth - 1;
+    // batch53 TERAMATI disasm 0x532050/0x532054/0x532064:
+    // width/depth dimuat sekali dan disimpan di stack
+    // sebelum GetFurniture pertama; semua pemakaian
+    // berikutnya memakai salinan itu (mutasi box di
+    // tengah jalan tidak mengubah batas loop, A/B
+    // batch52 mutasi kitchen/furnish_kitchen).
+    const int32 width = m_box->m_width;
+    const int32 depth = m_box->m_depth;
+    int32 width1 = width - 1;
+    int32 depth1 = depth - 1;
     Furniture_c* corner = g_furnitureMan.GetFurniture(
         4, 7, m_style, m_box->m_status);
     int32 w, d;
@@ -1643,7 +1651,7 @@ void Interior_c::Kitchen_FurnishEdges() {
                              m_box->m_tWindowStart, 0, &dir, &along,
                              nullptr, nullptr, nullptr, nullptr)) {
         AddInteriorInfo(5, static_cast<float>(along + 1),
-                        static_cast<float>(m_box->m_depth) - 1.5f, 2,
+                        static_cast<float>(depth) - 1.5f, 2,
                         nullptr);
     }
     PlaceFurnitureOnWall(4, 5, m_style, 0.0f, 1, -1, -1, 0, &dir, &along,
@@ -1666,18 +1674,18 @@ void Interior_c::Kitchen_FurnishEdges() {
             numSpots++;
         }
     }
-    if (m_box->m_width > 2) {
-        for (int32 i = 1; i <= m_box->m_width - 2; i++) {
+    if (width > 2) {
+        for (int32 i = 1; i <= width - 2; i++) {
             if (PlaceFurniture(unit, i, depth1, 0.0f, 1, 0, &w, &d, 0)) {
                 spotsY[numSpots] = static_cast<float>(depth1) + 0.5f;
                 spotsRot[numSpots] = 0.0f;
                 spotsX[numSpots] = static_cast<float>(i) + 0.5f;
                 numSpots++;
             }
-            if (i == m_box->m_width - 2) break;
+            if (i == width - 2) break;
         }
     }
-    while (rightLen < m_box->m_depth - 2) {
+    while (rightLen < depth - 2) {
         rightLen++;
         if (PlaceFurniture(unit, width1, rightLen, 0.0f, 1, 3, &w, &d,
                            0)) {
@@ -1694,12 +1702,12 @@ void Interior_c::Kitchen_FurnishEdges() {
     int32 topRoll = std::rand();
     if (leftCorner && (topRoll & 1)) {
         PlaceObject(1, topUnit, 0.5f,
-                    static_cast<float>(m_box->m_depth) - 0.5f, 1.05f,
+                    static_cast<float>(depth) - 0.5f, 1.05f,
                     45.0f);
     } else if (rightCorner) {
         PlaceObject(1, topUnit,
-                    static_cast<float>(m_box->m_width) - 0.5f,
-                    static_cast<float>(m_box->m_depth) - 0.5f, 1.05f,
+                    static_cast<float>(width) - 0.5f,
+                    static_cast<float>(depth) - 0.5f, 1.05f,
                     315.0f);
     }
     if (numSpots > 0) {
@@ -2303,36 +2311,41 @@ void Interior_c::Shop_AddShelfInfo(int32 x, int32 y, int32 dir) {
 }
 
 void Interior_c::Shop_FurnishEdges() {
-    int32 width1 = m_box->m_width - 1;
-    int32 depth2 = m_box->m_depth - 2;
+    // batch53 TERAMATI disasm 0x535E58/0x535E5C:
+    // width/depth dimuat sekali ke w24/w25 di awal;
+    // pemakaian berikutnya dari register itu.
+    const int32 width = m_box->m_width;
+    const int32 depth = m_box->m_depth;
+    int32 width1 = width - 1;
+    int32 depth2 = depth - 2;
     // batch50 TERAMATI disasm 0x535E60/0x535EF0/0x535F6C:
     // GetRandomUnitType (rand) dipanggil tanpa syarat
     // sebelum cek width/depth tiap dinding.
     {
         int32 type = Shop_GetRandomUnitType();
-        if (m_box->m_width > 2) {
+        if (width > 2) {
             for (int32 x = 1; x < width1;) {
                 x += Shop_PlaceEdgeUnits(type, x,
-                                         m_box->m_depth - 1, 0);
+                                         depth - 1, 0);
             }
         }
     }
     {
         int32 type = Shop_GetRandomUnitType();
-        if (m_box->m_depth > 2) {
+        if (depth > 2) {
             for (int32 y = 1; y <= depth2;) {
                 y += Shop_PlaceEdgeUnits(type, 0, y, 1);
             }
         }
         type = Shop_GetRandomUnitType();
-        if (m_box->m_depth > 2) {
+        if (depth > 2) {
             for (int32 y = 1; y <= depth2;) {
                 y += Shop_PlaceEdgeUnits(type, width1, y, 3);
             }
         }
     }
-    if (m_box->m_width > 2) {
-        for (int32 x = 1; x < m_box->m_width - 1; x++) {
+    if (width > 2) {
+        for (int32 x = 1; x < width - 1; x++) {
             if (m_box->m_tDoorStart == -1 || x < m_box->m_tDoorStart ||
                 m_box->m_tDoorEnd < x) {
                 Shop_AddShelfInfo(x, depth2, 2);
@@ -2344,38 +2357,40 @@ void Interior_c::Shop_FurnishEdges() {
             }
         }
     }
-    if (m_box->m_depth > 4) {
-        for (int32 y = 2; y < m_box->m_depth - 2; y++) {
+    if (depth > 4) {
+        for (int32 y = 2; y < depth - 2; y++) {
             if (m_box->m_lDoorStart == -1 || y < m_box->m_lDoorStart ||
                 m_box->m_lDoorEnd < y) {
                 Shop_AddShelfInfo(1, y, 3);
             }
             if (m_box->m_rDoorStart == -1 || y < m_box->m_rDoorStart ||
                 m_box->m_rDoorEnd < y) {
-                Shop_AddShelfInfo(m_box->m_width - 2, y, 1);
+                Shop_AddShelfInfo(width - 2, y, 1);
             }
         }
     }
-    if (m_box->m_width > 4) {
-        for (int32 x = 2; x < m_box->m_width - 2; x++) {
+    if (width > 4) {
+        for (int32 x = 2; x < width - 2; x++) {
             if (GetTileStatus(x, 2) == 0) {
                 // batch50 TERAMATI disasm 0x536224: tanpa
                 // return, loop lanjut.
                 SetTilesStatus(x, 2, 1, 1, 2, 0);
             }
-            SetTilesStatus(x, m_box->m_depth - 3, 1, 1, 3, 0);
+            SetTilesStatus(x, depth - 3, 1, 1, 3, 0);
         }
     }
-    // batch50 TERAMATI disasm 0x536274: depth>=7 loop
-    // y=3..depth-4 SetTilesStatus(2,y)/(width-1,y),
-    // lalu selalu SetTilesStatus(3,3,width-6,1,3,0).
-    if (m_box->m_depth >= 7) {
-        for (int32 y = 3; y < m_box->m_depth - 3; y++) {
+    // batch53 TERAMATI disasm 0x536274..0x5362C4 +
+    // A/B batch52 fabdiff: depth>=7 loop y=3..depth-4
+    // SetTilesStatus(2,y)/(width-3,y) -- w20=width-3
+    // sejak 0x535FF4, bukan width-1 (batch50 salah
+    // baca); lalu selalu SetTilesStatus(3,3,width-6,1,3,0).
+    if (depth >= 7) {
+        for (int32 y = 3; y < depth - 3; y++) {
             SetTilesStatus(2, y, 1, 1, 3, 0);
-            SetTilesStatus(m_box->m_width - 1, y, 1, 1, 3, 0);
+            SetTilesStatus(width - 3, y, 1, 1, 3, 0);
         }
     }
-    SetTilesStatus(3, 3, m_box->m_width - 6, 1, 3, 0);
+    SetTilesStatus(3, 3, width - 6, 1, 3, 0);
 }
 
 int32 Interior_c::Shop_PlaceEdgeUnits(int32 unitType, int32 x, int32 y,

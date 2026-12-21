@@ -89,7 +89,7 @@ int32 OS_ServiceAppCommand(const char* cmd,
 void SetupDataDownload();                    // 0x352698, reversed
                                              // in MobileMenuFree.cpp
 void* AND_GetJNIFunc();                      // 0x332678, DWARF void*
-void SetJNEEnvFunc(void* (*func)(void*));    // undefined import
+void SetJNEEnvFunc(void* (*func)()); // undefined import _Z13SetJNEEnvFuncPFPvvE (TERAMATI dynsym; void*(*)(void*) mangled PFpvS_E = stub BSS, akar crash OS_ApplicationPreinit batch53)
 int32 OS_GetDeviceInfo(int32 index);         // 0x321584
 
 extern "C" {

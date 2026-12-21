@@ -1,4 +1,71 @@
-// Batch52 ped frontier (HEAD ded8bd3): batch51 ped_wave13
+// Batch53 ped frontier (HEAD 5dafaf5): batch52 ped_wave13
+// 464 pass / 28 crash / 1 timeout (493 case); mode 9
+// gained the 10 loader/CreateSkinnedClump cases. Roots
+// TERAMATI (jsonl + source + local-lib disasm; local lib
+// not locked target): (1) RebuildPlayer cluster
+// (SetFat/Muscle/TryClothes/RebuildPlayer): the clump
+// association list was empty, and
+// RpAnimBlendClumpExtractAssociations has no empty
+// check (returns -8, writes through it); SetFat/Muscle
+// also set the stat before RefreshFatAndMuscle, so desc
+// fat/strength differed from the zeroed oldDesc and
+// CreateSkinnedClump took the full construct path, and
+// CStats::StatTypesFloat was never seeded (stale stats
+// from earlier cases). Mode 10 (_u) seeds one
+// association, zeroes StatTypesFloat/TotalNumStat-
+// Messages/bShowUpdateStats, and seeds oldDesc
+// fat/strength with the SetFat/SetMuscle argument.
+// (2) IK + BlendGeometry: RwV3dNormalize (via
+// RtQuatRotate) reads sqrt/invSqrt tables through
+// RwEngineInstance+vectorModule.globalsOffset; the
+// fake engine word at +0 was 1 (render-state gate), so
+// sqrtTable derefed address 1. Mode 10 points
+// globalsOffset at eng+0x300 with zeroed 1024-entry
+// tables and real mult point/vector fns, eng+0 = table
+// pointer (gate still nonzero). Hierarchy pMatrixArray
+// (+0x08) was also null (mode 5/9 seeded only the
+// unaligned lane +0x10); mode 10 seeds both.
+// (3) ConstructTextures: mode 9 seeded registered but
+// GetDatabase searches loaded, so it returned null and
+// GetTexture derefed the null db. Mode 10 seeds loaded
+// with the same fake "player" DB, now with entries
+// (name/hash via orig HashString + clothesIDs lookup,
+// instance = fixture texture, numHashes 1) for the
+// torso/legs/face/feet names ConstructTextures asks
+// for, and passes the fixture dict (clump+0x300).
+// (4) RequestGeometry / RebuildCutscenePlayer timeout:
+// streaming list heads (ms_pStartRequestedList etc),
+// ms_pArrayBase, channels were unseeded; RequestModel
+// AddToList derefed the null head, LoadAllRequested-
+// Models walked stale channel/list state. Mode 10
+// seeds Init2-shaped sentinels/channels per side/iter.
+// Cutscene force-construct also needs normal/fat/ripped
+// atomics (single "test" atomic -> GetAtomicWithName
+// null) and hierarchy currentAnim; both seeded for
+// that case only. Downstream RpSkinCreate/hierarchy
+// create/stream write stay discriminator BELUM
+// TERBUKTI. (5) PreInstanceClump: FlushChannels derefs
+// renderQueue (null, unseeded) before the camera;
+// mode 10 seeds a multiThread queue with empty buffer.
+// Stream write/destroy/read of the fixture clump stays
+// discriminator. (6) Ped ctor/SetModelIndex (also
+// Dress): model fixture vtable was generic, so
+// CreateInstance returned null and
+// RpAnimBlendClumpInit(null) followed; assoc group 0
+// had no association array (CopyAnimation(3) derefed
+// null hierarchy). Mode 10: model vtable with
+// CreateInstance -> fixture clump, GetAnimFileIndex
+// -1, assoc groups seeded with static associations +
+// zero hierarchy, hit-col lane non-null. Ctor/dtor/
+// ProcessControl downstream (audio, intelligence,
+// physics) and CloneAtomic plugin copy and
+// SetRenderStates (font language globals zeroed; no
+// root proven) stay discriminator BELUM TERBUKTI.
+// Veto retirement: 29 non-pass _t -> _u mode 10, the
+// 10 passing _t stay mode 9, total stays 493.
+// cases.inc regen by integrator. No verified claim.
+//
+//// Batch52 ped frontier (HEAD ded8bd3): batch51 ped_wave13
 // 454 pass / 1 fail / 38 crash (493 case); mode 8 gained
 // only SitInLeaderCar + RebuildPlayerIfNeeded. Roots
 // TERAMATI (jsonl + source + local-lib disasm; local lib
@@ -835,6 +902,61 @@ void rewriteSandboxFiles() {
     }
 }
 void* fakeIdentity(void* p) { return p; }
+// Batch53 mode-10 helpers: model-info vtable whose
+// CreateInstance returns the fixture clump lane
+// (model+0x98) and GetAnimFileIndex returns -1 (slot
+// order TERAMATI BaseModelInfo.h), vector mult fns for
+// the RwVector module globals, texture-DB entry names
+// computed in Guards::installMode10.
+void* fakeCreateInstance(unsigned char* self) {
+    return get<void*>(self, 0x98);
+}
+long fakeMinus1(void*) { return -1; }
+void* modelVtable() {
+    static void* vt[128];
+    static bool init = false;
+    if (!init) {
+        init = true;
+        for (int i = 0; i < 128; ++i) vt[i] = g_genericVtable[i];
+        vt[11] = reinterpret_cast<void*>(&fakeCreateInstance);
+        vt[12] = reinterpret_cast<void*>(&fakeCreateInstance);
+        vt[15] = reinterpret_cast<void*>(&fakeMinus1);
+    }
+    return vt;
+}
+struct Vec3 { float x, y, z; };
+void fakeMultVec(Vec3* out, const Vec3* in,
+                 const unsigned char* m, bool translate) {
+    const float x = in->x, y = in->y, z = in->z;
+    out->x = x * get<float>(m, 0x00) + y * get<float>(m, 0x10) +
+             z * get<float>(m, 0x20) +
+             (translate ? get<float>(m, 0x30) : 0.0f);
+    out->y = x * get<float>(m, 0x04) + y * get<float>(m, 0x14) +
+             z * get<float>(m, 0x24) +
+             (translate ? get<float>(m, 0x34) : 0.0f);
+    out->z = x * get<float>(m, 0x08) + y * get<float>(m, 0x18) +
+             z * get<float>(m, 0x28) +
+             (translate ? get<float>(m, 0x38) : 0.0f);
+}
+void fakeMultPoint(Vec3* out, const Vec3* in,
+                   const unsigned char* m) {
+    fakeMultVec(out, in, m, true);
+}
+void fakeMultPoints(Vec3* out, const Vec3* in, int n,
+                    const unsigned char* m) {
+    for (int i = 0; i < n; ++i) fakeMultVec(out + i, in + i, m, true);
+}
+void fakeMultVector(Vec3* out, const Vec3* in,
+                    const unsigned char* m) {
+    fakeMultVec(out, in, m, false);
+}
+void fakeMultVectors(Vec3* out, const Vec3* in, int n,
+                     const unsigned char* m) {
+    for (int i = 0; i < n; ++i) fakeMultVec(out + i, in + i, m, false);
+}
+char g_texNames[16][160];
+uint32_t g_texHash[16];
+int g_texCount = 0;
 
 // Fake CPool (storage +0x00, flags +0x08, size +0x10,
 // freeIndex +0x14), same layout as test_wave6/7/8.cpp.
@@ -1096,6 +1218,19 @@ const GlobDef kGlobs[] = {
     {"_ZN5CFont6SpriteE", 0x18, 73},
     {"_ZN5CFont9PS2SpriteE", 0x78, 73},
     {"_ZN22TextureDatabaseRuntime10registeredE", 0x10, 74},
+    // Batch53 mode 10 only: stats, texture-DB loaded
+    // list, render queue, font language flags.
+    {"_ZN6CStats14StatTypesFloatE", 0x148, 75},
+    {"_ZN6CStats20TotalNumStatMessagesE", 0x4, 76},
+    {"_ZN6CStats16bShowUpdateStatsE", 0x1, 77},
+    {"_ZN22TextureDatabaseRuntime6loadedE", 0x10, 78},
+    {"renderQueue", 0x8, 79},
+    {"_ZN5CFont21UsingJapaneseLanguageE", 0x1, 80},
+    {"_ZN5CFont20UsingRussianLanguageE", 0x1, 80},
+    {"_ZN5CFont19UsingKoreanLanguageE", 0x1, 80},
+    {"_ZN5CFont18UsingEFIGSLanguageE", 0x1, 80},
+    {"_ZN5CFont7NewLineE", 0x1, 80},
+    {"_ZN5CFont9PS2SymbolE", 0x1, 80},
 };
 
 struct Guards {
@@ -1189,6 +1324,173 @@ struct Guards {
                      &fakeAssetManagerOpen));
         ensureSandbox();
     }
+    // Batch53 mode 10: vector-module globals offset,
+    // streaming list/channel state, texture-DB names.
+    bool mode10Installed = false;
+    int32_t* vecOff[2] = {nullptr, nullptr};
+    int32_t vecOffSaved[2] = {0, 0};
+    struct StreamPtrs {
+        unsigned char* info = nullptr;
+        void** base = nullptr;
+        void** startL = nullptr;
+        void** endL = nullptr;
+        void** startR = nullptr;
+        void** endR = nullptr;
+        int* numReq = nullptr;
+        int* numPrio = nullptr;
+        int* memUsed = nullptr;
+        int* chanErr = nullptr;
+        unsigned char* channel = nullptr;
+        unsigned char* bigModel = nullptr;
+        void* saved[6] = {};
+    };
+    StreamPtrs stream[2];
+    void installMode10(dt::Ctx& c) {
+        installMode9(c);
+        if (mode10Installed) return;
+        mode10Installed = true;
+        if (origBase)
+            vecOff[0] = reinterpret_cast<int32_t*>(origBase +
+                                                   0x89A970);
+        vecOff[1] = c.rev<int32_t*>("_ZL12vectorModule.0");
+        if (!vecOff[1])
+            vecOff[1] = c.rev<int32_t*>("_ZL12vectorModule");
+        for (int i = 0; i < 2; ++i)
+            if (vecOff[i]) vecOffSaved[i] = *vecOff[i];
+        for (int side = 0; side < 2; ++side) {
+            StreamPtrs& st = stream[side];
+            auto res = [&](const char* sym) {
+                return side == 0 ? c.orig<unsigned char*>(sym)
+                                 : c.rev<unsigned char*>(sym);
+            };
+            st.info = res("_ZN10CStreaming16ms_aInfoForModelE");
+            st.base = reinterpret_cast<void**>(
+                res("_ZN14CStreamingInfo13ms_pArrayBaseE"));
+            st.startL = reinterpret_cast<void**>(
+                res("_ZN10CStreaming19ms_pStartLoadedListE"));
+            st.endL = reinterpret_cast<void**>(
+                res("_ZN10CStreaming17ms_pEndLoadedListE"));
+            st.startR = reinterpret_cast<void**>(
+                res("_ZN10CStreaming22ms_pStartRequestedListE"));
+            st.endR = reinterpret_cast<void**>(
+                res("_ZN10CStreaming20ms_pEndRequestedListE"));
+            st.numReq = reinterpret_cast<int*>(
+                res("_ZN10CStreaming21ms_numModelsRequestedE"));
+            st.numPrio = reinterpret_cast<int*>(
+                res("_ZN10CStreaming22ms_numPriorityRequestsE"));
+            st.memUsed = reinterpret_cast<int*>(
+                res("_ZN10CStreaming13ms_memoryUsedE"));
+            st.chanErr = reinterpret_cast<int*>(
+                res("_ZN10CStreaming15ms_channelErrorE"));
+            st.channel = res("_ZN10CStreaming10ms_channelE");
+            st.bigModel =
+                res("_ZN10CStreaming19ms_bLoadingBigModelE");
+            void** slots[6] = {st.base, st.startL, st.endL,
+                               st.startR, st.endR, nullptr};
+            for (int i = 0; i < 5; ++i)
+                if (slots[i]) st.saved[i] = *slots[i];
+        }
+        // Texture names ConstructTextures asks for:
+        // "<clothesID>_<tex>" (GetClothesTexture), plus a
+        // feet prefix entry for its null-name scan.
+        using KeyFn = uint32_t (*)(const char*);
+        using HashFn = uint32_t (*)(const char*);
+        KeyFn keyFn = reinterpret_cast<KeyFn>(
+            c.origFn("_ZN7CKeyGen15GetUppercaseKeyEPKc"));
+        HashFn hashFn =
+            reinterpret_cast<HashFn>(c.origFn("_Z10HashStringPKc"));
+        struct ClothesId {
+            const char* name;
+            uint32_t hash;
+            uint32_t pad;
+        };
+        const ClothesId* ids = c.orig<const ClothesId*>(
+            "clothesIDs");
+        static const char* const kPairs[][2] = {
+            {"torsoTxdName", "torsoTex"},
+            {"torsoTxdName", "fatTorsoTex"},
+            {"torsoTxdName", "rippedTorsoTex"},
+            {"legsTxdName", "legsTex"},
+            {"legsTxdName", "fatLegsTex"},
+            {"legsTxdName", "rippedLegsTex"},
+            {"faceTxdName", "faceTex"},
+            {"faceTxdName", "fatFaceTex"},
+        };
+        g_texCount = 0;
+        if (keyFn && hashFn && ids) {
+            auto idNameFor = [&](const char* txdGlobal) {
+                const char* const* txd =
+                    c.orig<const char* const*>(txdGlobal);
+                if (!txd || !*txd) return static_cast<const char*>(nullptr);
+                const uint32_t key = keyFn(*txd);
+                for (int i = 0; i < 512 && ids[i].name; ++i)
+                    if (keyFn(ids[i].name) == key)
+                        return ids[i].name;
+                return *txd;
+            };
+            for (const auto& pr : kPairs) {
+                const char* idName = idNameFor(pr[0]);
+                const char* const* tex =
+                    c.orig<const char* const*>(pr[1]);
+                if (!idName || !tex || !*tex) continue;
+                std::snprintf(g_texNames[g_texCount],
+                              sizeof g_texNames[0], "%s_%s",
+                              idName, *tex);
+                g_texHash[g_texCount] =
+                    hashFn(g_texNames[g_texCount]);
+                ++g_texCount;
+            }
+            if (const char* idName = idNameFor("feetTxdName")) {
+                std::snprintf(g_texNames[g_texCount],
+                              sizeof g_texNames[0], "%s_feet",
+                              idName);
+                g_texHash[g_texCount] =
+                    hashFn(g_texNames[g_texCount]);
+                ++g_texCount;
+            }
+        }
+    }
+    // Per side/iter: vector globals offset -> eng+0x300,
+    // streaming Init2-shaped sentinels/channels.
+    void seedMode10Side(int side) {
+        if (vecOff[side]) *vecOff[side] = 0x300;
+        StreamPtrs& st = stream[side];
+        if (!st.info) return;
+        auto entry = [&](int idx) {
+            return st.info + idx * 0x14;
+        };
+        auto initEntry = [&](int idx) {
+            unsigned char* e = entry(idx);
+            std::memset(e, 0, 0x14);
+            put<int16_t>(e, 0, -1);
+            put<int16_t>(e, 2, -1);
+            put<int16_t>(e, 4, -1);
+        };
+        for (int idx : {0, 1, 2, 285, 286, 287, 25575})
+            initEntry(idx);
+        for (int i = 0; i < 16; ++i) initEntry(0x180 + i);
+        for (int i = 0; i < 4; ++i) initEntry(26312 + i);
+        put<int16_t>(entry(26312), 0, 26313);
+        put<int16_t>(entry(26313), 2, 26312);
+        put<int16_t>(entry(26314), 0, 26315);
+        put<int16_t>(entry(26315), 2, 26314);
+        if (st.base) *st.base = st.info;
+        if (st.startL) *st.startL = entry(26312);
+        if (st.endL) *st.endL = entry(26313);
+        if (st.startR) *st.startR = entry(26314);
+        if (st.endR) *st.endR = entry(26315);
+        if (st.numReq) *st.numReq = 0;
+        if (st.numPrio) *st.numPrio = 0;
+        if (st.memUsed) *st.memUsed = 0;
+        if (st.chanErr) *st.chanErr = -1;
+        if (st.bigModel) *st.bigModel = 0;
+        if (st.channel) {
+            std::memset(st.channel, 0, 0x130);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 16; ++i)
+                    put<int>(st.channel + ch * 0x98, i * 4, -1);
+        }
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1250,6 +1552,33 @@ struct Guards {
                 continue; // batch51: mode-8-only glob
             if (kGlobs[i].seed >= 72 && curMode < 9)
                 continue; // batch52: mode-9-only glob
+            if (kGlobs[i].seed >= 75 && curMode < 10)
+                continue; // batch53: mode-10-only glob
+            if (curMode >= 10) {
+                // Batch53 mode 10 (variant _u): see header.
+                if (kGlobs[i].seed == 74 ||
+                    kGlobs[i].seed == 78) {
+                    if (!p) continue;
+                    unsigned char* data = kGlobs[i].seed == 74
+                        ? s.auxBuf + 0x12C0
+                        : s.auxBuf + 0x1240;
+                    std::memset(data, 0, 0x40);
+                    std::memcpy(s.auxBuf + 0x12E0, "player", 7);
+                    put<void*>(data, 0, s.objBuf + 0xA000);
+                    put<int>(p, 0, 8);  // capacity
+                    put<int>(p, 4, 1);  // count
+                    put<void*>(p, 8, data);
+                    continue;
+                }
+                if (kGlobs[i].seed == 79) { // renderQueue
+                    if (p) put<void*>(p, 0, s.objBuf + 0xB000);
+                    continue;
+                }
+                if (kGlobs[i].seed >= 75) {
+                    if (p) std::memset(p, 0, kGlobs[i].size);
+                    continue;
+                }
+            }
             if (curMode >= 9) {
                 // Batch52 mode 9 (variant _t): see header.
                 const char* sym9 = kGlobs[i].sym;
@@ -1721,6 +2050,8 @@ struct Guards {
                 continue; // batch51: mode-8-only glob
             if (kGlobs[i].seed >= 72 && curMode < 9)
                 continue; // batch52: mode-9-only glob
+            if (kGlobs[i].seed >= 75 && curMode < 10)
+                continue; // batch53: mode-10-only glob
             if (curMode >= 8 && kGlobs[i].seed == 71)
                 p = origSide ? oldDescO : oldDescR;
             if (curMode >= 5 &&
@@ -2399,6 +2730,14 @@ struct Guards {
         std::srand(4242 + iter);
     }
     ~Guards() {
+        for (int i = 0; i < 2; ++i) {
+            if (vecOff[i]) *vecOff[i] = vecOffSaved[i];
+            StreamPtrs& st = stream[i];
+            void** slots[5] = {st.base, st.startL, st.endL,
+                               st.startR, st.endR};
+            for (int j = 0; j < 5; ++j)
+                if (slots[j]) *slots[j] = st.saved[j];
+        }
         if (engSlotO) *engSlotO = engSavedO;
         if (engSlotR) *engSlotR = engSavedR;
         restoreGlobals();
@@ -3062,6 +3401,149 @@ void enrichSide(Side& s, int iter, int mode = 1,
             put<void*>(s.objBuf + 0x2000, 0, s.objBuf);
         }
     }
+    if (mode >= 10) {
+        // Batch53 mode 10 (variant _u): see header.
+        unsigned char* eng = s.engBuf;
+        unsigned char* table = s.objBuf + 0x8000;
+        std::memset(table, 0, 0x1000); // sqrt/invSqrt tables
+        put<void*>(eng, 0, table); // render-state gate
+        put<void*>(eng, 0x300, table);
+        put<void*>(eng, 0x308, table);
+        put<void*>(eng, 0x310,
+                   reinterpret_cast<void*>(&fakeMultPoint));
+        put<void*>(eng, 0x318,
+                   reinterpret_cast<void*>(&fakeMultPoints));
+        put<void*>(eng, 0x320,
+                   reinterpret_cast<void*>(&fakeMultVector));
+        put<void*>(eng, 0x328,
+                   reinterpret_cast<void*>(&fakeMultVectors));
+        // Hierarchy matrix array both lanes + currentAnim.
+        unsigned char* hier = aux + 0x1A00;
+        put<void*>(hier, 0x08, aux + 0x1B00);
+        put<void*>(hier, 0x38, aux + 0x1F80);
+        std::memset(aux + 0x1F80 + 0x40, 0, 8);
+        // One association in the clump list (extract/
+        // give round-trip in RebuildPlayer).
+        unsigned char* sentinel = aux + 0x1C80;
+        unsigned char* assoc = aux + 0x1280;
+        std::memset(assoc, 0, 0x80);
+        put<void*>(assoc, 0, g_genericVtable);
+        put<void*>(sentinel, 0, assoc + 8);
+        put<void*>(sentinel, 8, sentinel);
+        put<void*>(assoc, 8, nullptr);
+        put<void*>(assoc, 0x10, sentinel);
+        // Model fixture: CreateInstance -> fixture clump.
+        unsigned char* model = aux + 0x3C80;
+        put<void*>(model, 0, modelVtable());
+        put<void*>(model, 0x40, s.clumpBuf);
+        put<void*>(model, 0x60, aux + 0x3D40); // hit col
+        put<void*>(model, 0x98, s.clumpBuf);
+        // Assoc groups: static associations + zero
+        // hierarchy, anim block loaded.
+        unsigned char* statics = s.objBuf + 0xD000;
+        std::memset(statics, 0, 8 * 0x20);
+        for (int j = 0; j < 8; ++j) {
+            unsigned char* a = statics + j * 0x20;
+            put<void*>(a, 0, g_genericVtable);
+            put<int16_t>(a, 0x0A, static_cast<int16_t>(j));
+            put<void*>(a, 0x18, s.objBuf + 0xD200);
+        }
+        std::memset(s.objBuf + 0xD200, 0, 0x80); // hierarchy
+        std::memset(s.objBuf + 0xD300, 0, 0x40); // anim block
+        s.objBuf[0xD300 + 0x10] = 1;             // loaded
+        for (int grp = 0; grp < 64; ++grp) {
+            unsigned char* g = s.assocGroups + grp * 0x20;
+            put<void*>(g, 0, s.objBuf + 0xD300);
+            put<void*>(g, 8, statics);
+            put<int>(g, 0x10, 8);
+            put<int>(g, 0x14, 0);
+            put<int>(g, 0x18, grp);
+        }
+        // Texture DB with instance entries.
+        unsigned char* db = s.objBuf + 0xA000;
+        std::memset(db, 0, 0x118);
+        put<void*>(db, 8, aux + 0x12E0); // name "player"
+        unsigned char* entries = s.objBuf + 0xA200;
+        std::memset(entries, 0, 16 * 0x1F);
+        for (int i = 0; i < g_texCount; ++i) {
+            unsigned char* e = entries + i * 0x1F;
+            unsigned char* name = s.objBuf + 0xA500 + i * 0xA0;
+            std::memcpy(name, g_texNames[i],
+                        std::strlen(g_texNames[i]) + 1);
+            put<void*>(e, 0, name);
+            put<uint32_t>(e, 8, g_texHash[i]);
+            put<uint16_t>(e, 0x13, 4); // width
+            put<uint16_t>(e, 0x15, 4); // height
+            put<void*>(e, 0x17, s.clumpBuf); // instance
+        }
+        put<int>(db, 0x20, 16);
+        put<int>(db, 0x24, g_texCount);
+        put<void*>(db, 0x28, entries);
+        unsigned char* hashOff = s.objBuf + 0xA400;
+        put<int>(hashOff, 0, 0);
+        put<int>(hashOff, 4, g_texCount);
+        put<int>(db, 0x100, 2);
+        put<int>(db, 0x104, 2);
+        put<void*>(db, 0x108, hashOff);
+        put<int>(db, 0x110, 1); // numHashes
+        // Render queue: multiThread, empty buffer.
+        unsigned char* queue = s.objBuf + 0xB000;
+        std::memset(queue, 0, 0x500);
+        queue[0x3E8] = 1; // multiThread
+        unsigned char* qbuf = s.objBuf + 0xB800;
+        put<void*>(queue, 0x3F8, qbuf);          // queueStart
+        put<void*>(queue, 0x400, qbuf + 0x4000); // queueEnd
+        put<void*>(queue, 0x408, qbuf);          // renderPtr
+        put<void*>(queue, 0x418, qbuf);          // mainPtr
+        put<void*>(queue, 0x420, qbuf);          // mainWorkPtr
+        // Dtor/ProcessControl: no weapon/goggles clump
+        // to destroy out of the fixture.
+        if (selfKind == 0) {
+            put<void*>(s.objBuf, 0x650, nullptr);
+            put<void*>(s.objBuf, 0x660, nullptr);
+        }
+        // Cutscene force-construct: normal/fat/ripped
+        // atomics sharing the fixture geometry.
+        if (std::strstr(sym, "RebuildCutscenePlayer")) {
+            unsigned char* frame = aux + 0x1800;
+            std::memset(frame + 0xB0, 0, 0x18);
+            std::memcpy(frame + 0xB0, "normal", 7);
+            static const char* const kNames[2] = {"fat",
+                                                  "ripped"};
+            unsigned char* prev = aux + 0x1900;
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* atomic =
+                    s.objBuf + 0xE000 + j * 0x200;
+                unsigned char* aframe =
+                    s.objBuf + 0xE400 + j * 0x200;
+                std::memset(atomic, 0, 0x100);
+                std::memset(aframe, 0, 0xC0);
+                atomic[0] = 1;
+                aframe[0] = 2;
+                put<float>(aframe, 0x10, 1.0f);
+                put<float>(aframe, 0x24, 1.0f);
+                put<float>(aframe, 0x38, 1.0f);
+                put<void*>(aframe, 0x90, aframe + 0x90);
+                put<void*>(aframe, 0x98, aframe + 0x90);
+                std::memcpy(aframe + 0xB0, kNames[j],
+                            std::strlen(kNames[j]) + 1);
+                put<void*>(atomic, 8, aframe);
+                put<void*>(atomic, 0x20, atomic + 0x20);
+                put<void*>(atomic, 0x28, atomic + 0x20);
+                put<void*>(atomic, 0x30, s.clumpBuf + 0x180);
+                put<void*>(atomic, 0x38, aframe);
+                put<void*>(atomic, 0x70,
+                           reinterpret_cast<void*>(
+                               &fakeRenderCb));
+                put<void*>(atomic, 0xA8, aux + 0x1A00);
+                put<void*>(prev, 0x60, atomic + 0x60);
+                put<void*>(atomic, 0x68, prev + 0x60);
+                prev = atomic;
+            }
+            put<void*>(prev, 0x60, s.clumpBuf + 0x10);
+            put<void*>(s.clumpBuf, 0x18, prev + 0x60);
+        }
+    }
     (void)iter;
 }
 
@@ -3438,7 +3920,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
     void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
     g.curMode = mode;
     g.curSym = e.sym;
-    if (mode >= 9) g.installMode9(c);
+    if (mode >= 10) g.installMode10(c);
+    else if (mode >= 9) g.installMode9(c);
     static const int kSmall[4] = {0, 1, 2, 1};
     for (int iter = 0; iter < 4; ++iter) {
         void* retO = nullptr;
@@ -3683,6 +4166,18 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                         put<uint32_t>(desc, j * 4, key);
                         if (old) put<uint32_t>(old, j * 4, key);
                     }
+                    if (mode >= 10 && old) {
+                        // SetFat/SetMuscle argument (sa[0]
+                        // formula) as old fat/strength so
+                        // ratios stay unchanged.
+                        const float arg = 0.5f + 0.25f * iter;
+                        if (!std::strcmp(e.sym,
+                                         "_Z10SetFatStatf"))
+                            put<float>(old, 0x70, arg);
+                        if (!std::strcmp(e.sym,
+                                         "_Z13SetMuscleStatf"))
+                            put<float>(old, 0x74, arg);
+                    }
                 }
                 if (!std::strcmp(e.sym,
                                  "_ZN15CClothesBuilder17Construct"
@@ -3704,6 +4199,12 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 xa[0] = std::calloc(1, 0x100);
                 xa[1] = std::calloc(1, 0x100);
             }
+            if (mode >= 10 &&
+                !std::strcmp(e.sym,
+                             "_ZN15CClothesBuilder17Construct"
+                             "TexturesEP15RwTexDictionaryPj"
+                             "fff"))
+                xa[0] = s.clumpBuf + 0x300; // fixture dict
             if (mode >= 9) {
                 // Batch52: fresh file mutex + font state
                 // + sandbox files per side/iter (hud45).
@@ -3711,6 +4212,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 if (g.fontInitFn[side]) g.fontInitFn[side]();
                 rewriteSandboxFiles();
             }
+            if (mode >= 10) g.seedMode10Side(side);
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
             const int retKind = (e.flags >> 2) & 3;
@@ -6314,60 +6816,60 @@ DT_TEST(ped_wave13, ped_w13_z7, "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv
     if (!g.install(c)) return;
     runEntry(c, kEntries[7], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_t9, "_Z10SetFatStatf") {
+DT_TEST(ped_wave13, ped_w13_u9, "_Z10SetFatStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[9], g, 9);
+    runEntry(c, kEntries[9], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t10, "_Z13SetMuscleStatf") {
+DT_TEST(ped_wave13, ped_w13_u10, "_Z13SetMuscleStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[10], g, 9);
+    runEntry(c, kEntries[10], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_u16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 9);
+    runEntry(c, kEntries[16], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_u17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 9);
+    runEntry(c, kEntries[17], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t18, "_ZN12CCivilianPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_u18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[18], g, 9);
+    runEntry(c, kEntries[18], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t19, "_ZN12CCivilianPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_u19, "_ZN12CCivilianPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[19], g, 9);
+    runEntry(c, kEntries[19], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_u21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 9);
+    runEntry(c, kEntries[21], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_u22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 9);
+    runEntry(c, kEntries[22], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t26, "_ZN7CCopPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_u26, "_ZN7CCopPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[26], g, 9);
+    runEntry(c, kEntries[26], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t27, "_ZN7CCopPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_u27, "_ZN7CCopPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[27], g, 9);
+    runEntry(c, kEntries[27], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_t39, "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
     Guards g;
@@ -6399,15 +6901,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_u52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 9);
+    runEntry(c, kEntries[52], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_u53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 9);
+    runEntry(c, kEntries[53], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -6494,25 +6996,25 @@ DT_TEST(ped_wave13, ped_w13_q204, "_ZN6CPedIK13PitchForSlopeEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[204], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t205, "_ZN6CPedIK18PointGunAtPositionERK7CVectorf") {
+DT_TEST(ped_wave13, ped_w13_u205, "_ZN6CPedIK18PointGunAtPositionERK7CVectorf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[205], g, 9);
+    runEntry(c, kEntries[205], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t206, "_ZN6CPedIK19PointGunInDirectionEffbf") {
+DT_TEST(ped_wave13, ped_w13_u206, "_ZN6CPedIK19PointGunInDirectionEffbf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[206], g, 9);
+    runEntry(c, kEntries[206], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t207, "_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb") {
+DT_TEST(ped_wave13, ped_w13_u207, "_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[207], g, 9);
+    runEntry(c, kEntries[207], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t208, "_ZN6CPedIK17RotateTorsoForArmERK7CVector") {
+DT_TEST(ped_wave13, ped_w13_u208, "_ZN6CPedIK17RotateTorsoForArmERK7CVector") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[208], g, 9);
+    runEntry(c, kEntries[208], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_z227, "_ZN9CPedStats8ShutdownEv") {
     Guards g;
@@ -6539,10 +7041,10 @@ DT_TEST(ped_wave13, ped_w13_r232, "_ZN8CPedType8ShutdownEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[232], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_t244, "_Z10TryClothesPKcS0_S0_") {
+DT_TEST(ped_wave13, ped_w13_u244, "_Z10TryClothesPKcS0_S0_") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[244], g, 9);
+    runEntry(c, kEntries[244], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_r246, "_ZN13CPedAttractor16BroadcastArrivalEP4CPed") {
     Guards g;
@@ -6579,15 +7081,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_u271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 9);
+    runEntry(c, kEntries[271], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_u272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 9);
+    runEntry(c, kEntries[272], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -6619,10 +7121,10 @@ DT_TEST(ped_wave13, ped_w13_q289, "_ZN10CPedGroups7ProcessEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[289], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
+DT_TEST(ped_wave13, ped_w13_u297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[297], g, 9);
+    runEntry(c, kEntries[297], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_r298, "_Z20FindAtomicFromNameCBP8RpAtomicPv") {
     Guards g;
@@ -6634,10 +7136,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_t301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_u301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 9);
+    runEntry(c, kEntries[301], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -6664,15 +7166,15 @@ DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_t312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_u312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 9);
+    runEntry(c, kEntries[312], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
+DT_TEST(ped_wave13, ped_w13_u313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[313], g, 9);
+    runEntry(c, kEntries[313], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_s314, "_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed") {
     Guards g;
@@ -6684,15 +7186,15 @@ DT_TEST(ped_wave13, ped_w13_z316, "_ZN15CClothesBuilder9AddColourEP6RwRGBA") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[316], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_t317, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff") {
+DT_TEST(ped_wave13, ped_w13_u317, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[317], g, 9);
+    runEntry(c, kEntries[317], g, 10);
 }
-DT_TEST(ped_wave13, ped_w13_t318, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff") {
+DT_TEST(ped_wave13, ped_w13_u318, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[318], g, 9);
+    runEntry(c, kEntries[318], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_z319, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffi") {
     Guards g;
@@ -6709,20 +7211,20 @@ DT_TEST(ped_wave13, ped_w13_z321, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextu
     if (!g.install(c)) return;
     runEntry(c, kEntries[321], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_t323, "_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial") {
+DT_TEST(ped_wave13, ped_w13_u323, "_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[323], g, 9);
+    runEntry(c, kEntries[323], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayEPP10RpGeometryPjfff") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_t325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_u325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 9);
+    runEntry(c, kEntries[325], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;
@@ -6789,20 +7291,20 @@ DT_TEST(ped_wave13, ped_w13_z339, "_ZN15CClothesBuilder17ReducePaletteSizeEP9RwT
     if (!g.install(c)) return;
     runEntry(c, kEntries[339], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_t341, "_ZN15CClothesBuilder15RequestGeometryEij") {
+DT_TEST(ped_wave13, ped_w13_u341, "_ZN15CClothesBuilder15RequestGeometryEij") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[341], g, 9);
+    runEntry(c, kEntries[341], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_r343, "_ZN15CClothesBuilder14StoreBoneArrayEP7RpClumpi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[343], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_t344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
+DT_TEST(ped_wave13, ped_w13_u344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[344], g, 9);
+    runEntry(c, kEntries[344], g, 10);
 }
 DT_TEST(ped_wave13, ped_w13_z346, "_ZNK19CPedDebugVisualiser24VisualiseBoundingVolumesER4CPed") {
     Guards g;

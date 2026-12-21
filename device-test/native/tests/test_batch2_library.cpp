@@ -3573,8 +3573,14 @@ void case_batch2_mpg123(dt::Ctx& c) {
 
 // ---------------------------------------------------------- DSP
 unsigned char* dspDevice(Fab& fab, int numChan) {
+    // Batch53: ukuran device penuh 0x16220 (seperti
+    // makeDevice android batch3), bukan 0x200. Batch52
+    // ReverbUpdate verb crash sig11 KEDUA sisi sebelum log
+    // sink pertama; arena sesudah dev 0x200 berisi pola
+    // fabrikasi, jadi field device di luar 0x200 yang
+    // dibaca ReverbUpdate terbaca sebagai pointer pola.
     unsigned char* dev =
-        static_cast<unsigned char*>(fab.zeroObj(0x200));
+        static_cast<unsigned char*>(fab.zeroObj(0x16220));
     at<int>(dev, 0x34) = 44100; // Frequency
     at<int>(dev, 0x164) = numChan;
     const float angles[9] = {0.0f, 1.5707963f, -1.5707963f,
