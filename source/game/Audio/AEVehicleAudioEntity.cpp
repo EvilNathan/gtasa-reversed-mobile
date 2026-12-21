@@ -4003,8 +4003,13 @@ void CAEVehicleAudioEntity::ProcessDummyHeli(
 
 // 0x493A10
 void CAEVehicleAudioEntity::ProcessAIHeli(cVehicleParams& params) {
-    if (!AEAudioHardware.IsSoundBankLoaded(0x0D, 0x12) ||
-        !AEAudioHardware.IsSoundBankLoaded(0x8A, 0x13))
+    // Disasm 0x493A44: bank 0x0D/0x12 hanya dicek bila
+    // m_PlayerEngineBank (0xF2, ldrh) == 12; bank
+    // 0x8A/0x13 selalu dicek.
+    if (m_PlayerEngineBank == 12 &&
+        !AEAudioHardware.IsSoundBankLoaded(0x0D, 0x12))
+        return;
+    if (!AEAudioHardware.IsSoundBankLoaded(0x8A, 0x13))
         return;
     void* vehicle = params.pVehicle;
     const float ratio = HeliRatio(vehicle);

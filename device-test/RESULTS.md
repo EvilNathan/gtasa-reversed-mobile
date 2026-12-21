@@ -534,3 +534,16 @@ Apply veto: raised=56, verified 14.345 -> 14.401/18.265
 (78,85%). Hasil ~/workspace/gtasa-results/2026-12-21-batch39/.
 Opencode muse-ember-1.1-free 2x timeout (900s+600s, instruksi
 subagent sendiri) tanpa output/file — bridge belum terbukti.
+
+## 2026-12-21 batch40/41 fix + rerun
+
+Batch40: memSinkReal batch4/batch_audio, PNG seed compression
+0 + fail-closed + colormap encoding, platform15 nama global.
+Batch41 (sebagian masuk build): triase batch2/3, save, coremath.
+Rerun: wave15png 206/216 pass sungguhan (sebelumnya pass
+vakum), platform15 277/451, batch_audio 16/37 timeout 0,
+batch4 0/34 crash 32, batch_coremath 1 pass/6 fail crash 0
+(marker+cache GOT), save_wave15 284 pass. batch2.jsonl korup
+1 baris gabung di tengah (0 pass, dibuang dari apply).
+Apply veto 6 file: raised=13, verified 14.401 -> 14.414/18.265
+(78,92%). Hasil ~/workspace/gtasa-results/2026-12-21-batch40/.

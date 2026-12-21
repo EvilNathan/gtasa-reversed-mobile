@@ -236,6 +236,7 @@
 #include <initializer_list>
 #include <string>
 #include <sys/mman.h>
+#include <type_traits>
 #include <unordered_map>
 #include <android/log.h>
 #include <unistd.h>
@@ -284,15 +285,32 @@ void fillFab() {
 }
 
 // ------------------------------------------------------------ global
+// AKAR crash 0/7 (batch41, TERAMATI disasm libdtrev lama):
+// Global dulu memuat std::vector saved[2], jadi tabel
+// g_globals dynamic-init di _GLOBAL__sub_I TU ini dan
+// jatuh di .bss. build_apk.sh menjalankan neuter_init.py
+// (semua .init_array libdtrev -> dt_noop, ctor global game
+// tidak boleh jalan), jadi inisialisasi tabel tidak pernah
+// jalan: name/alias=nullptr, origAddr/size=0 untuk 20
+// entri. setupCase iterasi global pertama langsung
+// std::string("rev_") + nullptr -> strlen(nullptr) =
+// SIGSEGV deterministik sebelum saveGlobals/patch (diag
+// ikut crash, marker berhenti sesudah "claims").
+// Fix: Global wajib trivial/const-init (tabel masuk
+// .data, tanpa ctor); buffer saved dipisah ke
+// g_globalSaved (zero-init = vector kosong valid).
+// static_assert menjaga vector/string tidak masuk lagi.
 struct Global {
     const char* name;
     const char* alias; // nama rev bila beda, else nullptr
     uintptr_t origAddr;
     size_t size;
-    void* storage[2] = {nullptr, nullptr};
-    bool shared = false;
-    std::vector<unsigned char> saved[2] = {};
+    void* storage[2];
+    bool shared;
 };
+static_assert(std::is_trivially_copyable<Global>::value,
+              "Global harus const-init: init_array libdtrev "
+              "di-neuter, dynamic-init tidak pernah jalan");
 enum GlobalId {
     kMsLine = 0, kModelInfoPtrs, kTxdPool, kEntryExitPool,
     kThePaths, kAnimNum, kColBBox, kColPed1, kColWeapon,
@@ -337,6 +355,9 @@ Global g_globals[kNumGlobals] = {
     {"_ZN6CTimer12ms_fTimeStepE", nullptr, 0xBDC580, 4},
     {"_ZL23gpRelatedModelInfoIndex", nullptr, 0xBC11C4, 4},
 };
+// Buffer save per global/sisi, terpisah dari tabel const-
+// init di atas (lihat komentar struct Global).
+std::vector<unsigned char> g_globalSaved[kNumGlobals][2];
 void* gstorage(int id) { return g_globals[id].storage[g_side]; }
 template <typename T> T& gref(int id) {
     return *reinterpret_cast<T*>(gstorage(id));
@@ -347,13 +368,17 @@ void* g_modelSaved[2][1024] = {};
 bool g_globalsSaved = false;
 void saveGlobals() {
     g_globalsSaved = true;
-    for (auto& g : g_globals) {
+    for (int i = 0; i < kNumGlobals; ++i) {
+        auto& g = g_globals[i];
         // Array besar: hanya rentang yang disentuh skrip.
         size_t n = g.size;
-        if (n > 1024 && &g != &g_globals[kMsLine]) n = 1024;
+        if (n > 1024 && i != kMsLine) n = 1024;
         for (int side = 0; side < 2; ++side) {
-            if (!g.storage[side]) { g.saved[side].clear(); continue; }
-            g.saved[side].assign(
+            if (!g.storage[side]) {
+                g_globalSaved[i][side].clear();
+                continue;
+            }
+            g_globalSaved[i][side].assign(
                 static_cast<unsigned char*>(g.storage[side]),
                 static_cast<unsigned char*>(g.storage[side]) + n);
         }
@@ -371,11 +396,13 @@ void saveGlobals() {
 void restoreGlobals() {
     if (!g_globalsSaved) return;
     g_globalsSaved = false;
-    for (auto& g : g_globals)
+    for (int i = 0; i < kNumGlobals; ++i)
         for (int side = 0; side < 2; ++side)
-            if (g.storage[side] && !g.saved[side].empty())
-                std::memcpy(g.storage[side], g.saved[side].data(),
-                            g.saved[side].size());
+            if (g_globals[i].storage[side] &&
+                !g_globalSaved[i][side].empty())
+                std::memcpy(g_globals[i].storage[side],
+                            g_globalSaved[i][side].data(),
+                            g_globalSaved[i][side].size());
     for (int idx : kModelEntries)
         for (int side = 0; side < 2; ++side) {
             if (!g_globals[kModelInfoPtrs].storage[side]) continue;
@@ -1068,6 +1095,10 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     // Global: storage orig base+alamat; rev rev_<nama/alias>
     // bila ada, selain itu storage orig bersama.
     for (auto& g : g_globals) {
+        // Fail-closed: tabel nol (dynamic-init ter-neuter,
+        // lihat struct Global) harus fail, bukan crash di
+        // std::string("rev_") + nullptr di bawah.
+        if (!g.name || !g.origAddr || !g.size) { ok = false; break; }
         g.storage[0] = reinterpret_cast<void*>(base + g.origAddr);
         const char* revName = g.alias ? g.alias : g.name;
         g.storage[1] =

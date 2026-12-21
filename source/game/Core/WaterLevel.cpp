@@ -133,15 +133,15 @@ void CMatrix_UpdateRwMatrix(const void* self, void* rwMatrix)
     asm("_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag");
 void CSimpleTransform_UpdateRwMatrix(const void* self, void* rwMatrix)
     asm("_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag");
-extern int16 MI_BEACHBALL asm("MI_BEACHBALL");
-extern int16 MI_LOUNGE_WOOD_UP asm("MI_LOUNGE_WOOD_UP");
-extern int16 MI_LOUNGE_TOWEL_UP asm("MI_LOUNGE_TOWEL_UP");
-extern int16 MI_LOUNGE_WOOD_DN asm("MI_LOUNGE_WOOD_DN");
-extern int16 MI_LOTION asm("MI_LOTION");
-extern int16 MI_BEACHTOWEL01 asm("MI_BEACHTOWEL01");
-extern int16 MI_BEACHTOWEL02 asm("MI_BEACHTOWEL02");
-extern int16 MI_BEACHTOWEL03 asm("MI_BEACHTOWEL03");
-extern int16 MI_BEACHTOWEL04 asm("MI_BEACHTOWEL04");
+extern uint16 MI_BEACHBALL asm("MI_BEACHBALL");
+extern uint16 MI_LOUNGE_WOOD_UP asm("MI_LOUNGE_WOOD_UP");
+extern uint16 MI_LOUNGE_TOWEL_UP asm("MI_LOUNGE_TOWEL_UP");
+extern uint16 MI_LOUNGE_WOOD_DN asm("MI_LOUNGE_WOOD_DN");
+extern uint16 MI_LOTION asm("MI_LOTION");
+extern uint16 MI_BEACHTOWEL01 asm("MI_BEACHTOWEL01");
+extern uint16 MI_BEACHTOWEL02 asm("MI_BEACHTOWEL02");
+extern uint16 MI_BEACHTOWEL03 asm("MI_BEACHTOWEL03");
+extern uint16 MI_BEACHTOWEL04 asm("MI_BEACHTOWEL04");
 // Wake alpha fade table (floats, at least 5 entries: k and k+1, k<4)
 extern float aAlphaFade[] asm("aAlphaFade");
 
@@ -2517,7 +2517,9 @@ CObject* CWaterLevel::CreateBeachToy(const CVector& pos, eBeachToy toy) {
         if (CObject_nNoTempObjects >= 145)
             return nullptr;
     }
-    int16 model = MI_BEACHBALL;
+    // uint16: orig ldrh zero-extend (0x6C0784), MI_*=0xFFFF
+    // diteruskan ke CObject ctor sebagai 65535, bukan -1.
+    uint16 model = MI_BEACHBALL;
     bool flat = false;
     switch (type) {
     case BEACHBALL: model = MI_BEACHBALL; break;

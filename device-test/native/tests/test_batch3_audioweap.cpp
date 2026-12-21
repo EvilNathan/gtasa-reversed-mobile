@@ -174,6 +174,7 @@
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
+#include <link.h>
 #include <elf.h>
 #include <cstdarg>
 #include <cstdlib>
@@ -203,6 +204,13 @@ int g_side = 0;
 int g_claimId = -1;
 void* g_claimFn[2] = {nullptr, nullptr};
 uintptr_t g_base[2] = {0, 0};
+// Rentang pemetaan nyata tiap DSO (dl_iterate_phdr di
+// setup): libGTASA extent 0xD3DE90 (<16MB) tetapi
+// libdtrev extent ~0x944DFE0, jadi batas keras lama
+// base+0x1000000 menandai global/tabel/vtable rev
+// sebagai "asing" (log RequestFade/GetPiecewiseLinear
+// DSO-vs-asing + hash state D0 beda, batch39).
+uintptr_t g_dsoExtent[2] = {0x1000000, 0x1000000};
 bool g_inClaim = false;
 bool g_inRecorder = false;
 // Selama perekam bekerja, panggilan libc/allocator adapter
@@ -786,7 +794,7 @@ const SinkDef kSinks[] = {
     {"_ZN16CAEStaticChannelC1Etjt", nullptr, "puuu", "", 2, A_NONE, 0, -3, 3}, // CAEStaticChannel::CAEStaticChannel(unsigned short, unsigned int, unsigned short)
     {"_ZN17CAEMP3TrackLoader10InitialiseEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAEMP3TrackLoader::Initialise()
     {"_ZN17CAEMP3TrackLoaderC1Ev", nullptr, "p", "", 2, A_NONE, 0, -3, 3}, // CAEMP3TrackLoader::CAEMP3TrackLoader()
-    {"_ZN18CInterestingEvents3AddENS_5ETypeEP7CEntity", nullptr, "ip", "", 1, A_NONE, 1, -1, 3}, // CInterestingEvents::Add(CInterestingEvents::EType, CEntity*)
+    {"_ZN18CInterestingEvents3AddENS_5ETypeEP7CEntity", nullptr, "pip", "", 1, A_NONE, 1, -1, 3}, // CInterestingEvents::Add(EType, CEntity*) non-static: disasm 0x5B8EF4 x0=this (field 0x14c), w1=type, x2=entity; spec "ip" lama melog low32 this + type sbg pointer asing
     {"_ZN19CAESmoothFadeThread10InitialiseEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAESmoothFadeThread::Initialise()
     {"_ZN19CAESmoothFadeThread5StartEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAESmoothFadeThread::Start()
     {"_ZN19CAEStreamingChannel10InitialiseEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAEStreamingChannel::Initialise()
@@ -1182,7 +1190,7 @@ std::string ptrTag(const void* ptr) {
     if (p == (const unsigned char*)g_fakeVtable) return "VT";
     for (int side = 0; side < 2; ++side)
         if (g_base[side] && (uintptr_t)p >= g_base[side] &&
-            (uintptr_t)p < g_base[side] + 0x1000000)
+            (uintptr_t)p < g_base[side] + g_dsoExtent[side])
             return "DSO";
     return "asing";
 }
@@ -1289,8 +1297,18 @@ int sinkId(const char* name) {
         if (nameEq(kSinks[i].name, name)) return i;
     return -1;
 }
-void maybeMutate(const std::string& sinkName, int count) {
-    if (presetState().mutated || presetState().mutateSink != sinkName ||
+// sinkName const char*, BUKAN const std::string&: temp
+// string di titik panggil realStub (di luar RecGuard,
+// g_inClaim=true) memanggil strlen(mangled) lewat PLT
+// ter-patch dan ter-log sebagai sink klaim sisi rev saja
+// (orig direct-bl melewati realStub) -- cluster
+// sink:strlen()=N batch39, N persis panjang mangled
+// real-run. Badan fungsi di bawah RecGuard agar operasi
+// string adapter passthrough, bukan log sink.
+void maybeMutate(const char* sinkName, int count) {
+    RecGuard recGuard;
+    if (presetState().mutated ||
+        !nameEq(presetState().mutateSink.c_str(), sinkName) ||
         count != presetState().mutateCount)
         return;
     presetState().mutated = true;
@@ -2040,7 +2058,7 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
                        hex32(fbits(f1)) + ")=" + num(ri) + "/" +
                        ptrTag(rp);
     out(line);
-    maybeMutate("virt" + num(SLOT), 1);
+    maybeMutate(("virt" + num(SLOT)).c_str(), 1);
     // Return gabungan: ptr bila preset ptr, else int.
     if (!presetState().virtPtr.empty()) return rp;
     return (void*)(intptr_t)ri;
@@ -2166,6 +2184,28 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
     if (!ok) return false;
     g_base[0] = dsoBase(g_claimFn[0]);
     g_base[1] = dsoBase(g_claimFn[1]);
+    for (int side = 0; side < 2; ++side) {
+        g_dsoExtent[side] = 0x1000000;
+        if (!g_base[side]) continue;
+        struct ExtentCtx { uintptr_t base; uintptr_t extent; };
+        ExtentCtx ctx{g_base[side], 0x1000000};
+        dl_iterate_phdr(
+            [](dl_phdr_info* info, size_t, void* data) -> int {
+                auto* c = (ExtentCtx*)data;
+                if ((uintptr_t)info->dlpi_addr != c->base)
+                    return 0;
+                for (int i = 0; i < info->dlpi_phnum; ++i) {
+                    const ElfW(Phdr)& ph = info->dlpi_phdr[i];
+                    if (ph.p_type != PT_LOAD) continue;
+                    uintptr_t end =
+                        (uintptr_t)ph.p_vaddr + (uintptr_t)ph.p_memsz;
+                    if (end > c->extent) c->extent = end;
+                }
+                return 1;
+            },
+            &ctx);
+        g_dsoExtent[side] = ctx.extent;
+    }
     ok = g_base[0] && g_base[1] &&
          reinterpret_cast<uintptr_t>(g_claimFn[0]) ==
              g_base[0] + claim.addr;
@@ -2331,8 +2371,15 @@ void invokeClaim() {
     g_inClaim = savedClaim;
     g_inRecorder = savedRec;
     g_inRecorder = true;
-    out("ret=" + ptrTag(r) + "/" +
-        num((long long)(int32_t)(intptr_t)r));
+    // Komponen int hanya untuk return int (tag asing/NULL):
+    // untuk return pointer ternormalisasi, low32 mentah
+    // berbeda per sisi (alamat fabrikasi/DSO) dan bukan
+    // perilaku klaim -- cluster ret=THIS+0/<low32> batch39.
+    std::string tag = ptrTag(r);
+    out("ret=" + tag + "/" +
+        num(tag == "asing" || tag == "NULL"
+                ? (long long)(int32_t)(intptr_t)r
+                : 0));
     g_inRecorder = savedRec;
 }
 template <typename Fn>

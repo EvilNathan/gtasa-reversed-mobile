@@ -1867,7 +1867,7 @@ void pngSeedInfo(PngSide& s) {
     static_assert(sizeof(PngText) == 0x38, "png_text size");
     PngText texts[3] = {};
     texts[0] = {-1, 0, "Title", "wave15 title", 12, 0, nullptr, nullptr};
-    texts[1] = {-2, 0, "Comment", "compressed comment wave15", 25, 0,
+    texts[1] = {0, 0, "Comment", "compressed comment wave15", 25, 0,
                 nullptr, nullptr};
     texts[2] = {1, 0, "Description", "itxt wave15", 11, 11, "en",
                 "Description"};
@@ -1984,6 +1984,10 @@ void pngWriteEntry(dt::Ctx& c, F&& body) {
     for (int side = 0; side < 2; ++side) {
         PngSide& s = *sides[side];
         if (!pngWriteSetup(c, s, side == 1)) {
+            // Fail-closed: a setup abort (e.g. seed png_error)
+            // must fail the case, not pass vacuously with the
+            // body never run (batch38 library P0).
+            c.check(false, "pngWriteSetup failed (seed abort?)");
             pngTeardown(s, true);
             return;
         }
@@ -2014,12 +2018,14 @@ template <typename F>
 void pngReadEntry(dt::Ctx& c, const std::vector<u8>& bytes, F&& body) {
     PngSide o, r;
     u8 infoSnap[2][0x168];
+    std::memset(infoSnap, 0xA5, sizeof infoSnap);
     char err[2][256], warn[2][256];
     int errN[2], warnN[2];
     PngSide* sides[2] = {&o, &r};
     for (int side = 0; side < 2; ++side) {
         PngSide& s = *sides[side];
         if (!pngReadSetup(c, s, side == 1, bytes)) {
+            c.check(false, "pngReadSetup failed (seed abort?)");
             pngTeardown(s, false);
             return;
         }
@@ -2268,6 +2274,9 @@ void body_w15_png_longjmp_safe(dt::Ctx& c, int entry) {
             s.c = &c;
             s.rev = side == 1;
             if (!pngWriteSetup(c, s, side == 1)) {
+                // Fail-closed (batch38 P0): never compare
+                // snapshots/outputs the body never produced.
+                c.check(false, "pngWriteSetup failed (seed abort?)");
                 pngTeardown(s, true);
                 continue;
             }
@@ -2391,11 +2400,15 @@ void body_w15_png_colorspace(dt::Ctx& c, int entry) {
     
         int iv[2] = {-7, -7};
         u8 snap[2][0x168];
+        std::memset(snap, 0xA5, sizeof snap);
         for (int side = 0; side < 2; ++side) {
             PngSide s;
             s.c = &c;
             s.rev = side == 1;
             if (!pngWriteSetup(c, s, side == 1)) {
+                // Fail-closed (batch38 P0): never compare
+                // snapshots/outputs the body never produced.
+                c.check(false, "pngWriteSetup failed (seed abort?)");
                 pngTeardown(s, true);
                 continue;
             }
@@ -2492,6 +2505,9 @@ void body_w15_png_icc_gamma(dt::Ctx& c, int entry) {
             s.c = &c;
             s.rev = side == 1;
             if (!pngWriteSetup(c, s, side == 1)) {
+                // Fail-closed (batch38 P0): never compare
+                // snapshots/outputs the body never produced.
+                c.check(false, "pngWriteSetup failed (seed abort?)");
                 pngTeardown(s, true);
                 continue;
             }
@@ -4482,6 +4498,10 @@ void body_w15_png_image_api(dt::Ctx& c, int entry) {
                 if (pngWriteSetup(c, ws, side == 1)) {
                     iv[side] = int(
                         ws.fn<size_t (*)(void*)>("png_image_size")(ws.png));
+                    pngTeardown(ws, true);
+                } else {
+                    c.check(false,
+                            "pngWriteSetup failed (seed abort?)");
                     pngTeardown(ws, true);
                 }
                 break;

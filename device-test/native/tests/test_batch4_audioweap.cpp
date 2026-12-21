@@ -1479,21 +1479,56 @@ bool passthroughLibc(int id, const Args& a, float* floatRet,
     if (floatRet) *floatRet = v;
     return true;
 }
+// memcpy/memmove/memset selalu nyata, tetapi TIDAK boleh lewat
+// PLT: slot GOT ketiganya ter-patch ke stub sink, dan compiler
+// mengoptimalkan sinkStub<6/7/8> menjadi satu tail-branch ke
+// memcpy/memmove/memset@plt (TERAMATI disasm libdtrev build
+// rerun 2026-12-21) -- PLT memuat slot GOT yang kini menunjuk
+// stub itu sendiri, jadi panggilan adapter pertama sesudah
+// patch (memmove vector di patchAll, memset seedBase, memcpy
+// snap/Sides) berputar PLT<->stub tanpa tumbuh stack =
+// timeout 10 dtk di SEMUA case batch4, bukan crash.
+// Jalur benar: panggil implementasi asli dari nilai slot GOT
+// lama (g_realSink, BIND_NOW kedua DSO jadi sudah ter-resolve
+// ke libc, bukan PLT stub), pola passthroughLibc. Fallback
+// loop volatile bila slot tidak ditemukan di kedua DSO:
+// volatile mencegah compiler mengubah loop kembali menjadi
+// panggilan memcpy/memset PLT (idiom recognition).
+void* memSinkReal(int id, int action, const Args& a) {
+    void* real = g_realSink[id][1] ? g_realSink[id][1]
+                                   : g_realSink[id][0];
+    size_t n = (size_t)(uintptr_t)a.x[2];
+    if (real) {
+        if (action == A_MEMSET)
+            return reinterpret_cast<void* (*)(void*, int, size_t)>(
+                real)(a.x[0], (int)(intptr_t)a.x[1], n);
+        return reinterpret_cast<void* (*)(void*, const void*,
+                                           size_t)>(real)(
+            a.x[0], a.x[1], n);
+    }
+    volatile unsigned char* d =
+        (volatile unsigned char*)a.x[0];
+    if (action == A_MEMSET) {
+        unsigned char v = (unsigned char)(intptr_t)a.x[1];
+        for (size_t i = 0; i < n; ++i) d[i] = v;
+    } else {
+        const volatile unsigned char* s =
+            (const volatile unsigned char*)a.x[1];
+        if (action == A_MEMMOVE &&
+            (const unsigned char*)a.x[0] >
+                (const unsigned char*)a.x[1]) {
+            for (size_t i = n; i-- > 0;) d[i] = s[i];
+        } else {
+            for (size_t i = 0; i < n; ++i) d[i] = s[i];
+        }
+    }
+    return a.x[0];
+}
 void* sinkCore(int id, const Args& a, float* floatRet) {
     const SinkDef& sd = kSinks[id];
-    if (sd.action == A_MEMCPY) {
-        std::memcpy(a.x[0], a.x[1], (size_t)(uintptr_t)a.x[2]);
-        return a.x[0];
-    }
-    if (sd.action == A_MEMMOVE) {
-        std::memmove(a.x[0], a.x[1], (size_t)(uintptr_t)a.x[2]);
-        return a.x[0];
-    }
-    if (sd.action == A_MEMSET) {
-        std::memset(a.x[0], (int)(intptr_t)a.x[1],
-                    (size_t)(uintptr_t)a.x[2]);
-        return a.x[0];
-    }
+    if (sd.action == A_MEMCPY || sd.action == A_MEMMOVE ||
+        sd.action == A_MEMSET)
+        return memSinkReal(id, sd.action, a);
     if (sd.action == A_SILENT) return nullptr;
     if (sd.action == A_OALBASED2) {
         int gi = globalIndex("livingCount");

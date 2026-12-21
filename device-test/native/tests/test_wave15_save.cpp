@@ -932,6 +932,86 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     // Vehicle arg must be pool slot 0.
                     put<void*>(s.auxBuf + 0x8000 + 4 * 0x20, 0,
                                s.auxBuf + 0xA00);
+                    // Batch41: type 5 at +0x734 takes the
+                    // ClearSpace-only branch; type 0 (zeroed
+                    // aux) ran CAutomobile::PlaceOnRoadProperly
+                    // + JoinCarWithRoad on the fake vehicle
+                    // (crash _w batch39). Bounded domain.
+                    put<int32_t>(s.auxBuf + 0xA00, 0x734, 5);
+                }
+                if (has("StartNewStreamedScriptBrain") ||
+                    has("StartOrRequestNewStreamedScriptBrain")) {
+                    // Batch41: sentinel int16 -1 at +0 is
+                    // StreamedScriptIndex (empty slot,
+                    // ScriptsForBrains.h:39), and
+                    // StartNewStreamedScriptBrain passes it
+                    // unchecked to StartNewStreamedScript(-1)
+                    // -> ScriptStructures[-1] (crash _w
+                    // batch39, INFERENSI dari rev source).
+                    // Seed slot 0..69 as streamed index 0,
+                    // type 2 (PED_GENERATOR_STREAMED: starts
+                    // the script, no entity handling).
+                    for (int j = 0; j < 70; ++j) {
+                        put<int16_t>(s.selfBuf, j * 0x14, 0);
+                        s.selfBuf[j * 0x14 + 2] = 2;
+                    }
+                }
+                if (has("ScriptTaskPickUpObject") ||
+                    has("PlayAnimScriptCommand") ||
+                    has("GivePedScriptedTask")) {
+                    // Batch41: sequence-building domain.
+                    // ms_iActiveSequence seeded -1 (seed 204)
+                    // makes GivePedScriptedTask(-1) index
+                    // ms_taskSequence[-1]; seed 0 here only.
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN14CTaskSequences18ms_iActiveSequenceE") != 0)
+                            continue;
+                        unsigned char* gp =
+                            origSide ? g.globs[i].po : g.globs[i].pr;
+                        if (gp) put<int32_t>(gp, 0, 0);
+                    }
+                    // Bytecode at aux+0x600 (preset PC):
+                    // type-4 int8 operands + type-14 "NULL"
+                    // text labels, so anim/group resolve to
+                    // the null-anim path instead of an empty
+                    // name lookup, and pedHandle=-1 selects
+                    // the sequence path (crash/signal 6 _w
+                    // batch39 on the ped path with fake
+                    // ped/task; INFERENSI rev source).
+                    unsigned char* bc = s.auxBuf + 0x600;
+                    if (has("ScriptTaskPickUpObject")) {
+                        // Collect(7): -1,0,0,0,0,0,0; labels;
+                        // Collect(1): 0.
+                        int o = 0;
+                        for (int j = 0; j < 7; ++j) {
+                            bc[o++] = 4;
+                            bc[o++] = j == 0 ? 0xFF : 0;
+                        }
+                        for (int j = 0; j < 2; ++j) {
+                            bc[o++] = 14; bc[o++] = 4;
+                            std::memcpy(bc + o, "NULL", 4);
+                            o += 4;
+                        }
+                        bc[o++] = 4; bc[o++] = 0;
+                    } else if (has("PlayAnimScriptCommand")) {
+                        // Collect(1): -1; labels; command
+                        // 0x605 (xa override below) then
+                        // Collect(6): all zero.
+                        int o = 0;
+                        bc[o++] = 4; bc[o++] = 0xFF;
+                        for (int j = 0; j < 2; ++j) {
+                            bc[o++] = 14; bc[o++] = 4;
+                            std::memcpy(bc + o, "NULL", 4);
+                            o += 4;
+                        }
+                        for (int j = 0; j < 6; ++j) {
+                            bc[o++] = 4; bc[o++] = 0;
+                        }
+                    }
                 }
             }
             if (e.preset == 1) {
@@ -985,6 +1065,29 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                         static_cast<uintptr_t>(36));
                     xa[2] = reinterpret_cast<void*>(
                         static_cast<uintptr_t>(36 | (1 << 16)));
+                } else if (std::strstr(
+                               e.sym,
+                               "ComputeScriptCommandResponse")) {
+                    // Batch41: event arg was the aux entity
+                    // itself, so event+0x18 (task) read the
+                    // matrix pointer and SetTask dispatched
+                    // through float bits (crash _w batch39,
+                    // INFERENSI rev EventHandler.cpp:1742).
+                    // Zeroed event at aux+0x1000: primary
+                    // index 0, task null.
+                    std::memset(s.auxBuf + 0x1000, 0, 0x100);
+                    xa[1] = s.auxBuf + 0x1000;
+                } else if (std::strstr(e.sym,
+                                       "GivePedScriptedTask")) {
+                    // Batch41 sequence domain (see bytecode
+                    // seeding above): pedHandle -1.
+                    xa[1] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(-1));
+                } else if (std::strstr(e.sym,
+                                       "PlayAnimScriptCommand")) {
+                    // 0x605: Collect(6) after the labels.
+                    xa[1] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(0x605));
                 }
             }
             std::srand(1234 + iter);
@@ -1524,6 +1627,13 @@ void runDiagKGlobsResolve(dt::Ctx& c) {
 void runCaseDiag(dt::Ctx& c, int entryIdx, int side) {
     g_diagSide = side;
     runCase(c, entryIdx, 1, 1);
+    g_diagSide = -1;
+}
+// Batch41 diag split mode 2 untuk 7 simbol crash _w rerun
+// batch39 (sesudah seeding terarah batch41; tanpa klaim).
+void runCaseDiagW(dt::Ctx& c, int entryIdx, int side) {
+    g_diagSide = side;
+    runCase(c, entryIdx, 1, 2);
     g_diagSide = -1;
 }
 
@@ -3982,6 +4092,267 @@ DT_TEST(save_wave15, save_w15_37_4_w,
     runCase(c, 300, 1, 2);
 }
 
+
+// Batch41: _w (mode 2) untuk 50 simbol crash base/_v yang
+// belum punya case _w (rerun batch39: 229 crash = base 99 +
+// _v 67 + _w 7 + diag 56; _w subset lama 47 pass/7 crash/
+// 5 fail sesudah fix DbgFlag, dan 39 simbol crash base/_v
+// pass di _w). Domain _w sama seperti seksi r19 di atas
+// (bounded, labelled); base/_v tidak diubah. Diag batch39:
+// 26 simbol crash dua sisi (fabrikasi bersama), 4 orig-saja
+// (AddToListOfConnectedLodObjects/CTheScripts::Save/
+// StartNewScript/StartTestScript; dua terakhir sudah pass
+// _w), 4 survive dua sisi. BELUM TERBUKTI sampai rerun.
+
+DT_TEST(save_wave15, save_w15_4_7_w,
+    "_ZN11CTheScripts32ScriptAttachAnimGroupToCharModelEiPc") {
+    runCase(c, 39, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_5_1_w,
+    "_ZN11CTheScripts19ScriptDebugCircle2DEffffi") {
+    runCase(c, 41, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_7_6_w,
+    "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
+    runCase(c, 62, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_7_7_w,
+    "_ZN8CCarCtrl37ScriptGenerateOneEmergencyServicesCarEj7CVector") {
+    runCase(c, 63, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_10_2_w,
+    "_ZN19CGenericGameStorage34DoGameSpecificStuffAfterSucessLoadEv") {
+    runCase(c, 82, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_10_3_w,
+    "_ZN19CGenericGameStorage29DoGameSpecificStuffBeforeSaveEv") {
+    runCase(c, 83, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_10_4_w,
+    "_ZN9CIplStore4LoadEv") {
+    runCase(c, 84, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_10_5_w,
+    "_ZN9CIplStore4SaveEv") {
+    runCase(c, 85, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_11_2_w,
+    "_ZN15CMissionCleanup7ProcessEv") {
+    runCase(c, 90, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_11_4_w,
+    "_ZN7CObject4LoadEv") {
+    runCase(c, 92, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_11_6_w,
+    "_ZN20CObjectSaveStructure9ConstructEP7CObject") {
+    runCase(c, 94, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_11_7_w,
+    "_ZN20CObjectSaveStructure7ExtractEP7CObject") {
+    runCase(c, 95, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_2_w,
+    "_ZN4CPad14CheckPointSaveEv") {
+    runCase(c, 98, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_6_w,
+    "_ZN4CPed4LoadEv") {
+    runCase(c, 102, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_13_5_w,
+    "_ZN17CPedSaveStructure7ExtractEP4CPed") {
+    runCase(c, 109, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_13_6_w,
+    "_ZN22CPedScriptedTaskRecord4LoadEv") {
+    runCase(c, 110, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_14_4_w,
+    "_ZN6CPools4LoadEv") {
+    runCase(c, 116, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_0_w,
+    "_ZN6CPools15LoadVehiclePoolEv") {
+    runCase(c, 120, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_3_w,
+    "_ZN6CPools11SavePedPoolEv") {
+    runCase(c, 123, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_4_w,
+    "_ZN6CPools12SavePedTasksEv") {
+    runCase(c, 124, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_5_w,
+    "_ZN6CPools15SaveVehiclePoolEv") {
+    runCase(c, 125, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_5_w,
+    "_ZN14CRunningScript18ShutdownThisScriptEv") {
+    runCase(c, 149, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_6_w,
+    "_ZN22CScriptResourceManager4LoadEv") {
+    runCase(c, 150, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_21_1_w,
+    "_ZN17CScriptsForBrains36StartOrRequestNewStreamedScriptBrainEhP7CEntityah") {
+    runCase(c, 169, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_23_5_w,
+    "_ZN11CTheScripts19AddScriptCheckpointEfffffffi") {
+    runCase(c, 189, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_23_7_w,
+    "_ZN11CTheScripts20AddScriptSearchLightEfffP7CEntityfffff") {
+    runCase(c, 191, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_24_1_w,
+    "_ZN11CTheScripts31AddToWaitingForScriptBrainArrayEP7CEntitys") {
+    runCase(c, 193, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_25_0_w,
+    "_ZN11CTheScripts28HighlightImportantAngledAreaEyfffffffff") {
+    runCase(c, 200, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_25_1_w,
+    "_ZN11CTheScripts22HighlightImportantAreaEyfffff") {
+    runCase(c, 201, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_25_2_w,
+    "_ZN11CTheScripts4InitEv") {
+    runCase(c, 202, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_25_3_w,
+    "_ZN11CTheScripts4LoadEv") {
+    runCase(c, 203, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_26_0_w,
+    "_ZN11CTheScripts7ProcessEv") {
+    runCase(c, 208, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_26_7_w,
+    "_ZN11CTheScripts29RemoveScriptTextureDictionaryEv") {
+    runCase(c, 215, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_27_0_w,
+    "_ZN11CTheScripts13RemoveThisPedEP4CPed") {
+    runCase(c, 216, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_28_3_w,
+    "_ZN21CVehicleSaveStructure9ConstructEP8CVehicle") {
+    runCase(c, 227, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_28_4_w,
+    "_ZN21CVehicleSaveStructure7ExtractEP8CVehicle") {
+    runCase(c, 228, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_29_0_w,
+    "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
+    runCase(c, 232, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_29_1_w,
+    "_Z26LIB_GameServiceSaveToCloudPKhm") {
+    runCase(c, 233, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_29_2_w,
+    "_Z17LoadMissionScripti") {
+    runCase(c, 234, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_29_7_w,
+    "_Z29WarGameService_SaveScreenshotPKhi") {
+    runCase(c, 239, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_0_w,
+    "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
+    runCase(c, 240, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_1_w,
+    "_Z26WarGameService_SaveToCloudPKhi") {
+    runCase(c, 241, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_4_w,
+    "_ZN20CAEScriptAudioEntity20PlayMissionBankSoundEtR7CVectorP9CPhysicalshhfff") {
+    runCase(c, 244, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_5_w,
+    "_ZN20CAEScriptAudioEntity22PlayResidentSoundEventEssstR7CVectorP9CPhysicalffsf") {
+    runCase(c, 245, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_7_w,
+    "_ZN11CFileLoader17SaveTexDictionaryEP15RwTexDictionaryPKc") {
+    runCase(c, 247, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_31_0_w,
+    "_ZN19CGenericGameStorage19CheckDataNotCorruptEiPc") {
+    runCase(c, 248, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_31_2_w,
+    "_ZN19CGenericGameStorage11GenericLoadERb") {
+    runCase(c, 250, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_36_3_w,
+    "_ZN16CStreamedScripts18LoadStreamedScriptEP8RwStreami") {
+    runCase(c, 291, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_37_5_w,
+    "_ZN8C_PcSave10DeleteSlotEa") {
+    runCase(c, 301, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_37_7_w,
+    "_ZN8C_PcSave8SaveSlotEab") {
+    runCase(c, 303, 1, 2);
+}
 // Diag batch37 tanpa klaim: split orig/rev per simbol
 // cluster script + signal 6 (lihat runCaseDiag).
 
@@ -4323,4 +4694,62 @@ DT_TEST(save_wave15, save_w15_diag_e300_o) {
 
 DT_TEST(save_wave15, save_w15_diag_e300_r) {
     runCaseDiag(c, 300, 1);
+}
+
+// Diag batch41 mode 2 tanpa klaim (lihat runCaseDiagW).
+
+DT_TEST(save_wave15, save_w15_diagw_e26_o) {
+    runCaseDiagW(c, 26, 0); // ScriptTaskPickUpObject
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e26_r) {
+    runCaseDiagW(c, 26, 1); // ScriptTaskPickUpObject
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e64_o) {
+    runCaseDiagW(c, 64, 0); // SetCoordsOfScriptCar
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e64_r) {
+    runCaseDiagW(c, 64, 1); // SetCoordsOfScriptCar
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e69_o) {
+    runCaseDiagW(c, 69, 0); // ComputeScriptCommandResponse
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e69_r) {
+    runCaseDiagW(c, 69, 1); // ComputeScriptCommandResponse
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e138_o) {
+    runCaseDiagW(c, 138, 0); // GivePedScriptedTask
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e138_r) {
+    runCaseDiagW(c, 138, 1); // GivePedScriptedTask
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e168_o) {
+    runCaseDiagW(c, 168, 0); // StartNewStreamedScriptBrain
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e168_r) {
+    runCaseDiagW(c, 168, 1); // StartNewStreamedScriptBrain
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e217_o) {
+    runCaseDiagW(c, 217, 0); // CTheScriptsSave
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e217_r) {
+    runCaseDiagW(c, 217, 1); // CTheScriptsSave
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e262_o) {
+    runCaseDiagW(c, 262, 0); // PlayAnimScriptCommand
+}
+
+DT_TEST(save_wave15, save_w15_diagw_e262_r) {
+    runCaseDiagW(c, 262, 1); // PlayAnimScriptCommand
 }

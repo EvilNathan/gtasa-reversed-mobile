@@ -1640,6 +1640,10 @@ void png_create_colormap_entry(png_image_display* display, int index,
         if (display->encoding == 0) DetermineEncoding(display, 99999);
         encoding = display->encoding;
     }
+    // Orig: switch encoding-1 di luar 1..4 jatuh ke tail yang
+    // png_error "bad encoding (internal error)" (batch38 P3).
+    if (encoding < 1 || encoding > 4)
+        png_error(png_ptr, "bad encoding (internal error)");
     // Konversi ke linear 16-bit (encoding 2: nilai apa adanya).
     unsigned int in[3] = {r, g, b};
     unsigned int lin[3];

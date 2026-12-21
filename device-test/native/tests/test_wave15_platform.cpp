@@ -743,39 +743,39 @@ const ZeroGlob kZeroGlobs[] = {
     {"_ZN8CPickups8aPickUpsE", 620 * 0x24},
     {"_ZN14CConversations8m_aNodesE", 50 * 0x18},
     {"_ZN14CConversations12m_aTempNodesE", 12 * 0x2C},
-    {"_ZN14CConversations15m_aConversationsE", 14 * 0x20},
+    {"_ZN14CConversations16m_aConversationsE", 14 * 0x20},
     {"_ZN9CShopping9ms_pricesE", 300 * 0x18},
     {"_ZN9CShopping15ms_shopContentsE", 300 * 4},
     {"_ZN9CShopping7ms_keysE", 560 * 4},
     {"_ZN9CShopping16ms_statModifiersE", 560 * 4},
-    {"_ZN9CShopping12ms_bHasBoughtE", 560},
+    {"_ZN9CShopping13ms_bHasBoughtE", 560},
     {"_ZN9CShopping13ms_shopLoadedE", 24},
-    {"_ZN9CShopping18ms_priceModifiersE", 20 * 8},
-    {"_ZN11CWeaponInfo11aWeaponInfoE", 80 * 0x70},
+    {"_ZN9CShopping17ms_priceModifiersE", 20 * 8},
+    {"_Z11aWeaponInfo", 80 * 0x70},
     {"_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE", 21 * 0x18},
-    {"_ZN8CGangWars16bGangWarsActiveE", 1},
-    {"_ZN8CGangWars5StateE", 4},
-    {"_ZN8CGangWars11ProvocationE", 4},
-    {"_ZN8CGangWars17pZoneInfoToFightOverE", 8},
-    {"_ZN8CGangWars13pZoneToFightOverE", 8},
-    {"_ZN8CGangWars5Gang1E", 4},
-    {"_ZN8CGangWars5Gang2E", 4},
+    {"_ZN9CGangWars15bGangWarsActiveE", 1},
+    {"_ZN9CGangWars5StateE", 4},
+    {"_ZN9CGangWars11ProvocationE", 4},
+    {"_ZN9CGangWars20pZoneInfoToFightOverE", 8},
+    {"_ZN9CGangWars16pZoneToFightOverE", 8},
+    {"_ZN9CGangWars5Gang1E", 4},
+    {"_ZN9CGangWars5Gang2E", 4},
     {"_ZN17CEntryExitManager11mp_QuadTreeE", 8},
     {"_ZN17CEntryExitManager9mp_ActiveE", 8},
-    {"_ZN17CEntryExitManager15mp_poolEntryExitsE", 8},
-    {"_ZN17CEntryExitManager20ms_numVisibleEntitiesE", 4},
+    {"_ZN17CEntryExitManager17mp_poolEntryExitsE", 8},
+    {"_ZN17CEntryExitManager21ms_numVisibleEntitiesE", 4},
     {"_ZN17CEntryExitManager17ms_entryExitStackE", 4 * 8},
-    {"_ZN17CEntryExitManager20ms_entryExitStackPosnE", 4},
+    {"_ZN17CEntryExitManager21ms_entryExitStackPosnE", 4},
 };
 // _w-only globals: saved, zeroed, restored like kZeroGlobs
 // but only in mode 2, so _v behaviour does not change.
 const ZeroGlob kMode2Globs[] = {
-    {"_ZN14CConversations23m_bSettingUpConversationE", 1},
-    {"_ZN14CConversations26m_pSettingUpConversationPedE", 8},
+    {"_ZN14CConversations24m_bSettingUpConversationE", 1},
+    {"_ZN14CConversations27m_pSettingUpConversationPedE", 8},
     {"_ZN14CConversations31m_SettingUpConversationNumNodesE", 4},
-    {"_ZN10CEntryExit11ms_spawnPointE", 8},
+    {"_ZN10CEntryExit13ms_spawnPointE", 8},
     {"_ZN10CEntryExit8ms_pDoorE", 8},
-    {"_ZN10CEntryExit10ms_bWarpingE", 1},
+    {"_ZN10CEntryExit11ms_bWarpingE", 1},
     {"_ZN5CGame8currAreaE", 4},
     {"_ZN17CStuntJumpManager17mp_poolStuntJumpsE", 8},
     {"_ZN17CStuntJumpManager9mp_ActiveE", 8},
@@ -796,13 +796,13 @@ const ZeroGlob kMode2Globs[] = {
     {"_ZN17CVehicleRecording15bPlaybackPausedE", 16},
     {"_ZN17CVehicleRecording9bUseCarAIE", 16},
     {"_ZN17CVehicleRecording11DisplayModeE", 16},
-    {"_ZN17CVehicleRecording21PlayBackStreamingIndexE", 16 * 4},
+    {"_ZN17CVehicleRecording22PlayBackStreamingIndexE", 16 * 4},
     {"_ZN17CVehicleRecording14StreamingArrayE", 475 * 0x18},
-    {"_ZN17CVehicleRecording15NumPlayBackFilesE", 4},
+    {"_ZN17CVehicleRecording16NumPlayBackFilesE", 4},
     {"_ZN10CGameLogic16SavedWeaponSlotsE", 13 * 0x20},
-    {"_ZN10CStreaming14ms_pArrayBaseE", 8},
+    {"_ZN14CStreamingInfo13ms_pArrayBaseE", 8},
     {"_ZN7CDarkel10WeaponTypeE", 4},
-    {"_ZN7CDarkel28InterruptedWeaponTypeSelectedE", 1},
+    {"_ZN7CDarkel29InterruptedWeaponTypeSelectedE", 4},
     {"_ZN7CDarkel21InterruptedWeaponTypeE", 4},
 };
 
@@ -998,7 +998,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         // Conversations: one slot bound to the ped arg,
         // current node -1; node 0 Yes/No -1.
         if (unsigned char* conv = globPtr(
-                "_ZN14CConversations15m_aConversationsE", side)) {
+                "_ZN14CConversations16m_aConversationsE", side)) {
             put<int32_t>(conv, 0, 0);
             put<int32_t>(conv, 4, -1);
             unsigned char* ped = g_args[side][0];
@@ -1028,10 +1028,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             unsigned char* zone = scratch + 0x3800;
             for (int i = 0; i < 10; ++i) zone[i] = 10;
             if (unsigned char* zp = globPtr(
-                    "_ZN8CGangWars17pZoneInfoToFightOverE", side))
+                    "_ZN9CGangWars20pZoneInfoToFightOverE", side))
                 put<void*>(zp, 0, zone);
             if (unsigned char* zp = globPtr(
-                    "_ZN8CGangWars13pZoneToFightOverE", side))
+                    "_ZN9CGangWars16pZoneToFightOverE", side))
                 put<void*>(zp, 0, zone);
         }
         // EntryExit spawn point + this layout; empty pool
@@ -1044,7 +1044,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             put<float>(sp, 0x28, 3.0f);
             put<uint16_t>(sp, 0x30, 0x4000);
             if (unsigned char* pp = globPtr(
-                    "_ZN10CEntryExit11ms_spawnPointE", side))
+                    "_ZN10CEntryExit13ms_spawnPointE", side))
                 put<void*>(pp, 0, sp);
             if (e.hasThis && !has("CEntryExitManager")) {
                 std::memset(self, 0, 0x100);
@@ -1057,7 +1057,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 put<void*>(pool, 8, scratch + 0x3B00);
                 put<int32_t>(pool, 0x10, 455);
                 if (unsigned char* pp = globPtr(
-                        "_ZN17CEntryExitManager15mp_poolEntryExitsE",
+                        "_ZN17CEntryExitManager17mp_poolEntryExitsE",
                         side))
                     put<void*>(pp, 0, pool);
             }
@@ -1105,7 +1105,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         // info status 0 via array base scratch.
         if (has("RestorePedsWeapons")) {
             if (unsigned char* pp = globPtr(
-                    "_ZN10CStreaming14ms_pArrayBaseE", side))
+                    "_ZN14CStreamingInfo13ms_pArrayBaseE", side))
                 put<void*>(pp, 0, scratch + 0x4A00);
         }
         // Darkel: weapon type past the table + no player
