@@ -3657,27 +3657,26 @@ void CAEVehicleAudioEntity::ProcessPlayerSeaPlane(
     } else {
         distantVolume = -100.0f;
     }
-    PlayAircraftSound(
-        2, 0x28, 0,
+    // Semua volume sebelum Play pertama (batch42 seaplane
+    // log beda @5 AudioLog10 vs CAESound::Initialise).
+    const float frontVolume =
         CAEAudioUtility::AudioLog10(
             static_cast<float>(thrust) -
             static_cast<float>(thrust) * facing) *
-                20.0f +
-            8.0f,
-        frequency);
-    PlayAircraftSound(
-        4, 0x28, 1,
+            20.0f +
+        8.0f;
+    const float rearVolume =
         CAEAudioUtility::AudioLog10((facing * 0.5f + 0.5f) *
                                     static_cast<float>(thrust)) *
-                20.0f +
-            8.0f,
-        frequency);
-    PlayAircraftSound(
-        3, 0x13, 0x11,
+            20.0f +
+        8.0f;
+    const float thrustVolume =
         CAEAudioUtility::AudioLog10(static_cast<float>(thrust)) *
-                20.0f +
-            8.0f,
-        1.0f);
+            20.0f +
+        8.0f;
+    PlayAircraftSound(2, 0x28, 0, frontVolume, frequency);
+    PlayAircraftSound(4, 0x28, 1, rearVolume, frequency);
+    PlayAircraftSound(3, 0x13, 0x11, thrustVolume, 1.0f);
     PlayAircraftSound(1, 0x13, 0x10, distantVolume, 1.0f);
 }
 
@@ -3737,6 +3736,23 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(
     float distance;
     const float facing = AircraftFacing(*this, vehicle, distance);
     const void* matrix = Field<const void*>(vehicle, 0x18);
+    // TERAMATI disasm orig 0x49230C: volume AudioLog10 +
+    // distant dihitung sebelum stall/Play (batch42 log
+    // beda @5 AudioLog10 vs ResolveProbability).
+    const float frontVolume =
+        CAEAudioUtility::AudioLog10(planeVolume +
+                                    planeVolume * facing * -0.67f) *
+            20.0f +
+        8.0f;
+    const float rearVolume =
+        CAEAudioUtility::AudioLog10(planeVolume *
+                                    (facing * 0.5f + 0.5f)) *
+            20.0f +
+        8.0f;
+    const float thrustVolume =
+        CAEAudioUtility::AudioLog10(planeVolume) * 20.0f + 8.0f;
+    const float distantVolume =
+        DistantAircraftVolume(planeVolume, distance);
     float volumeOffset, frequencyScale;
     if (m_nStallCounter != 0)
         m_nStalledCount = 0xF;
@@ -3761,29 +3777,14 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(
          0.1f * std::fabs(Field<float>(matrix, 0x08))) *
         frequencyScale;
     frequency = SlewRotorFrequency(*this, frequency);
-    PlayAircraftSound(
-        2, 0x28, 0,
-        CAEAudioUtility::AudioLog10(planeVolume +
-                                    planeVolume * facing * -0.67f) *
-                20.0f +
-            8.0f + volumeOffset,
-        frequency);
-    PlayAircraftSound(
-        4, 0x28, 1,
-        CAEAudioUtility::AudioLog10(planeVolume *
-                                    (facing * 0.5f + 0.5f)) *
-                20.0f +
-            8.0f + volumeOffset,
-        frequency);
-    PlayAircraftSound(
-        3, 0x13, 0x11,
-        CAEAudioUtility::AudioLog10(planeVolume) * 20.0f + 8.0f +
-            volumeOffset,
-        1.0f);
+    PlayAircraftSound(2, 0x28, 0, frontVolume + volumeOffset,
+                      frequency);
+    PlayAircraftSound(4, 0x28, 1, rearVolume + volumeOffset,
+                      frequency);
+    PlayAircraftSound(3, 0x13, 0x11,
+                      thrustVolume + volumeOffset, 1.0f);
     PlayAircraftSound(1, 0x13, 0x10,
-                      DistantAircraftVolume(planeVolume, distance) +
-                          volumeOffset,
-                      1.0f);
+                      distantVolume + volumeOffset, 1.0f);
 }
 
 // 0x492A9C
@@ -3869,6 +3870,22 @@ void CAEVehicleAudioEntity::ProcessDummyProp(
     float distance;
     const float facing = AircraftFacing(*this, vehicle, distance);
     const void* matrix = Field<const void*>(vehicle, 0x18);
+    // Volume sebelum stall/Play, pola ProcessPlayerProp
+    // (batch42 dummy_prop log beda @5).
+    const float frontVolume =
+        CAEAudioUtility::AudioLog10(planeVolume +
+                                    planeVolume * facing * -0.67f) *
+            20.0f +
+        8.0f;
+    const float rearVolume =
+        CAEAudioUtility::AudioLog10(planeVolume *
+                                    (facing * 0.5f + 0.5f)) *
+            20.0f +
+        8.0f;
+    const float thrustVolume =
+        CAEAudioUtility::AudioLog10(planeVolume) * 20.0f + 8.0f;
+    const float distantVolume =
+        DistantAircraftVolume(planeVolume, distance);
     if (m_nStallCounter != 0)
         m_nStalledCount = 0xF;
     float volumeOffset, frequencyScale;
@@ -3881,29 +3898,14 @@ void CAEVehicleAudioEntity::ProcessDummyProp(
          0.1f * std::fabs(Field<float>(matrix, 0x08))) *
         frequencyScale;
     frequency = SlewRotorFrequency(*this, frequency);
-    PlayAircraftSound(
-        2, 0x28, 0,
-        CAEAudioUtility::AudioLog10(planeVolume +
-                                    planeVolume * facing * -0.67f) *
-                20.0f +
-            8.0f + volumeOffset,
-        frequency);
-    PlayAircraftSound(
-        4, 0x28, 1,
-        CAEAudioUtility::AudioLog10(planeVolume *
-                                    (facing * 0.5f + 0.5f)) *
-                20.0f +
-            8.0f + volumeOffset,
-        frequency);
-    PlayAircraftSound(
-        3, 0x13, 0x11,
-        CAEAudioUtility::AudioLog10(planeVolume) * 20.0f + 8.0f +
-            volumeOffset,
-        1.0f);
+    PlayAircraftSound(2, 0x28, 0, frontVolume + volumeOffset,
+                      frequency);
+    PlayAircraftSound(4, 0x28, 1, rearVolume + volumeOffset,
+                      frequency);
+    PlayAircraftSound(3, 0x13, 0x11,
+                      thrustVolume + volumeOffset, 1.0f);
     PlayAircraftSound(1, 0x13, 0x10,
-                      DistantAircraftVolume(planeVolume, distance) +
-                          volumeOffset,
-                      1.0f);
+                      distantVolume + volumeOffset, 1.0f);
 }
 
 namespace {
@@ -3937,32 +3939,35 @@ void PlayHeliSounds(CAEVehicleAudioEntity& self, void* vehicle,
     frequency += frequency *
                  (0.5f - Field<float>(matrix, 0x28) * 0.5f) * 0.2f;
     frequency += frequency * pedal;
+    // Volume sebelum random kerusakan/Play (batch42 heli
+    // log beda @5/@6 AudioLog10 vs GetRandomNumberInRange).
+    const float frontVolume =
+        CAEAudioUtility::AudioLog10(heliVolume +
+                                    heliVolume * facing * -0.67f) *
+            20.0f +
+        8.0f;
+    const float rearVolume =
+        CAEAudioUtility::AudioLog10(heliVolume *
+                                    (facing * 0.5f + 0.5f)) *
+            20.0f +
+        8.0f;
+    const float thrustVolume =
+        CAEAudioUtility::AudioLog10(heliVolume) * 20.0f + 2.0f;
+    const float distantVolume =
+        DistantAircraftVolume(heliVolume, distance);
     if (damageRandom && Field<float>(vehicle, 0x634) < 390.0f)
         frequency *= CAEAudioUtility::GetRandomNumberInRange(
                          -0.1f, 0.1f) +
                      0.75f;
     frequency = SlewHeliFrequency(self, frequency, ratio);
-    self.PlayAircraftSound(
-        2, slot, frontSound,
-        CAEAudioUtility::AudioLog10(heliVolume +
-                                    heliVolume * facing * -0.67f) *
-                20.0f +
-            8.0f,
-        frequency);
-    self.PlayAircraftSound(
-        4, slot, rearSound,
-        CAEAudioUtility::AudioLog10(heliVolume *
-                                    (facing * 0.5f + 0.5f)) *
-                20.0f +
-            8.0f,
-        frequency);
-    self.PlayAircraftSound(
-        3, thrustSlot, thrustSound,
-        CAEAudioUtility::AudioLog10(heliVolume) * 20.0f + 2.0f,
-        1.0f);
-    self.PlayAircraftSound(
-        1, distantSlot, distantSound,
-        DistantAircraftVolume(heliVolume, distance), 1.0f);
+    self.PlayAircraftSound(2, slot, frontSound, frontVolume,
+                           frequency);
+    self.PlayAircraftSound(4, slot, rearSound, rearVolume,
+                           frequency);
+    self.PlayAircraftSound(3, thrustSlot, thrustSound,
+                           thrustVolume, 1.0f);
+    self.PlayAircraftSound(1, distantSlot, distantSound,
+                           distantVolume, 1.0f);
 }
 
 float HeliRatio(void* vehicle) {
@@ -4024,45 +4029,46 @@ void CAEVehicleAudioEntity::ProcessAIHeli(cVehicleParams& params) {
     const void* matrix = Field<const void*>(vehicle, 0x18);
     frequency += frequency *
                  (0.5f - Field<float>(matrix, 0x28) * 0.5f) * 0.2f;
+    // Volume sebelum random/Play, pola PlayHeliSounds
+    // (batch42 ai_heli log beda @5). AudioLog10(heliVolume)
+    // dipakai cabang underwater (+8) dan bank12 (+14):
+    // dihitung sekali di sini; orig mungkin menghitung
+    // ulang per cabang -- BELUM TERBUKTI, urutan sink
+    // terhadap random yang diperbaiki.
+    const float frontVolume =
+        CAEAudioUtility::AudioLog10(heliVolume -
+                                    heliVolume * facing) *
+            20.0f +
+        8.0f;
+    const float rearVolume =
+        CAEAudioUtility::AudioLog10(heliVolume *
+                                    (facing * 0.5f + 0.5f)) *
+            20.0f +
+        8.0f;
+    const float plainLogVolume =
+        CAEAudioUtility::AudioLog10(heliVolume) * 20.0f;
+    float distantVolume = DistantAircraftVolume(heliVolume, distance);
     if (Field<float>(vehicle, 0x634) < 390.0f)
         frequency *= CAEAudioUtility::GetRandomNumberInRange(
                          -0.1f, 0.1f) +
                      0.75f;
     frequency = SlewRotorFrequency(*this, frequency);
-    float distantVolume = DistantAircraftVolume(heliVolume, distance);
     if (CWeather::UnderWaterness >= 0.5f) {
         CancelAllEngineSounds(*this, 1);
-        distantVolume =
-            CAEAudioUtility::AudioLog10(heliVolume) * 20.0f + 8.0f;
+        distantVolume = plainLogVolume + 8.0f;
         PlayAircraftSound(1, 0x13, 3, distantVolume, 1.0f);
         return;
     }
     if (m_PlayerEngineBank == 0x0C) {
-        PlayAircraftSound(
-            2, 0x12, 1,
-            CAEAudioUtility::AudioLog10(heliVolume) * 20.0f + 14.0f,
-            frequency);
+        PlayAircraftSound(2, 0x12, 1, plainLogVolume + 14.0f,
+                          frequency);
         PlayAircraftSound(1, 0x12, 0, distantVolume + 6.0f, 1.0f);
         return;
     }
-    PlayAircraftSound(
-        2, 0x13, 5,
-        CAEAudioUtility::AudioLog10(heliVolume -
-                                    heliVolume * facing) *
-                20.0f +
-            8.0f,
-        frequency);
-    PlayAircraftSound(
-        4, 0x13, 0x12,
-        CAEAudioUtility::AudioLog10(heliVolume *
-                                    (facing * 0.5f + 0.5f)) *
-                20.0f +
-            8.0f,
-        frequency);
-    PlayAircraftSound(
-        3, 0x13, 0x17,
-        CAEAudioUtility::AudioLog10(heliVolume) * 20.0f + 2.0f,
-        1.0f);
+    PlayAircraftSound(2, 0x13, 5, frontVolume, frequency);
+    PlayAircraftSound(4, 0x13, 0x12, rearVolume, frequency);
+    PlayAircraftSound(3, 0x13, 0x17, plainLogVolume + 2.0f,
+                      1.0f);
     PlayAircraftSound(1, 0x13, 3, distantVolume, 1.0f);
 }
 

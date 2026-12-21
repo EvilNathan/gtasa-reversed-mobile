@@ -326,10 +326,18 @@ ImmSnap snapImm(const Side& s) {
         a.capacity[k] = arrs[k]->capacity; a.used[k] = arrs[k]->used;
         a.count[k] = arrs[k]->count; a.stride[k] = arrs[k]->stride;
         a.format[k] = arrs[k]->format; a.hasData[k] = arrs[k]->data != nullptr;
-        if (arrs[k]->data && arrs[k]->capacity > 0)
+        // Copy only the used region: bytes in [used, capacity)
+        // are uninitialised malloc tail on the growth path
+        // (append_w19_f snapshot #99 diff@108 orig=65 rev=66
+        // was exactly that garbage at vertex[used]), while on
+        // the seeded big-buffer path they are the 0xA5 seed.
+        // Mixed-type overhang writes past used are re-covered
+        // when later appends advance used over them; capacity
+        // itself is still compared in the header above.
+        if (arrs[k]->data && arrs[k]->used > 0)
             std::memcpy(a.bytes[k], arrs[k]->data,
-                        arrs[k]->capacity < 2048 ? (size_t)arrs[k]->capacity
-                                                 : (size_t)2048);
+                        arrs[k]->used < 2048 ? (size_t)arrs[k]->used
+                                             : (size_t)2048);
     }
     const float* gc = s.global<float>("GlobalColor");
     if (gc) std::memcpy(a.globalColor, gc, 16);

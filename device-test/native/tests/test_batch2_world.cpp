@@ -4722,7 +4722,7 @@ void runRenderMirrorBuffer(dt::Ctx& c, const char* mangled) {
         {"_ZN8CMirrors7pBufferE", 0xCFE640, 8,
          "rev__ZN8CMirrors7pBufferE", false, 0},
         {"bFudgeNow", 0xCFE67A, 1, "rev_bFudgeNow", false, 0},
-        {"_ZL12MirrorVertex", 0xCFE688, 144,
+        {"_ZL12MirrorVertex", 0xCFE688, 112, // 4x RwIm2DVertex 0x1C; 144 overlap TempVertexBuffer@0xCFE6F8 (setup gate b2_render_mirror_buffer)
          "rev__ZL12MirrorVertex", true, 0},
         {"_ZL11MirrorIndex", 0x88EDA8, 12,
          "rev__ZL11MirrorIndex", true, 0}};

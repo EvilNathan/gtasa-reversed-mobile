@@ -111,7 +111,9 @@ struct BackendFuncs {
     void (*CloseCapture)(ALCdevice *);                      // 0x30
     void (*StartCapture)(ALCdevice *);                      // 0x38
     void (*StopCapture)(ALCdevice *);                       // 0x40
-    void (*CaptureSamples)(ALCdevice *, ALCvoid *, ALCuint); // 0x48
+    // CaptureSamples return ALCenum (TERAMATI alcCaptureSamples
+    // 0x2FF6C8: w0 disimpan sebagai kode error, batch43).
+    ALCenum (*CaptureSamples)(ALCdevice *, ALCvoid *, ALCuint); // 0x48
     ALCuint (*AvailableSamples)(ALCdevice *);               // 0x50
     void (*Lock)(ALCdevice *);                              // 0x58
     void (*Unlock)(ALCdevice *);                            // 0x60

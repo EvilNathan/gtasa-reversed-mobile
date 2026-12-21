@@ -1017,6 +1017,20 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
            const GDesc* gdesc, int nGlob, const SDesc* sdesc,
            int nSink, const RDesc* rdesc, int nReal,
            const char* what) {
+    // Batch43 triage: number the setup stages in
+    // firstFail ("<case> setup#N"); the 2026-12-19
+    // renderware run left 13 cases at bare "setup"
+    // with no way to tell claim resolution from
+    // GOT-global/sink patching. Stage order:
+    // 1 claims resolve, 2 orig base/ledger addr,
+    // then real-callee/globals/overlap/GOT checks
+    // in file order, last = sink GOT patching.
+    char stageBuf[256];
+    auto stage = [&](int n) -> const char* {
+        std::snprintf(stageBuf, sizeof stageBuf,
+                      "%s#%d", what, n);
+        return stageBuf;
+    };
     initVtable();
     g_gdesc = gdesc;
     g_nGlob = nGlob;
@@ -1028,7 +1042,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         g_claimFn[1][i] = c.revFn(claims[i].mangled);
         if (!g_claimFn[0][i] || !g_claimFn[1][i]) ok = false;
     }
-    c.check(ok, what);
+    c.check(ok, stage(1));
     if (!ok) return false;
     g_base[0] = dsoBase(g_claimFn[0][0]);
     g_base[1] = dsoBase(g_claimFn[1][0]);
@@ -1038,7 +1052,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         if (reinterpret_cast<uintptr_t>(g_claimFn[0][i]) !=
             g_base[0] + claims[i].addr)
             ok = false;
-    c.check(ok, what);
+    c.check(ok, stage(2));
     if (!ok) return false;
     for (int i = 0; i < nReal && ok; ++i) {
         void* o = c.origFn(rdesc[i].mangled);
@@ -1068,7 +1082,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (foundO < 1 || foundR < 1) ok = false;
     }
-    c.check(ok, what);
+    c.check(ok, stage(3));
     if (!ok) return false;
     for (int i = 0; i < nGlob; ++i) {
         g_glob[0][i] =
@@ -1092,7 +1106,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
                     b < a + gdesc[i].size)
                     ok = false;
             }
-    c.check(ok, what);
+    c.check(ok, stage(4));
     if (!ok) return false;
     for (int i = 0; i < nGlob && ok; ++i) {
         if (gdesc[i].staticLocal) continue;
@@ -1123,7 +1137,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (foundOrig < 1) ok = false;
     }
-    c.check(ok, what);
+    c.check(ok, stage(5));
     if (!ok) return false;
     saved.save();
     for (int i = 0; i < nSink; ++i) {
@@ -1159,7 +1173,7 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
     }
-    c.check(ok, what);
+    c.check(ok, stage(6));
     return ok;
 }
 

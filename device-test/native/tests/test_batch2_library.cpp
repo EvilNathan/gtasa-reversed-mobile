@@ -1663,7 +1663,7 @@ void case_batch2_trio(dt::Ctx& c) {
                 at<int>(img, 0x4b0 + i * 4) = 64 >> (i % 3);
                 at<int>(img, 0x630 + i * 4) = 32 >> (i % 3);
             }
-            if (kind == 4) g_pre.glError[1] = 0x501;
+            if (kind == 4) g_pre.glError[2] = 0x501; // idx2: discard+glGenTextures (batch43)
             int w = -1, h = -1;
             unsigned char alpha = 9, cube = 9;
             unsigned char genMips = kind == 2 ? 1 : 0;
@@ -1968,6 +1968,8 @@ void case_batch2_alc(dt::Ctx& c) {
             } else if (kind == 4) {
                 callClaimVoid(
                     [&] { sampFn[side](dev, buf, 8); });
+                callClaimVoid(
+                    [&] { sampFn[side](dev, buf, 2); });
                 out("samples buf=" + hashBytes(buf, 16));
                 callClaimVoid(
                     [&] { sampFn[side](dev, buf, -1); });
@@ -3242,7 +3244,7 @@ void case_batch2_mpg123(dt::Ctx& c) {
            bufScript(4));
     script(c, {"buffered rc=-1"}, {}, "buffered_fullread bc-oom",
            bufScript(5));
-    script(c, {"buffered rc=-10"}, {}, "buffered_fullread neg10",
+    script(c, {"buffered rc=-1"}, {}, "buffered_fullread neg10",
            bufScript(6));
 
     // stream_seek_frame

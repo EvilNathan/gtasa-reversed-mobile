@@ -523,7 +523,6 @@ const SinkDef kSinks[] = {
     {"_ZN8CAESoundD1Ev", nullptr, "p", "", 0, A_SILENT, 0, -1, 3},
     {"_ZN22CAETwinLoopSoundEntityD1Ev", nullptr, "p", "", 0, A_SILENT, 0, -1, 3},
     {"_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh", nullptr, "ppu", "", 0, A_NONE, 0, -1, 3},
-    {"_ZN8CVehicle9UsesSirenEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZNK8CVehicle9UsesSirenEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZN14SurfaceInfos_c12IsAudioGrassEj", nullptr, "pu", "", 1, A_NONE, 0, -1, 3},
     {"_ZN14SurfaceInfos_c16IsAudioLongGrassEj", nullptr, "pu", "", 1, A_NONE, 0, -1, 3},
@@ -538,8 +537,8 @@ const SinkDef kSinks[] = {
     {"_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs", nullptr, "piipuui", "ffffffff", 0, A_SOUNDINIT, 0, -1, 3},
     {"_ZN15CAESoundManager15RequestNewSoundEP8CAESound", nullptr, "pp", "", 2, A_REQNEWSOUND, 0, 6, 3},
     {"_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff", nullptr, "p", "fffff", 0, A_NONE, 0, -1, 3},
-    {"_ZN22CAETwinLoopSoundEntity10InitialiseEssshss", nullptr, "piiiii", "", 0, A_NONE, 0, -1, 3},
-    {"_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorffffh", nullptr, "pi", "fffffff", 0, A_NONE, 0, -1, 3},
+    {"_ZN22CAETwinLoopSoundEntity10InitialiseEsssP14CAEAudioEntityttss", nullptr, "piiipiiii", "", 0, A_NONE, 0, -1, 3},
+    {"_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft", nullptr, "pi", "fffffff", 0, A_NONE, 0, -1, 3},
     {"_ZN15CAEAudioChannel20SetOriginalFrequencyEj", nullptr, "pu", "", 0, A_NONE, 0, -1, 3},
     {"_ZN8CVehicle15GetPlaneNumGunsEv", nullptr, "p", "", 1, A_NONE, 2, -1, 3},
     {"_ZN10FxSystem_c4KillEv", nullptr, "p", "", 0, A_NONE, 0, -1, 3},
@@ -1313,8 +1312,19 @@ int sinkId(const char* name) {
         if (nameEq(kSinks[i].name, name)) return i;
     return -1;
 }
-void maybeMutate(const std::string& sinkName, int count) {
-    if (presetState().mutated || presetState().mutateSink != sinkName ||
+// sinkName const char*, BUKAN const std::string&: temp
+// string di titik panggil realStub (di luar RecGuard,
+// g_inClaim=true) memanggil strlen(mangled) lewat PLT
+// ter-patch dan ter-log sebagai sink klaim sisi rev saja
+// (orig direct-bl melewati realStub) -- cluster
+// sink:strlen()=N batch39, terulang batch42 di batch4
+// (12 case) karena fix batch39 hanya masuk batch2/3.
+// Badan fungsi di bawah RecGuard agar operasi string
+// adapter passthrough, bukan log sink.
+void maybeMutate(const char* sinkName, int count) {
+    RecGuard recGuard;
+    if (presetState().mutated ||
+        !nameEq(presetState().mutateSink.c_str(), sinkName) ||
         count != presetState().mutateCount)
         return;
     presetState().mutated = true;
@@ -2080,7 +2090,7 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
                        hex32(fbits(f1)) + ")=" + num(ri) + "/" +
                        ptrTag(rp);
     out(line);
-    maybeMutate("virt" + num(SLOT), 1);
+    maybeMutate(("virt" + num(SLOT)).c_str(), 1);
     // Return gabungan: ptr bila preset ptr, else int.
     if (!presetState().virtPtr.empty()) return rp;
     return (void*)(intptr_t)ri;
@@ -2409,8 +2419,16 @@ void invokeClaim() {
     g_inClaim = savedClaim;
     g_inRecorder = savedRec;
     g_inRecorder = true;
-    out("ret=" + ptrTag(r) + "/" +
-        num((long long)(int32_t)(intptr_t)r));
+    // Komponen int hanya untuk return int (tag asing/NULL):
+    // untuk return pointer ternormalisasi, low32 mentah
+    // berbeda per sisi (alamat fabrikasi/DSO) dan bukan
+    // perilaku klaim -- cluster ret=THIS+0/<low32> batch39,
+    // terulang batch42 di batch4 (3 case).
+    std::string tag = ptrTag(r);
+    out("ret=" + tag + "/" +
+        num(tag == "asing" || tag == "NULL"
+                ? (long long)(int32_t)(intptr_t)r
+                : 0));
     g_inRecorder = savedRec;
 }
 template <typename Fn>
@@ -3104,7 +3122,7 @@ DT_TEST(batch4, b4_has_load_task, "_Z11HasLoadTaskP7ZIPFileiii") {
     if (!setup(c, sides, {"_Z11HasLoadTaskP7ZIPFileiii", 0x337728})) return;
     script(c, "b4_has_load_task cocok", [](int) {
         claimTag("_Z11HasLoadTaskP7ZIPFileiii", 0x337728);
-        seedLoader(); argObj(0,1); argVal(1,7); argVal(2,3); argVal(3,99); g_want={"ret=THIS+0/1"};
+        seedLoader(); argObj(0,1); argVal(1,7); argVal(2,3); argVal(3,99); g_want={"ret=THIS+0/0"};
     });
     script(c, "b4_has_load_task whole-bank", [](int) {
         claimTag("_Z11HasLoadTaskP7ZIPFileiii", 0x337728);
@@ -3248,7 +3266,7 @@ DT_TEST(batch4, b4_request_player_conversation, "_ZN23CAEPedSpeechAudioEntity25R
     if (!setup(c, sides, {"_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C})) return;
     script(c, "b4_request_player_conversation utama", [](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C);
-        seedConversation(); g_want={"FindPlayerPed","ret=THIS+0/1"};
+        seedConversation(); g_want={"FindPlayerPed","ret=THIS+0/0"};
     });
     script(c, "b4_request_player_conversation gate", [](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C);

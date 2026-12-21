@@ -140,6 +140,7 @@ std::string statName(const char* cls, const char* member) {
                   std::strlen(cls), cls, std::strlen(member), member);
     return buf;
 }
+
 bool gpairStat(dt::Ctx& c, const Side& o, const Side& r,
                const char* cls, const char* member, size_t n,
                G& g, std::string& hold) {
@@ -1680,6 +1681,22 @@ std::string statName(const char* cls, const char* member) {
                   std::strlen(cls), cls, std::strlen(member), member);
     return buf;
 }
+// batch43: orig TU-static (_ZL...) tidak ter-ekspor
+// libGTASA.so (TERAMATI nm -D: _ZL18nSpriteBufferIndex/
+// _ZL5verts absen, rev_ ada) -> gpair orig selalu null,
+// gate checks=1 di 4 case sprite wa03. Sisi orig
+// by-address via anchor TheCamera 0xBBA8D0 (pola addAt
+// wa01), sisi rev dlsym rev_<name>.
+bool gpairAt(dt::Ctx& c, const Side& o, const Side& r,
+             const char* mangled, unsigned addr, size_t n,
+             G& g) {
+    uint8_t* anchor = o.sym("TheCamera");
+    g.o = anchor ? anchor - 0xBBA8D0 + addr : nullptr;
+    g.r = r.sym(mangled);
+    g.n = n;
+    if (!g.o || !g.r) c.check(false, mangled);
+    return g.o && g.r;
+}
 bool gpairStat(dt::Ctx& c, const Side& o, const Side& r,
                const char* cls, const char* member, size_t n,
                G& g, std::string& hold) {
@@ -2082,8 +2099,8 @@ struct SpriteXluSeed {
                gpairStat(c, o, r, "CSprite",
                          "m_bFlushSpriteBufferSwitchZTest", 1, switchZ,
                          h[3]) &&
-               gpair(c, o, r, "_ZL18nSpriteBufferIndex", 4, bufIdx) &&
-               gpair(c, o, r, "_ZL5verts", 4 * 0x1C, tuVerts) &&
+               gpairAt(c, o, r, "_ZL18nSpriteBufferIndex", 0xD20710, 4, bufIdx) &&
+               gpairAt(c, o, r, "_ZL5verts", 0xD20714, 4 * 0x1C, tuVerts) &&
                gpairStat(c, o, r, "CDraw", "ms_fNearClipZ", 4, nearClip,
                          h[4]) &&
                gpairStat(c, o, r, "CDraw", "ms_fFarClipZ", 4, farClip,

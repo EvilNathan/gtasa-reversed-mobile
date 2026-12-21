@@ -229,6 +229,8 @@
 #include <initializer_list>
 #include <string>
 #include <sys/mman.h>
+#include <type_traits>
+#include <unordered_map>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -282,16 +284,33 @@ void fillFab() {
 }
 
 // ------------------------------------------------------------ global
+// AKAR crash crash-only grup ini (batch43, pola terbukti
+// batch40 batch_coremath): Global dulu memuat
+// std::vector saved[2] + NSDMI, jadi tabel g_globals
+// dynamic-init di _GLOBAL__sub_I TU ini dan jatuh di
+// .bss. build_apk.sh menjalankan neuter_init.py (semua
+// .init_array libdtrev -> dt_noop), jadi inisialisasi
+// tabel tidak pernah jalan: name=nullptr, origAddr/
+// size=0 semua entri. setupCase iterasi global pertama
+// langsung std::string("rev_") + nullptr =
+// SIGSEGV deterministik (diag ikut crash) sebelum
+// save/patch mana pun. Fix: Global wajib trivial/
+// const-init (tabel masuk .data, tanpa ctor); buffer
+// saved dipisah ke g_globalSaved (zero-init = vector
+// kosong valid). static_assert menjaga vector/string
+// tidak masuk lagi.
 struct Global {
     const char* name;
     uintptr_t origAddr;
     size_t size;
     bool keep;
-    const char* revName = nullptr;
-    void* storage[2] = {nullptr, nullptr};
-    bool shared = false;
-    std::vector<unsigned char> saved[2] = {};
+    const char* revName;
+    void* storage[2];
+    bool shared;
 };
+static_assert(std::is_trivially_copyable<Global>::value,
+              "Global harus const-init: init_array libdtrev "
+              "di-neuter, dynamic-init tidak pernah jalan");
 Global g_globals[] = {
     {"ANDThread_Initted", 0x8B4F00, 1, false},
     {"AudioEngine", 0xBB65F8, 12112, false},
@@ -531,6 +550,9 @@ Global g_globals[] = {
     {"worldTKList", 0x85BF90, 32, false},
 };
 constexpr int kNumGlobals = sizeof(g_globals) / sizeof(g_globals[0]);
+// Buffer save per global/sisi, terpisah dari tabel
+// const-init di atas (lihat komentar struct Global).
+std::vector<unsigned char> g_globalSaved[kNumGlobals][2];
 
 // ------------------------------------------------------------ sink
 struct Sink {
@@ -2227,24 +2249,39 @@ void initVtable() {
 void seedVptr(void* obj) { *reinterpret_cast<void**>(obj) = g_vtbl; }
 
 // ------------------------------------------------------------ GOT patch
-std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
-    std::vector<void**> slots;
+// Indeks GOT per DSO dibangun sekali (satu pass reloc),
+// bukan scan ulang per nama (pola batch40 batch_coremath):
+// setupCase memanggil findGotSlots ratusan-ribuan kali,
+// tiap scan lama dladdr + scan 27rb (orig) / 108rb (rev)
+// reloc + strcmp nama mangled. Semantik slot persis sama
+// (filter JUMP_SLOT/GLOB_DAT cluster C tetap), hanya
+// lookup yang di-cache per base DSO. Cache function-local
+// static: guard-init saat panggilan pertama, tidak kena
+// neuter init_array.
+using GotIndex =
+    std::unordered_map<std::string, std::vector<void**>>;
+const GotIndex& gotIndex(void* fnPtr) {
+    static std::unordered_map<uintptr_t, GotIndex> cache;
+    static const GotIndex empty;
     Dl_info info{};
     if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase)
-        return slots;
+        return empty;
     uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    auto it = cache.find(base);
+    if (it != cache.end()) return it->second;
+    GotIndex& index = cache[base];
     const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
     if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
-        return slots;
+        return index;
     const Elf64_Dyn* dyn = nullptr;
     for (int i = 0; i < eh->e_phnum; ++i) {
         const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
             base + eh->e_phoff + i * eh->e_phentsize);
         if (ph->p_type == PT_DYNAMIC)
-            dyn = reinterpret_cast<const Elf64_Dyn*>(base +
-                                                     ph->p_vaddr);
+            dyn = reinterpret_cast<const Elf64_Dyn*>(
+                base + ph->p_vaddr);
     }
-    if (!dyn) return slots;
+    if (!dyn) return index;
     uintptr_t ranges[2] = {0, 0};
     size_t sizes[2] = {0, 0};
     uintptr_t symtab = 0, strtab = 0;
@@ -2257,7 +2294,7 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
         if (d->d_tag == DT_SYMTAB) symtab = norm(d->d_un.d_ptr);
         if (d->d_tag == DT_STRTAB) strtab = norm(d->d_un.d_ptr);
     }
-    if (!symtab || !strtab) return slots;
+    if (!symtab || !strtab) return index;
     for (int r = 0; r < 2; ++r) {
         if (!ranges[r]) continue;
         for (size_t off = 0; off + sizeof(Elf64_Rela) <= sizes[r];
@@ -2274,16 +2311,21 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
                 continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
-            const auto* s = reinterpret_cast<const Elf64_Sym*>(
+            const auto* sy = reinterpret_cast<const Elf64_Sym*>(
                 symtab + sym * sizeof(Elf64_Sym));
             const char* symName =
-                reinterpret_cast<const char*>(strtab + s->st_name);
-            if (std::strcmp(symName, name) == 0)
-                slots.push_back(
-                    reinterpret_cast<void**>(norm(rel->r_offset)));
+                reinterpret_cast<const char*>(strtab + sy->st_name);
+            index[symName].push_back(
+                reinterpret_cast<void**>(norm(rel->r_offset)));
         }
     }
-    return slots;
+    return index;
+}
+std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
+    const GotIndex& index = gotIndex(fnPtr);
+    auto it = index.find(name);
+    return it == index.end() ? std::vector<void**>{}
+                             : it->second;
 }
 uintptr_t dsoBase(void* fnPtr) {
     Dl_info info{};
@@ -2300,8 +2342,13 @@ struct GotPatch {
         if (!slot || ps <= 0) return false;
         uintptr_t page =
             reinterpret_cast<uintptr_t>(slot) & ~(uintptr_t)(ps - 1);
-        if (mprotect(reinterpret_cast<void*>(page),
-                     (size_t)ps + sizeof(void*),
+        // Hanya halaman yang memuat slot (dulu ps+8 selalu
+        // menyentuh halaman berikutnya: mprotect gagal
+        // bila halaman itu tak terpetakan).
+        size_t len = (size_t)(reinterpret_cast<uintptr_t>(slot) -
+                              page) +
+                     sizeof(void*);
+        if (mprotect(reinterpret_cast<void*>(page), len,
                      PROT_READ | PROT_WRITE) != 0)
             return false;
         old = *slot;
@@ -2329,12 +2376,15 @@ struct GlobalRestore {
         // yang dipulihkan; restore memcpy ke halaman RO =
         // SIGSEGV teardown (cluster B crash-lapis2).
         // Skip, jangan mprotect halaman RO/.text.
-        for (auto& g : g_globals) {
+        for (int i = 0; i < kNumGlobals; ++i) {
+            auto& g = g_globals[i];
             if (g.keep) continue;
             for (int s = 0; s < 2; ++s)
-                if (g.storage[s] && !g.saved[s].empty() &&
+                if (g.storage[s] &&
+                    !g_globalSaved[i][s].empty() &&
                     (s == 0 || !g.shared))
-                    std::memcpy(g.storage[s], g.saved[s].data(),
+                    std::memcpy(g.storage[s],
+                                g_globalSaved[i][s].data(),
                                 g.size);
         }
     }
@@ -2380,6 +2430,10 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     g_callbackFn[2][1] = c.revNamedFn(
         "rev__ZN9CRenderer28ScanSectorList_RequestModelsEii");
     for (auto& g : g_globals) {
+        // Fail-closed: tabel nol (dynamic-init ter-neuter,
+        // lihat struct Global) harus fail, bukan crash di
+        // std::string("rev_") + nullptr di bawah.
+        if (!g.name || !g.origAddr || !g.size) { ok = false; break; }
         g.storage[0] = reinterpret_cast<void*>(base + g.origAddr);
         g.storage[1] = c.revNamedFn(
             g.revName ? g.revName
@@ -2402,12 +2456,14 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     // keep RO memang aman, tetapi ukurannya tidak boleh
     // dipercaya untuk restore dan tidak ada mutasi yang
     // perlu dipulihkan.
-    for (auto& g : g_globals) {
+    for (int i = 0; i < kNumGlobals; ++i) {
+        auto& g = g_globals[i];
         if (g.keep) continue;
         for (int s = 0; s < 2; ++s) {
-            g.saved[s].assign(g.size, 0);
+            g_globalSaved[i][s].assign(g.size, 0);
             if (s == 0 || !g.shared)
-                std::memcpy(g.saved[s].data(), g.storage[s], g.size);
+                std::memcpy(g_globalSaved[i][s].data(),
+                            g.storage[s], g.size);
         }
     }
     grestore.active = true;

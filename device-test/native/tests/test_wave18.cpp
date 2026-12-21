@@ -5918,6 +5918,21 @@ std::string statName(const char* cls, const char* member) {
                   std::strlen(cls), cls, std::strlen(member), member);
     return buf;
 }
+
+// batch43: orig TU-static _ZL18nSpriteBufferIndex tidak
+// ter-ekspor libGTASA.so (TERAMATI nm -D) -> gate
+// checks=1 sprite_buffered. Orig by-address via anchor
+// TheCamera 0xBBA8D0, rev dlsym rev_<name>.
+bool gpairAt(dt::Ctx& c, const Side& o, const Side& r,
+             const char* mangled, unsigned addr, size_t n,
+             G& g) {
+    uint8_t* anchor = o.sym("TheCamera");
+    g.o = anchor ? anchor - 0xBBA8D0 + addr : nullptr;
+    g.r = r.sym(mangled);
+    g.n = n;
+    if (!g.o || !g.r) c.check(false, mangled);
+    return g.o && g.r;
+}
 bool gpairStat(dt::Ctx& c, const Side& o, const Side& r,
                const char* cls, const char* member, size_t n,
                G& g, std::string& hold) {
@@ -6121,7 +6136,7 @@ DT_TEST(world_postfx, sprite_buffered,
     if (!gpairStat(c, o, r, "CDraw", "ms_fFarClipZ", 4, farClip, h2))
         return;
     if (!gpairStat(c, o, r, "CDraw", "ms_fFOV", 4, fov, h3)) return;
-    if (!gpair(c, o, r, "_ZL18nSpriteBufferIndex", 4, bufIdx)) return;
+    if (!gpairAt(c, o, r, "_ZL18nSpriteBufferIndex", 0xD20710, 4, bufIdx)) return;
     if (!gpairStat(c, o, r, "CSprite",
                    "m_bFlushSpriteBufferSwitchZTest", 1, switchZ, h5))
         return;

@@ -50,12 +50,18 @@ void assetsPush(const char* name) {
     }
     assetsFiles.names[assetsFiles.count++] = name;
 }
-// min(bytes, remaining) dengan perbandingan 32-bit (TERAMATI di NvFRead/NvAPKRead)
+// min(bytes, remaining) dengan perbandingan 32-bit.
+// TERAMATI disasm ab39a4ce NvFRead 0x31C488/NvAPKRead
+// 0x327640/NvAPKInit 0x3273D4: urutan panggilan persis
+// getLength, getLength, getRemainingLength dengan
+// avail = remaining - b + a (batch42: rev lama hanya
+// getLength+getRemaining, log beda @7 NvAPKInit).
 long assetClamp(AAsset* a, std::size_t bytes) {
-    long len = AAsset_getLength(a);
+    long first = AAsset_getLength(a);
+    long second = AAsset_getLength(a);
     long rem = AAsset_getRemainingLength(a);
     std::int32_t want = (std::int32_t)bytes;
-    std::int32_t avail = (std::int32_t)(rem - len + len); // = remaining, formula asli
+    std::int32_t avail = (std::int32_t)(rem - second + first);
     return (std::int32_t)(want > avail ? avail : want);
 }
 } // namespace

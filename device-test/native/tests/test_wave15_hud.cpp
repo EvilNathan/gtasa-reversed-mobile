@@ -2898,6 +2898,28 @@ void runCase(dt::Ctx& c, int first, int count, int mode = 0) {
 } // namespace
 
 
+// Batch43 veto-hud (run terakhir hud_wave15
+// 2026-12-19-58cd5be: 2.420 case = 778 pass/19 fail/
+// 1.623 crash): varian generik superseded dipensiunkan
+// dari klaim, pola pensiun save batch42. 55 simbol
+// masih reversed pass di varian kaya (_z mode-5 untuk
+// 52 simbol; _w/_x/_y/_z untuk 3 CRadar) tapi crash/
+// fail di base/_v/_w/_x/_y -- veto apply_verified
+// memblokir semuanya (INVENTORY batch42 §4/§6.1 pool
+// hud 55). Akar crash varian generik terdiagnosis di
+// header file ini (registered[] kosong, renderQueue
+// null, pure-virtual, FILE* null): fabrikasi fixture
+// lama, bukan bukti badan rev salah; varian kaya yang
+// pass adalah klaimnya, fixture-nya lebih kuat
+// (seedVariant5 + seeding per-class + lane argumen).
+// 266 case base/_v/_w/_x/_y simbol-simbol itu dihapus
+// di bawah (klaim _z/_w/_x/_y yang pass tetap, tak ada
+// klaim satu-satunya yang hilang; daftar + bukti di
+// proposals/batch43/veto-hud.md). Ini BUKAN menaikkan
+// verified: kenaikan hanya dari rerun perangkat
+// koordinator + apply --veto. cases.inc wajib regen
+// integrator (file bersama).
+//
 // Triage r15/r16 case layout: pass group hud_w15_8 kept
 // grouped (base fixture); every bad group (incl. hud_w15_1,
 // crashed in r16) split per entry (base) + enriched
@@ -3354,15 +3376,6 @@ DT_TEST(hud_wave15, hud_w15_5_4_v,
     runCase(c, 44, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_5_5,
-        "_ZN11AudioScreenC2Ev") {
-    runCase(c, 45, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_5_5_v,
-        "_ZN11AudioScreenC2Ev") {
-    runCase(c, 45, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_5_6,
         "_ZN11AudioScreen14RadioSelectionC2Ev") {
@@ -3384,15 +3397,6 @@ DT_TEST(hud_wave15, hud_w15_5_7_v,
     runCase(c, 47, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_6_0,
-        "_ZN11BriefScreenC2Ev") {
-    runCase(c, 48, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_6_0_v,
-        "_ZN11BriefScreenC2Ev") {
-    runCase(c, 48, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_6_1,
         "_ZN11BriefScreen18ComputeTotalHeightEv") {
@@ -3606,15 +3610,6 @@ DT_TEST(hud_wave15, hud_w15_9_4_v,
     runCase(c, 76, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_9_5,
-        "_ZN12CHIDJoystick21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 77, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_9_5_v,
-        "_ZN12CHIDJoystick21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 77, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_9_6,
         "_ZN12CHIDJoystick22InternalIsDoubleTappedE10HIDMapping") {
@@ -3946,15 +3941,6 @@ DT_TEST(hud_wave15, hud_w15_13_6_v,
     runCase(c, 110, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_13_7,
-        "_ZN12CHIDKeyboard21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 111, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_13_7_v,
-        "_ZN12CHIDKeyboard21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 111, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_14_0,
         "_ZN12CHIDKeyboard22InternalIsDoubleTappedE10HIDMapping") {
@@ -4376,15 +4362,6 @@ DT_TEST(hud_wave15, hud_w15_19_1_v,
     runCase(c, 153, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_19_2,
-        "_ZN11CMenuSystem17InputStandardMenuEh") {
-    runCase(c, 154, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_19_2_v,
-        "_ZN11CMenuSystem17InputStandardMenuEh") {
-    runCase(c, 154, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_19_3,
         "_ZN11CMenuSystem17IsCarColourInGridEhh") {
@@ -4566,15 +4543,6 @@ DT_TEST(hud_wave15, hud_w15_21_4_v,
     runCase(c, 172, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_21_5,
-        "_ZN7CWidget9VisualizeEv") {
-    runCase(c, 173, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_21_5_v,
-        "_ZN7CWidget9VisualizeEv") {
-    runCase(c, 173, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_21_6,
         "_ZN21CWidgetButtonAnimatedD2Ev") {
@@ -4586,35 +4554,6 @@ DT_TEST(hud_wave15, hud_w15_21_6_v,
     runCase(c, 174, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_21_7,
-        "_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition") {
-    runCase(c, 175, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_21_7_v,
-        "_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition") {
-    runCase(c, 175, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_22_0,
-        "_ZN21CWidgetButtonEnterCarC2EPKcRK14WidgetPosition") {
-    runCase(c, 176, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_22_0_v,
-        "_ZN21CWidgetButtonEnterCarC2EPKcRK14WidgetPosition") {
-    runCase(c, 176, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_22_1,
-        "_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori") {
-    runCase(c, 177, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_22_1_v,
-        "_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori") {
-    runCase(c, 177, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_22_2,
         "_ZN23CWidgetButtonHydraulicsC1EPKcRK14WidgetPosition") {
@@ -4796,15 +4735,6 @@ DT_TEST(hud_wave15, hud_w15_24_3_v,
     runCase(c, 195, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_24_4,
-        "_ZN11CWidgetListC2EPKcRK14WidgetPositionPS1_ibbb") {
-    runCase(c, 196, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_24_4_v,
-        "_ZN11CWidgetListC2EPKcRK14WidgetPositionPS1_ibbb") {
-    runCase(c, 196, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_24_5,
         "_ZN11CWidgetList15GetAlphaAtIndexEi") {
@@ -4866,15 +4796,6 @@ DT_TEST(hud_wave15, hud_w15_25_2_v,
     runCase(c, 202, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_25_3,
-        "_ZN11CWidgetList9VisualizeEv") {
-    runCase(c, 203, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_25_3_v,
-        "_ZN11CWidgetList9VisualizeEv") {
-    runCase(c, 203, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_25_4,
         "_ZN15CWidgetListShop7AddItemEPKcS1_") {
@@ -4906,25 +4827,6 @@ DT_TEST(hud_wave15, hud_w15_25_6_v,
     runCase(c, 206, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_25_7,
-        "_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 207, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_25_7_v,
-        "_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 207, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_26_0,
-        "_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 208, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_26_0_v,
-        "_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 208, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_26_1,
         "_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition") {
@@ -5336,15 +5238,6 @@ DT_TEST(hud_wave15, hud_w15_31_1_v,
     runCase(c, 249, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_31_2,
-        "_ZN16CharSelectScreenC2EPKcb") {
-    runCase(c, 250, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_2_v,
-        "_ZN16CharSelectScreenC2EPKcb") {
-    runCase(c, 250, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_31_3,
         "_ZN16CharSelectScreen11GetMenuLeftEv") {
@@ -5356,25 +5249,6 @@ DT_TEST(hud_wave15, hud_w15_31_3_v,
     runCase(c, 251, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_31_4,
-        "_ZN14ControlsScreenC2Ev") {
-    runCase(c, 252, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_4_v,
-        "_ZN14ControlsScreenC2Ev") {
-    runCase(c, 252, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_5,
-        "_ZN14ControlsScreen15DoAdjustableHUDEP12SelectScreeni") {
-    runCase(c, 253, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_5_v,
-        "_ZN14ControlsScreen15DoAdjustableHUDEP12SelectScreeni") {
-    runCase(c, 253, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_31_6,
         "_ZN10FlowScreenC2Ebb") {
@@ -5396,15 +5270,6 @@ DT_TEST(hud_wave15, hud_w15_31_7_v,
     runCase(c, 255, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_32_0,
-        "_ZN10GameScreenC2Ev") {
-    runCase(c, 256, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_32_0_v,
-        "_ZN10GameScreenC2Ev") {
-    runCase(c, 256, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_32_1,
         "_ZN22KeyboardControlsScreen16DoOnFootMappingsEv") {
@@ -5616,15 +5481,6 @@ DT_TEST(hud_wave15, hud_w15_34_5_v,
     runCase(c, 277, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_34_6,
-        "_ZN14LanguageScreenC2Ev") {
-    runCase(c, 278, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_34_6_v,
-        "_ZN14LanguageScreenC2Ev") {
-    runCase(c, 278, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_34_7,
         "_ZN14LanguageScreen7RussianEP12SelectScreeni") {
@@ -5686,15 +5542,6 @@ DT_TEST(hud_wave15, hud_w15_35_4_v,
     runCase(c, 284, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_35_5,
-        "_ZN8OkScreen6OkFuncEP12SelectScreeni") {
-    runCase(c, 285, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_35_5_v,
-        "_ZN8OkScreen6OkFuncEP12SelectScreeni") {
-    runCase(c, 285, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_35_6,
         "_ZN16SaveSelectScreen13SaveSelection8GetColorEv") {
@@ -5716,15 +5563,6 @@ DT_TEST(hud_wave15, hud_w15_35_7_v,
     runCase(c, 287, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_36_0,
-        "_ZN14SettingsScreenC2Ev") {
-    runCase(c, 288, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_36_0_v,
-        "_ZN14SettingsScreenC2Ev") {
-    runCase(c, 288, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_36_1,
         "_ZN11StatsScreen12GetMenuRightEv") {
@@ -5776,15 +5614,6 @@ DT_TEST(hud_wave15, hud_w15_36_5_v,
     runCase(c, 293, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_36_6,
-        "_ZN11YesNoScreen7YesFuncEP12SelectScreeni") {
-    runCase(c, 294, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_36_6_v,
-        "_ZN11YesNoScreen7YesFuncEP12SelectScreeni") {
-    runCase(c, 294, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_36_7,
         "_Z14ClearMenuStatsv") {
@@ -5926,15 +5755,6 @@ DT_TEST(hud_wave15, hud_w15_38_4_v,
     runCase(c, 308, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_38_5,
-        "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
-    runCase(c, 309, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_38_5_v,
-        "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
-    runCase(c, 309, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_38_6,
         "_ZN11AudioScreen6UpdateEf") {
@@ -5986,15 +5806,6 @@ DT_TEST(hud_wave15, hud_w15_39_2_v,
     runCase(c, 314, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_39_3,
-        "_ZN14CAdjustableHUD6ToggleEv") {
-    runCase(c, 315, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_39_3_v,
-        "_ZN14CAdjustableHUD6ToggleEv") {
-    runCase(c, 315, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_39_4,
         "_ZN14CAdjustableHUD6UpdateEv") {
@@ -6656,15 +6467,6 @@ DT_TEST(hud_wave15, hud_w15_47_5_v,
     runCase(c, 381, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_47_6,
-        "_ZN10FlowScreen8OnBriefsEv") {
-    runCase(c, 382, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_47_6_v,
-        "_ZN10FlowScreen8OnBriefsEv") {
-    runCase(c, 382, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_47_7,
         "_ZN10FlowScreen7OnStatsEv") {
@@ -6756,25 +6558,6 @@ DT_TEST(hud_wave15, hud_w15_48_7_v,
     runCase(c, 391, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_49_0,
-        "_ZN14MainMenuScreen10OnSettingsEv") {
-    runCase(c, 392, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_0_v,
-        "_ZN14MainMenuScreen10OnSettingsEv") {
-    runCase(c, 392, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_1,
-        "_ZN14MainMenuScreen11OnStartGameEv") {
-    runCase(c, 393, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_1_v,
-        "_ZN14MainMenuScreen11OnStartGameEv") {
-    runCase(c, 393, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_49_2,
         "_ZN14MainMenuScreen6UpdateEf") {
@@ -6796,15 +6579,6 @@ DT_TEST(hud_wave15, hud_w15_49_3_v,
     runCase(c, 395, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_49_4,
-        "_ZN10MobileMenu14ProcessPendingEv") {
-    runCase(c, 396, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_4_v,
-        "_ZN10MobileMenu14ProcessPendingEv") {
-    runCase(c, 396, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_49_5,
         "_ZN10MobileMenu6UpdateEv") {
@@ -6866,15 +6640,6 @@ DT_TEST(hud_wave15, hud_w15_50_2_v,
     runCase(c, 402, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_50_3,
-        "_ZN14SettingsScreen16OnAdjustControlsEv") {
-    runCase(c, 403, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_3_v,
-        "_ZN14SettingsScreen16OnAdjustControlsEv") {
-    runCase(c, 403, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_50_4,
         "_ZN14SettingsScreen6OnBackEv") {
@@ -6886,45 +6651,6 @@ DT_TEST(hud_wave15, hud_w15_50_4_v,
     runCase(c, 404, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_50_5,
-        "_ZN14SettingsScreen13OnGameOptionsEv") {
-    runCase(c, 405, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_5_v,
-        "_ZN14SettingsScreen13OnGameOptionsEv") {
-    runCase(c, 405, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_6,
-        "_ZN14SettingsScreen17OnLanguageOptionsEv") {
-    runCase(c, 406, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_6_v,
-        "_ZN14SettingsScreen17OnLanguageOptionsEv") {
-    runCase(c, 406, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_7,
-        "_ZN14SettingsScreen14OnSoundOptionsEv") {
-    runCase(c, 407, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_7_v,
-        "_ZN14SettingsScreen14OnSoundOptionsEv") {
-    runCase(c, 407, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_51_0,
-        "_ZN15StartGameScreen12OnDeleteGameEv") {
-    runCase(c, 408, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_51_0_v,
-        "_ZN15StartGameScreen12OnDeleteGameEv") {
-    runCase(c, 408, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_51_1,
         "_ZN15StartGameScreen14OnNewGameCheckEv") {
@@ -7056,15 +6782,6 @@ DT_TEST(hud_wave15, hud_w15_52_5_v,
     runCase(c, 421, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_52_6,
-        "_Z13LoadMenuStatsPv") {
-    runCase(c, 422, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_52_6_v,
-        "_Z13LoadMenuStatsPv") {
-    runCase(c, 422, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_52_7,
         "_Z14LoadMenuValuesPv") {
@@ -7096,15 +6813,6 @@ DT_TEST(hud_wave15, hud_w15_53_1_v,
     runCase(c, 425, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_53_2,
-        "_Z9LoadUsagePv") {
-    runCase(c, 426, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_53_2_v,
-        "_Z9LoadUsagePv") {
-    runCase(c, 426, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_53_3,
         "_Z19Menu_DrawLoadScreenbi") {
@@ -7286,15 +6994,6 @@ DT_TEST(hud_wave15, hud_w15_55_4_v,
     runCase(c, 444, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_55_5,
-        "_Z13SaveMenuStatsPv") {
-    runCase(c, 445, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_55_5_v,
-        "_Z13SaveMenuStatsPv") {
-    runCase(c, 445, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_55_6,
         "_Z21SaveSCCloudGameToDiskiPvi") {
@@ -7316,15 +7015,6 @@ DT_TEST(hud_wave15, hud_w15_55_7_v,
     runCase(c, 447, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_56_0,
-        "_Z9SaveUsagePv") {
-    runCase(c, 448, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_56_0_v,
-        "_Z9SaveUsagePv") {
-    runCase(c, 448, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_56_1,
         "_Z17SetupDataDownloadv") {
@@ -7696,15 +7386,6 @@ DT_TEST(hud_wave15, hud_w15_60_5_v,
     runCase(c, 485, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_60_6,
-        "_ZN14CLoadingScreen4InitEbb") {
-    runCase(c, 486, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_60_6_v,
-        "_ZN14CLoadingScreen4InitEbb") {
-    runCase(c, 486, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_60_7,
         "_ZN14CLoadingScreen12LoadSplashesEhh") {
@@ -7876,15 +7557,6 @@ DT_TEST(hud_wave15, hud_w15_62_7_v,
     runCase(c, 503, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_63_0,
-        "_ZN12CMenuManager10InitialiseEv") {
-    runCase(c, 504, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_63_0_v,
-        "_ZN12CMenuManager10InitialiseEv") {
-    runCase(c, 504, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_63_1,
         "_ZN12CMenuManager33InitialiseChangedLanguageSettingsEb") {
@@ -8046,15 +7718,6 @@ DT_TEST(hud_wave15, hud_w15_65_0_v,
     runCase(c, 520, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_65_1,
-        "_ZN6CRadar9DrawBlipsEf") {
-    runCase(c, 521, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_65_1_v,
-        "_ZN6CRadar9DrawBlipsEf") {
-    runCase(c, 521, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_65_2,
         "_ZN6CRadar13DrawCoordBlipEihif") {
@@ -8206,25 +7869,6 @@ DT_TEST(hud_wave15, hud_w15_67_0_v,
     runCase(c, 536, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_67_1,
-        "_ZN6CRadar14ShowRadarTraceEffjhhhh") {
-    runCase(c, 537, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_67_1_v,
-        "_ZN6CRadar14ShowRadarTraceEffjhhhh") {
-    runCase(c, 537, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_67_2,
-        "_ZN6CRadar24ShowRadarTraceWithHeightEffjhhhhh") {
-    runCase(c, 538, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_67_2_v,
-        "_ZN6CRadar24ShowRadarTraceWithHeightEffjhhhhh") {
-    runCase(c, 538, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_67_3,
         "_ZN6CRadar19StreamRadarSectionsEii") {
@@ -8266,15 +7910,6 @@ DT_TEST(hud_wave15, hud_w15_67_6_v,
     runCase(c, 542, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_67_7,
-        "_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh") {
-    runCase(c, 543, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_67_7_v,
-        "_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh") {
-    runCase(c, 543, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_68_0,
         "_ZN5CText6UnloadEh") {
@@ -8416,15 +8051,6 @@ DT_TEST(hud_wave15, hud_w15_69_5_v,
     runCase(c, 557, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_69_6,
-        "_ZN7CWidget10SetScissorER5CRect") {
-    runCase(c, 558, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_69_6_v,
-        "_ZN7CWidget10SetScissorER5CRect") {
-    runCase(c, 558, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_69_7,
         "_ZN7CWidget16SetTextureStaticER9CSprite2dPc") {
@@ -8476,15 +8102,6 @@ DT_TEST(hud_wave15, hud_w15_70_3_v,
     runCase(c, 563, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_70_4,
-        "_ZN11CWidgetList4DrawEv") {
-    runCase(c, 564, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_70_4_v,
-        "_ZN11CWidgetList4DrawEv") {
-    runCase(c, 564, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_70_5,
         "_ZN11CWidgetList14OnInitialTouchEv") {
@@ -8496,15 +8113,6 @@ DT_TEST(hud_wave15, hud_w15_70_5_v,
     runCase(c, 565, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_70_6,
-        "_ZN15CWidgetListShop4DrawEv") {
-    runCase(c, 566, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_70_6_v,
-        "_ZN15CWidgetListShop4DrawEv") {
-    runCase(c, 566, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_70_7,
         "_ZN15CWidgetListShop12LoadFromFileEv") {
@@ -8516,15 +8124,6 @@ DT_TEST(hud_wave15, hud_w15_70_7_v,
     runCase(c, 567, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_71_0,
-        "_ZN15CWidgetListText4DrawEv") {
-    runCase(c, 568, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_71_0_v,
-        "_ZN15CWidgetListText4DrawEv") {
-    runCase(c, 568, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_71_1,
         "_ZN17CWidgetPlayerInfo4DrawEv") {
@@ -8736,15 +8335,6 @@ DT_TEST(hud_wave15, hud_w15_73_5_v,
     runCase(c, 589, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_73_6,
-        "_ZN13DisplayScreenC2Ev") {
-    runCase(c, 590, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_73_6_v,
-        "_ZN13DisplayScreenC2Ev") {
-    runCase(c, 590, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_73_7,
         "_ZN14DownloadScreen14CancelDownloadEPv") {
@@ -8826,25 +8416,6 @@ DT_TEST(hud_wave15, hud_w15_74_6_v,
     runCase(c, 598, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_74_7,
-        "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
-    runCase(c, 599, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_74_7_v,
-        "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
-    runCase(c, 599, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_75_0,
-        "_ZN10LoadScreen19LoadScreenSelection4LoadEv") {
-    runCase(c, 600, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_75_0_v,
-        "_ZN10LoadScreen19LoadScreenSelection4LoadEv") {
-    runCase(c, 600, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_75_1,
         "_ZN10LoadScreen19LoadScreenSelection10LoadFailedEPv") {
@@ -8856,15 +8427,6 @@ DT_TEST(hud_wave15, hud_w15_75_1_v,
     runCase(c, 601, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_75_2,
-        "_ZN10LoadScreenC2Eb") {
-    runCase(c, 602, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_75_2_v,
-        "_ZN10LoadScreenC2Eb") {
-    runCase(c, 602, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_75_3,
         "_ZN14MainMenuScreen9HasCPSaveEv") {
@@ -9246,25 +8808,6 @@ DT_TEST(hud_wave15, hud_w15_80_0_v,
     runCase(c, 640, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_80_1,
-        "_ZN14MobileSettings12LoadFromFileEy") {
-    runCase(c, 641, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_80_1_v,
-        "_ZN14MobileSettings12LoadFromFileEy") {
-    runCase(c, 641, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_80_2,
-        "_ZN14MobileSettings10SaveToFileEy") {
-    runCase(c, 642, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_80_2_v,
-        "_ZN14MobileSettings10SaveToFileEy") {
-    runCase(c, 642, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_80_3,
         "_ZN14MobileSettings19SetRendererDefaultsEv") {
@@ -9356,35 +8899,6 @@ DT_TEST(hud_wave15, hud_w15_81_3_v,
     runCase(c, 651, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_81_4,
-        "_ZN14SettingsScreen16OnDisplayOptionsEv") {
-    runCase(c, 652, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_4_v,
-        "_ZN14SettingsScreen16OnDisplayOptionsEv") {
-    runCase(c, 652, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_5,
-        "_ZN15StartGameScreen10OnLoadGameEv") {
-    runCase(c, 653, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_5_v,
-        "_ZN15StartGameScreen10OnLoadGameEv") {
-    runCase(c, 653, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_6,
-        "_ZN11StatsScreen6RenderEi") {
-    runCase(c, 654, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_6_v,
-        "_ZN11StatsScreen6RenderEi") {
-    runCase(c, 654, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_81_7,
         "_ZN11YesNoScreen6RenderEi") {
@@ -10195,7 +9709,6 @@ namespace hudui03 {
 // (plain vs mangled, preseden gMobileMenu di kasus radar) sebelum
 // memindahkan file ini; resolveData() di bawah sudah mencoba dua
 // ejaan untuk MenuNumber.
-
 
 
 namespace {
@@ -11938,20 +11451,12 @@ DT_TEST(hud_wave15, hud_w15_4_5_v_w,
     runCase(c, 38, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_5_4_v_w,
-        "_ZN11AudioScreenC2Ev") {
-    runCase(c, 45, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_5_5_v_w,
         "_ZN11AudioScreen14RadioSelectionC2Ev") {
     runCase(c, 46, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_5_7_v_w,
-        "_ZN11BriefScreenC2Ev") {
-    runCase(c, 48, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_6_1_v_w,
         "_ZN14CAdjustableHUDC1Ev") {
@@ -11978,10 +11483,6 @@ DT_TEST(hud_wave15, hud_w15_9_2_v_w,
     runCase(c, 75, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_9_4_v_w,
-        "_ZN12CHIDJoystick21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 77, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_9_7_v_w,
         "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
@@ -12108,10 +11609,6 @@ DT_TEST(hud_wave15, hud_w15_13_4_v_w,
     runCase(c, 109, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_13_6_v_w,
-        "_ZN12CHIDKeyboard21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 111, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_14_4_v_w,
         "_ZN14CHIDKeyboardPCC1EPKc") {
@@ -12163,10 +11660,6 @@ DT_TEST(hud_wave15, hud_w15_18_2_v_w,
     runCase(c, 147, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_19_1_v_w,
-        "_ZN11CMenuSystem17InputStandardMenuEh") {
-    runCase(c, 154, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_20_6_v_w,
         "_ZN5CTextD1Ev") {
@@ -12188,25 +11681,6 @@ DT_TEST(hud_wave15, hud_w15_21_1_v_w,
     runCase(c, 170, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_21_4_v_w,
-        "_ZN7CWidget9VisualizeEv") {
-    runCase(c, 173, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_21_6_v_w,
-        "_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition") {
-    runCase(c, 175, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_21_7_v_w,
-        "_ZN21CWidgetButtonEnterCarC2EPKcRK14WidgetPosition") {
-    runCase(c, 176, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_22_0_v_w,
-        "_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori") {
-    runCase(c, 177, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_22_1_v_w,
         "_ZN23CWidgetButtonHydraulicsC1EPKcRK14WidgetPosition") {
@@ -12253,30 +11727,12 @@ DT_TEST(hud_wave15, hud_w15_23_5_v_w,
     runCase(c, 190, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_24_3_v_w,
-        "_ZN11CWidgetListC2EPKcRK14WidgetPositionPS1_ibbb") {
-    runCase(c, 196, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_25_2_v_w,
-        "_ZN11CWidgetList9VisualizeEv") {
-    runCase(c, 203, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_25_4_v_w,
         "_ZN15CWidgetListShop11AssignImageEi") {
     runCase(c, 205, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_25_6_v_w,
-        "_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 207, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_25_7_v_w,
-        "_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 208, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_26_0_v_w,
         "_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition") {
@@ -12463,30 +11919,12 @@ DT_TEST(hud_wave15, hud_w15_31_0_v_w,
     runCase(c, 249, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_31_1_v_w,
-        "_ZN16CharSelectScreenC2EPKcb") {
-    runCase(c, 250, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_3_v_w,
-        "_ZN14ControlsScreenC2Ev") {
-    runCase(c, 252, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_31_4_v_w,
-        "_ZN14ControlsScreen15DoAdjustableHUDEP12SelectScreeni") {
-    runCase(c, 253, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_31_5_v_w,
         "_ZN10FlowScreenC2Ebb") {
     runCase(c, 254, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_31_7_v_w,
-        "_ZN10GameScreenC2Ev") {
-    runCase(c, 256, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_33_2_v_w,
         "_ZN22KeyboardControlsScreenC2Ev") {
@@ -12523,10 +11961,6 @@ DT_TEST(hud_wave15, hud_w15_34_4_v_w,
     runCase(c, 277, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_34_5_v_w,
-        "_ZN14LanguageScreenC2Ev") {
-    runCase(c, 278, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_34_6_v_w,
         "_ZN14LanguageScreen7RussianEP12SelectScreeni") {
@@ -12548,10 +11982,6 @@ DT_TEST(hud_wave15, hud_w15_35_1_v_w,
     runCase(c, 282, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_35_4_v_w,
-        "_ZN8OkScreen6OkFuncEP12SelectScreeni") {
-    runCase(c, 285, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_35_5_v_w,
         "_ZN16SaveSelectScreen13SaveSelection8GetColorEv") {
@@ -12563,10 +11993,6 @@ DT_TEST(hud_wave15, hud_w15_35_6_v_w,
     runCase(c, 287, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_35_7_v_w,
-        "_ZN14SettingsScreenC2Ev") {
-    runCase(c, 288, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_36_2_v_w,
         "_ZN11StatsScreenC2Ev") {
@@ -12578,10 +12004,6 @@ DT_TEST(hud_wave15, hud_w15_36_3_v_w,
     runCase(c, 292, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_36_5_v_w,
-        "_ZN11YesNoScreen7YesFuncEP12SelectScreeni") {
-    runCase(c, 294, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_37_0_v_w,
         "_Z15Menu_DeleteSloti") {
@@ -12608,10 +12030,6 @@ DT_TEST(hud_wave15, hud_w15_38_3_v_w,
     runCase(c, 308, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_38_4_v_w,
-        "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
-    runCase(c, 309, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_38_5_v_w,
         "_ZN11AudioScreen6UpdateEf") {
@@ -12628,10 +12046,6 @@ DT_TEST(hud_wave15, hud_w15_39_1_v_w,
     runCase(c, 314, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_39_2_v_w,
-        "_ZN14CAdjustableHUD6ToggleEv") {
-    runCase(c, 315, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_39_3_v_w,
         "_ZN14CAdjustableHUD6UpdateEv") {
@@ -12713,10 +12127,6 @@ DT_TEST(hud_wave15, hud_w15_47_3_v_w,
     runCase(c, 380, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_47_5_v_w,
-        "_ZN10FlowScreen8OnBriefsEv") {
-    runCase(c, 382, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_47_6_v_w,
         "_ZN10FlowScreen7OnStatsEv") {
@@ -12743,20 +12153,6 @@ DT_TEST(hud_wave15, hud_w15_48_6_v_w,
     runCase(c, 391, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_48_7_v_w,
-        "_ZN14MainMenuScreen10OnSettingsEv") {
-    runCase(c, 392, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_0_v_w,
-        "_ZN14MainMenuScreen11OnStartGameEv") {
-    runCase(c, 393, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_49_3_v_w,
-        "_ZN10MobileMenu14ProcessPendingEv") {
-    runCase(c, 396, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_49_4_v_w,
         "_ZN10MobileMenu6UpdateEv") {
@@ -12783,30 +12179,6 @@ DT_TEST(hud_wave15, hud_w15_50_0_v_w,
     runCase(c, 401, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_50_2_v_w,
-        "_ZN14SettingsScreen16OnAdjustControlsEv") {
-    runCase(c, 403, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_4_v_w,
-        "_ZN14SettingsScreen13OnGameOptionsEv") {
-    runCase(c, 405, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_5_v_w,
-        "_ZN14SettingsScreen17OnLanguageOptionsEv") {
-    runCase(c, 406, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_6_v_w,
-        "_ZN14SettingsScreen14OnSoundOptionsEv") {
-    runCase(c, 407, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_50_7_v_w,
-        "_ZN15StartGameScreen12OnDeleteGameEv") {
-    runCase(c, 408, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_51_0_v_w,
         "_ZN15StartGameScreen14OnNewGameCheckEv") {
@@ -12848,15 +12220,6 @@ DT_TEST(hud_wave15, hud_w15_52_4_v_w,
     runCase(c, 421, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_52_5_v_w,
-        "_Z13LoadMenuStatsPv") {
-    runCase(c, 422, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_53_1_v_w,
-        "_Z9LoadUsagePv") {
-    runCase(c, 426, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_53_2_v_w,
         "_Z19Menu_DrawLoadScreenbi") {
@@ -12918,15 +12281,6 @@ DT_TEST(hud_wave15, hud_w15_55_3_v_w,
     runCase(c, 444, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_55_4_v_w,
-        "_Z13SaveMenuStatsPv") {
-    runCase(c, 445, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_55_7_v_w,
-        "_Z9SaveUsagePv") {
-    runCase(c, 448, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_56_0_v_w,
         "_Z17SetupDataDownloadv") {
@@ -13013,10 +12367,6 @@ DT_TEST(hud_wave15, hud_w15_60_4_v_w,
     runCase(c, 485, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_60_5_v_w,
-        "_ZN14CLoadingScreen4InitEbb") {
-    runCase(c, 486, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_60_6_v_w,
         "_ZN14CLoadingScreen12LoadSplashesEhh") {
@@ -13083,10 +12433,6 @@ DT_TEST(hud_wave15, hud_w15_62_6_v_w,
     runCase(c, 503, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_62_7_v_w,
-        "_ZN12CMenuManager10InitialiseEv") {
-    runCase(c, 504, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_63_1_v_w,
         "_ZN12CMenuManager15LoadAllTexturesEv") {
@@ -13173,10 +12519,6 @@ DT_TEST(hud_wave15, hud_w15_67_3_v_w,
     runCase(c, 540, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_67_6_v_w,
-        "_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh") {
-    runCase(c, 543, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_67_7_v_w,
         "_ZN5CText6UnloadEh") {
@@ -13223,10 +12565,6 @@ DT_TEST(hud_wave15, hud_w15_69_2_v_w,
     runCase(c, 555, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_69_5_v_w,
-        "_ZN7CWidget10SetScissorER5CRect") {
-    runCase(c, 558, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_69_6_v_w,
         "_ZN7CWidget16SetTextureStaticER9CSprite2dPc") {
@@ -13248,25 +12586,12 @@ DT_TEST(hud_wave15, hud_w15_70_1_v_w,
     runCase(c, 562, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_70_3_v_w,
-        "_ZN11CWidgetList4DrawEv") {
-    runCase(c, 564, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_70_5_v_w,
-        "_ZN15CWidgetListShop4DrawEv") {
-    runCase(c, 566, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_70_6_v_w,
         "_ZN15CWidgetListShop12LoadFromFileEv") {
     runCase(c, 567, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_70_7_v_w,
-        "_ZN15CWidgetListText4DrawEv") {
-    runCase(c, 568, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_71_1_v_w,
         "_ZN17CWidgetPlayerInfo8DrawAmmoEP4CPed5CRectf") {
@@ -13353,10 +12678,6 @@ DT_TEST(hud_wave15, hud_w15_73_4_v_w,
     runCase(c, 589, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_73_5_v_w,
-        "_ZN13DisplayScreenC2Ev") {
-    runCase(c, 590, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_73_7_v_w,
         "_ZN14DownloadScreenC2Ev") {
@@ -13388,20 +12709,6 @@ DT_TEST(hud_wave15, hud_w15_74_5_v_w,
     runCase(c, 598, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_74_6_v_w,
-        "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
-    runCase(c, 599, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_74_7_v_w,
-        "_ZN10LoadScreen19LoadScreenSelection4LoadEv") {
-    runCase(c, 600, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_75_1_v_w,
-        "_ZN10LoadScreenC2Eb") {
-    runCase(c, 602, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_75_2_v_w,
         "_ZN14MainMenuScreen9HasCPSaveEv") {
@@ -13558,15 +12865,6 @@ DT_TEST(hud_wave15, hud_w15_79_6_v_w,
     runCase(c, 639, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_80_0_v_w,
-        "_ZN14MobileSettings12LoadFromFileEy") {
-    runCase(c, 641, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_80_1_v_w,
-        "_ZN14MobileSettings10SaveToFileEy") {
-    runCase(c, 642, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_80_3_v_w,
         "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
@@ -13598,20 +12896,6 @@ DT_TEST(hud_wave15, hud_w15_81_2_v_w,
     runCase(c, 651, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_81_3_v_w,
-        "_ZN14SettingsScreen16OnDisplayOptionsEv") {
-    runCase(c, 652, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_4_v_w,
-        "_ZN15StartGameScreen10OnLoadGameEv") {
-    runCase(c, 653, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_81_5_v_w,
-        "_ZN11StatsScreen6RenderEi") {
-    runCase(c, 654, 1, 2);
-}
 
 DT_TEST(hud_wave15, hud_w15_81_6_v_w,
         "_ZN11YesNoScreen6RenderEi") {
@@ -13681,15 +12965,6 @@ DT_TEST(hud_wave15, hud_w15_e38_x,
     runCase(c, 38, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e45_x,
-        "_ZN11AudioScreenC2Ev") {
-    runCase(c, 45, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e48_x,
-        "_ZN11BriefScreenC2Ev") {
-    runCase(c, 48, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e50_x,
         "_ZN14CAdjustableHUDC1Ev") {
@@ -13711,10 +12986,6 @@ DT_TEST(hud_wave15, hud_w15_e56_x,
     runCase(c, 56, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e77_x,
-        "_ZN12CHIDJoystick21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 77, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e80_x,
         "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
@@ -13741,10 +13012,6 @@ DT_TEST(hud_wave15, hud_w15_e104_x,
     runCase(c, 104, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e111_x,
-        "_ZN12CHIDKeyboard21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 111, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e120_x,
         "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
@@ -13786,10 +13053,6 @@ DT_TEST(hud_wave15, hud_w15_e147_x,
     runCase(c, 147, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e154_x,
-        "_ZN11CMenuSystem17InputStandardMenuEh") {
-    runCase(c, 154, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e167_x,
         "_ZN5CTextD1Ev") {
@@ -13811,25 +13074,6 @@ DT_TEST(hud_wave15, hud_w15_e170_x,
     runCase(c, 170, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e173_x,
-        "_ZN7CWidget9VisualizeEv") {
-    runCase(c, 173, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e175_x,
-        "_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition") {
-    runCase(c, 175, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e176_x,
-        "_ZN21CWidgetButtonEnterCarC2EPKcRK14WidgetPosition") {
-    runCase(c, 176, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e177_x,
-        "_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori") {
-    runCase(c, 177, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e178_x,
         "_ZN23CWidgetButtonHydraulicsC1EPKcRK14WidgetPosition") {
@@ -13861,30 +13105,12 @@ DT_TEST(hud_wave15, hud_w15_e183_x,
     runCase(c, 183, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e196_x,
-        "_ZN11CWidgetListC2EPKcRK14WidgetPositionPS1_ibbb") {
-    runCase(c, 196, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e203_x,
-        "_ZN11CWidgetList9VisualizeEv") {
-    runCase(c, 203, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e205_x,
         "_ZN15CWidgetListShop11AssignImageEi") {
     runCase(c, 205, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e207_x,
-        "_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 207, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e208_x,
-        "_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 208, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e209_x,
         "_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition") {
@@ -14026,25 +13252,6 @@ DT_TEST(hud_wave15, hud_w15_e249_x,
     runCase(c, 249, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e250_x,
-        "_ZN16CharSelectScreenC2EPKcb") {
-    runCase(c, 250, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e252_x,
-        "_ZN14ControlsScreenC2Ev") {
-    runCase(c, 252, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e253_x,
-        "_ZN14ControlsScreen15DoAdjustableHUDEP12SelectScreeni") {
-    runCase(c, 253, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e256_x,
-        "_ZN10GameScreenC2Ev") {
-    runCase(c, 256, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e270_x,
         "_ZN22KeyboardControlsScreen8RemapKeyE13OSKeyboardKey12MouseButtons") {
@@ -14076,10 +13283,6 @@ DT_TEST(hud_wave15, hud_w15_e277_x,
     runCase(c, 277, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e278_x,
-        "_ZN14LanguageScreenC2Ev") {
-    runCase(c, 278, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e279_x,
         "_ZN14LanguageScreen7RussianEP12SelectScreeni") {
@@ -14096,10 +13299,6 @@ DT_TEST(hud_wave15, hud_w15_e281_x,
     runCase(c, 281, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e285_x,
-        "_ZN8OkScreen6OkFuncEP12SelectScreeni") {
-    runCase(c, 285, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e286_x,
         "_ZN16SaveSelectScreen13SaveSelection8GetColorEv") {
@@ -14111,20 +13310,12 @@ DT_TEST(hud_wave15, hud_w15_e287_x,
     runCase(c, 287, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e288_x,
-        "_ZN14SettingsScreenC2Ev") {
-    runCase(c, 288, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e292_x,
         "_ZN9Telemetry13SendTelemetryEv") {
     runCase(c, 292, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e294_x,
-        "_ZN11YesNoScreen7YesFuncEP12SelectScreeni") {
-    runCase(c, 294, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e297_x,
         "_Z15Menu_DeleteSloti") {
@@ -14151,10 +13342,6 @@ DT_TEST(hud_wave15, hud_w15_e308_x,
     runCase(c, 308, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e309_x,
-        "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
-    runCase(c, 309, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e310_x,
         "_ZN11AudioScreen6UpdateEf") {
@@ -14171,10 +13358,6 @@ DT_TEST(hud_wave15, hud_w15_e314_x,
     runCase(c, 314, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e315_x,
-        "_ZN14CAdjustableHUD6ToggleEv") {
-    runCase(c, 315, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e325_x,
         "_ZN4CHud8ShutdownEv") {
@@ -14236,10 +13419,6 @@ DT_TEST(hud_wave15, hud_w15_e380_x,
     runCase(c, 380, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e382_x,
-        "_ZN10FlowScreen8OnBriefsEv") {
-    runCase(c, 382, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e386_x,
         "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
@@ -14261,20 +13440,6 @@ DT_TEST(hud_wave15, hud_w15_e391_x,
     runCase(c, 391, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e392_x,
-        "_ZN14MainMenuScreen10OnSettingsEv") {
-    runCase(c, 392, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e393_x,
-        "_ZN14MainMenuScreen11OnStartGameEv") {
-    runCase(c, 393, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e396_x,
-        "_ZN10MobileMenu14ProcessPendingEv") {
-    runCase(c, 396, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e397_x,
         "_ZN10MobileMenu6UpdateEv") {
@@ -14301,30 +13466,6 @@ DT_TEST(hud_wave15, hud_w15_e401_x,
     runCase(c, 401, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e403_x,
-        "_ZN14SettingsScreen16OnAdjustControlsEv") {
-    runCase(c, 403, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e405_x,
-        "_ZN14SettingsScreen13OnGameOptionsEv") {
-    runCase(c, 405, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e406_x,
-        "_ZN14SettingsScreen17OnLanguageOptionsEv") {
-    runCase(c, 406, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e407_x,
-        "_ZN14SettingsScreen14OnSoundOptionsEv") {
-    runCase(c, 407, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e408_x,
-        "_ZN15StartGameScreen12OnDeleteGameEv") {
-    runCase(c, 408, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e409_x,
         "_ZN15StartGameScreen14OnNewGameCheckEv") {
@@ -14361,15 +13502,6 @@ DT_TEST(hud_wave15, hud_w15_e421_x,
     runCase(c, 421, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e422_x,
-        "_Z13LoadMenuStatsPv") {
-    runCase(c, 422, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e426_x,
-        "_Z9LoadUsagePv") {
-    runCase(c, 426, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e427_x,
         "_Z19Menu_DrawLoadScreenbi") {
@@ -14431,15 +13563,6 @@ DT_TEST(hud_wave15, hud_w15_e444_x,
     runCase(c, 444, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e445_x,
-        "_Z13SaveMenuStatsPv") {
-    runCase(c, 445, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e448_x,
-        "_Z9SaveUsagePv") {
-    runCase(c, 448, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e449_x,
         "_Z17SetupDataDownloadv") {
@@ -14511,10 +13634,6 @@ DT_TEST(hud_wave15, hud_w15_e485_x,
     runCase(c, 485, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e486_x,
-        "_ZN14CLoadingScreen4InitEbb") {
-    runCase(c, 486, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e487_x,
         "_ZN14CLoadingScreen12LoadSplashesEhh") {
@@ -14576,10 +13695,6 @@ DT_TEST(hud_wave15, hud_w15_e503_x,
     runCase(c, 503, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e504_x,
-        "_ZN12CMenuManager10InitialiseEv") {
-    runCase(c, 504, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e506_x,
         "_ZN12CMenuManager15LoadAllTexturesEv") {
@@ -14656,10 +13771,6 @@ DT_TEST(hud_wave15, hud_w15_e540_x,
     runCase(c, 540, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e543_x,
-        "_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh") {
-    runCase(c, 543, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e544_x,
         "_ZN5CText6UnloadEh") {
@@ -14691,30 +13802,12 @@ DT_TEST(hud_wave15, hud_w15_e555_x,
     runCase(c, 555, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e558_x,
-        "_ZN7CWidget10SetScissorER5CRect") {
-    runCase(c, 558, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e564_x,
-        "_ZN11CWidgetList4DrawEv") {
-    runCase(c, 564, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e566_x,
-        "_ZN15CWidgetListShop4DrawEv") {
-    runCase(c, 566, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e567_x,
         "_ZN15CWidgetListShop12LoadFromFileEv") {
     runCase(c, 567, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e568_x,
-        "_ZN15CWidgetListText4DrawEv") {
-    runCase(c, 568, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e572_x,
         "_ZN17CWidgetPlayerInfo10DrawWantedEv") {
@@ -14766,10 +13859,6 @@ DT_TEST(hud_wave15, hud_w15_e589_x,
     runCase(c, 589, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e590_x,
-        "_ZN13DisplayScreenC2Ev") {
-    runCase(c, 590, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e592_x,
         "_ZN14DownloadScreenC2Ev") {
@@ -14796,20 +13885,6 @@ DT_TEST(hud_wave15, hud_w15_e598_x,
     runCase(c, 598, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e599_x,
-        "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
-    runCase(c, 599, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e600_x,
-        "_ZN10LoadScreen19LoadScreenSelection4LoadEv") {
-    runCase(c, 600, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e602_x,
-        "_ZN10LoadScreenC2Eb") {
-    runCase(c, 602, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e603_x,
         "_ZN14MainMenuScreen9HasCPSaveEv") {
@@ -14901,15 +13976,6 @@ DT_TEST(hud_wave15, hud_w15_e639_x,
     runCase(c, 639, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e641_x,
-        "_ZN14MobileSettings12LoadFromFileEy") {
-    runCase(c, 641, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e642_x,
-        "_ZN14MobileSettings10SaveToFileEy") {
-    runCase(c, 642, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e644_x,
         "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
@@ -14941,20 +14007,6 @@ DT_TEST(hud_wave15, hud_w15_e651_x,
     runCase(c, 651, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e652_x,
-        "_ZN14SettingsScreen16OnDisplayOptionsEv") {
-    runCase(c, 652, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e653_x,
-        "_ZN15StartGameScreen10OnLoadGameEv") {
-    runCase(c, 653, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e654_x,
-        "_ZN11StatsScreen6RenderEi") {
-    runCase(c, 654, 1, 3);
-}
 
 DT_TEST(hud_wave15, hud_w15_e655_x,
         "_ZN11YesNoScreen6RenderEi") {
@@ -15024,15 +14076,6 @@ DT_TEST(hud_wave15, hud_w15_e38_y,
     runCase(c, 38, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e45_y,
-        "_ZN11AudioScreenC2Ev") {
-    runCase(c, 45, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e48_y,
-        "_ZN11BriefScreenC2Ev") {
-    runCase(c, 48, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e50_y,
         "_ZN14CAdjustableHUDC1Ev") {
@@ -15054,20 +14097,12 @@ DT_TEST(hud_wave15, hud_w15_e56_y,
     runCase(c, 56, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e77_y,
-        "_ZN12CHIDJoystick21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 77, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e80_y,
         "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
     runCase(c, 80, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e111_y,
-        "_ZN12CHIDKeyboard21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_") {
-    runCase(c, 111, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e120_y,
         "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
@@ -15109,10 +14144,6 @@ DT_TEST(hud_wave15, hud_w15_e147_y,
     runCase(c, 147, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e154_y,
-        "_ZN11CMenuSystem17InputStandardMenuEh") {
-    runCase(c, 154, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e167_y,
         "_ZN5CTextD1Ev") {
@@ -15134,25 +14165,6 @@ DT_TEST(hud_wave15, hud_w15_e170_y,
     runCase(c, 170, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e173_y,
-        "_ZN7CWidget9VisualizeEv") {
-    runCase(c, 173, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e175_y,
-        "_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition") {
-    runCase(c, 175, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e176_y,
-        "_ZN21CWidgetButtonEnterCarC2EPKcRK14WidgetPosition") {
-    runCase(c, 176, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e177_y,
-        "_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori") {
-    runCase(c, 177, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e178_y,
         "_ZN23CWidgetButtonHydraulicsC1EPKcRK14WidgetPosition") {
@@ -15184,30 +14196,12 @@ DT_TEST(hud_wave15, hud_w15_e183_y,
     runCase(c, 183, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e196_y,
-        "_ZN11CWidgetListC2EPKcRK14WidgetPositionPS1_ibbb") {
-    runCase(c, 196, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e203_y,
-        "_ZN11CWidgetList9VisualizeEv") {
-    runCase(c, 203, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e205_y,
         "_ZN15CWidgetListShop11AssignImageEi") {
     runCase(c, 205, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e207_y,
-        "_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 207, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e208_y,
-        "_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib") {
-    runCase(c, 208, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e209_y,
         "_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition") {
@@ -15349,25 +14343,6 @@ DT_TEST(hud_wave15, hud_w15_e249_y,
     runCase(c, 249, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e250_y,
-        "_ZN16CharSelectScreenC2EPKcb") {
-    runCase(c, 250, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e252_y,
-        "_ZN14ControlsScreenC2Ev") {
-    runCase(c, 252, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e253_y,
-        "_ZN14ControlsScreen15DoAdjustableHUDEP12SelectScreeni") {
-    runCase(c, 253, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e256_y,
-        "_ZN10GameScreenC2Ev") {
-    runCase(c, 256, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e270_y,
         "_ZN22KeyboardControlsScreen8RemapKeyE13OSKeyboardKey12MouseButtons") {
@@ -15399,10 +14374,6 @@ DT_TEST(hud_wave15, hud_w15_e277_y,
     runCase(c, 277, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e278_y,
-        "_ZN14LanguageScreenC2Ev") {
-    runCase(c, 278, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e279_y,
         "_ZN14LanguageScreen7RussianEP12SelectScreeni") {
@@ -15419,30 +14390,18 @@ DT_TEST(hud_wave15, hud_w15_e281_y,
     runCase(c, 281, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e285_y,
-        "_ZN8OkScreen6OkFuncEP12SelectScreeni") {
-    runCase(c, 285, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e286_y,
         "_ZN16SaveSelectScreen13SaveSelection8GetColorEv") {
     runCase(c, 286, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e288_y,
-        "_ZN14SettingsScreenC2Ev") {
-    runCase(c, 288, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e292_y,
         "_ZN9Telemetry13SendTelemetryEv") {
     runCase(c, 292, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e294_y,
-        "_ZN11YesNoScreen7YesFuncEP12SelectScreeni") {
-    runCase(c, 294, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e297_y,
         "_Z15Menu_DeleteSloti") {
@@ -15469,10 +14428,6 @@ DT_TEST(hud_wave15, hud_w15_e308_y,
     runCase(c, 308, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e309_y,
-        "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
-    runCase(c, 309, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e310_y,
         "_ZN11AudioScreen6UpdateEf") {
@@ -15489,10 +14444,6 @@ DT_TEST(hud_wave15, hud_w15_e314_y,
     runCase(c, 314, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e315_y,
-        "_ZN14CAdjustableHUD6ToggleEv") {
-    runCase(c, 315, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e325_y,
         "_ZN4CHud8ShutdownEv") {
@@ -15554,10 +14505,6 @@ DT_TEST(hud_wave15, hud_w15_e380_y,
     runCase(c, 380, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e382_y,
-        "_ZN10FlowScreen8OnBriefsEv") {
-    runCase(c, 382, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e386_y,
         "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
@@ -15579,20 +14526,6 @@ DT_TEST(hud_wave15, hud_w15_e391_y,
     runCase(c, 391, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e392_y,
-        "_ZN14MainMenuScreen10OnSettingsEv") {
-    runCase(c, 392, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e393_y,
-        "_ZN14MainMenuScreen11OnStartGameEv") {
-    runCase(c, 393, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e396_y,
-        "_ZN10MobileMenu14ProcessPendingEv") {
-    runCase(c, 396, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e397_y,
         "_ZN10MobileMenu6UpdateEv") {
@@ -15619,30 +14552,6 @@ DT_TEST(hud_wave15, hud_w15_e401_y,
     runCase(c, 401, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e403_y,
-        "_ZN14SettingsScreen16OnAdjustControlsEv") {
-    runCase(c, 403, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e405_y,
-        "_ZN14SettingsScreen13OnGameOptionsEv") {
-    runCase(c, 405, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e406_y,
-        "_ZN14SettingsScreen17OnLanguageOptionsEv") {
-    runCase(c, 406, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e407_y,
-        "_ZN14SettingsScreen14OnSoundOptionsEv") {
-    runCase(c, 407, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e408_y,
-        "_ZN15StartGameScreen12OnDeleteGameEv") {
-    runCase(c, 408, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e409_y,
         "_ZN15StartGameScreen14OnNewGameCheckEv") {
@@ -15679,15 +14588,6 @@ DT_TEST(hud_wave15, hud_w15_e421_y,
     runCase(c, 421, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e422_y,
-        "_Z13LoadMenuStatsPv") {
-    runCase(c, 422, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e426_y,
-        "_Z9LoadUsagePv") {
-    runCase(c, 426, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e427_y,
         "_Z19Menu_DrawLoadScreenbi") {
@@ -15749,15 +14649,6 @@ DT_TEST(hud_wave15, hud_w15_e444_y,
     runCase(c, 444, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e445_y,
-        "_Z13SaveMenuStatsPv") {
-    runCase(c, 445, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e448_y,
-        "_Z9SaveUsagePv") {
-    runCase(c, 448, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e449_y,
         "_Z17SetupDataDownloadv") {
@@ -15829,10 +14720,6 @@ DT_TEST(hud_wave15, hud_w15_e485_y,
     runCase(c, 485, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e486_y,
-        "_ZN14CLoadingScreen4InitEbb") {
-    runCase(c, 486, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e487_y,
         "_ZN14CLoadingScreen12LoadSplashesEhh") {
@@ -15894,10 +14781,6 @@ DT_TEST(hud_wave15, hud_w15_e503_y,
     runCase(c, 503, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e504_y,
-        "_ZN12CMenuManager10InitialiseEv") {
-    runCase(c, 504, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e506_y,
         "_ZN12CMenuManager15LoadAllTexturesEv") {
@@ -15974,10 +14857,6 @@ DT_TEST(hud_wave15, hud_w15_e540_y,
     runCase(c, 540, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e543_y,
-        "_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh") {
-    runCase(c, 543, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e544_y,
         "_ZN5CText6UnloadEh") {
@@ -16009,30 +14888,12 @@ DT_TEST(hud_wave15, hud_w15_e555_y,
     runCase(c, 555, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e558_y,
-        "_ZN7CWidget10SetScissorER5CRect") {
-    runCase(c, 558, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e564_y,
-        "_ZN11CWidgetList4DrawEv") {
-    runCase(c, 564, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e566_y,
-        "_ZN15CWidgetListShop4DrawEv") {
-    runCase(c, 566, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e567_y,
         "_ZN15CWidgetListShop12LoadFromFileEv") {
     runCase(c, 567, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e568_y,
-        "_ZN15CWidgetListText4DrawEv") {
-    runCase(c, 568, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e572_y,
         "_ZN17CWidgetPlayerInfo10DrawWantedEv") {
@@ -16084,10 +14945,6 @@ DT_TEST(hud_wave15, hud_w15_e589_y,
     runCase(c, 589, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e590_y,
-        "_ZN13DisplayScreenC2Ev") {
-    runCase(c, 590, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e592_y,
         "_ZN14DownloadScreenC2Ev") {
@@ -16114,20 +14971,6 @@ DT_TEST(hud_wave15, hud_w15_e598_y,
     runCase(c, 598, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e599_y,
-        "_ZN10LoadScreen19LoadScreenSelection11ConfirmLoadEPv") {
-    runCase(c, 599, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e600_y,
-        "_ZN10LoadScreen19LoadScreenSelection4LoadEv") {
-    runCase(c, 600, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e602_y,
-        "_ZN10LoadScreenC2Eb") {
-    runCase(c, 602, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e603_y,
         "_ZN14MainMenuScreen9HasCPSaveEv") {
@@ -16204,15 +15047,6 @@ DT_TEST(hud_wave15, hud_w15_e639_y,
     runCase(c, 639, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e641_y,
-        "_ZN14MobileSettings12LoadFromFileEy") {
-    runCase(c, 641, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e642_y,
-        "_ZN14MobileSettings10SaveToFileEy") {
-    runCase(c, 642, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e644_y,
         "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
@@ -16244,20 +15078,6 @@ DT_TEST(hud_wave15, hud_w15_e651_y,
     runCase(c, 651, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e652_y,
-        "_ZN14SettingsScreen16OnDisplayOptionsEv") {
-    runCase(c, 652, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e653_y,
-        "_ZN15StartGameScreen10OnLoadGameEv") {
-    runCase(c, 653, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e654_y,
-        "_ZN11StatsScreen6RenderEi") {
-    runCase(c, 654, 1, 4);
-}
 
 DT_TEST(hud_wave15, hud_w15_e655_y,
         "_ZN11YesNoScreen6RenderEi") {

@@ -191,9 +191,10 @@ void SetLightToTypeIndex(EmuLight* light, uint32 index) {
         *reinterpret_cast<const EmuLightTypeFields*>(light);
     int32 type = fields.positionW == 0.0f
                      ? 0 // ELT_DIRECTIONAL
-                     : fields.spotCutoff < 180.0f
-                           ? 2  // ELT_SPOT
-                           : 1; // ELT_POINT (NaN included)
+                     : fields.spotCutoff >= 180.0f
+                           ? 1  // ELT_POINT
+                           : 2; // ELT_SPOT (NaN included, A/B
+                                // gl2_light_getters 2026-12-21)
     miscemuext::AssignedLights[type][index] = light;
 }
 

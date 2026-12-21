@@ -222,8 +222,12 @@ std::string hashTag(const unsigned char* p, size_t n) {
 std::string snap() {
     std::string s = "g[";
     for (int i = 0; i < g_nGlob; ++i) {
+        // batch43: snapSize>size membaca global tetangga
+        // (layout orig/rev beda) ke hash state -> log beda
+        // semu; clamp ke size semantik.
         size_t sn = g_gdesc[i].snapSize ? g_gdesc[i].snapSize
                                         : g_gdesc[i].size;
+        if (sn > g_gdesc[i].size) sn = g_gdesc[i].size;
         if (i) s += ",";
         s += hashTag(glob(g_side, i), sn);
     }
@@ -1708,10 +1712,14 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
     }
     if (!ok) return false;
     saved.save();
+    // batch43: nama sink pertama yang gagal (gate IPL
+    // checks=4 tak terbaca dari firstFail generik).
+    const char* badSink = nullptr;
     for (int i = 0; i < nSink; ++i) {
         int idx = sinkIdx(sinkNames[i]);
         if (idx < 0) {
             ok = false;
+            if (!badSink) badSink = sinkNames[i];
             continue;
         }
         const SinkDesc& sd = kSinks[idx];
@@ -1741,8 +1749,14 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
             }
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
+        if (!ok && !badSink) badSink = sinkNames[i];
     }
-    c.check(ok, what);
+    {
+        std::string msg = what;
+        if (!ok && badSink)
+            msg += std::string(" sink=") + badSink;
+        c.check(ok, msg.c_str());
+    }
     return ok;
 }
 
@@ -1864,7 +1878,7 @@ void logRetVec(Vec v) { out("ret=" + vecTag(v)); }
 static const GDesc gd0[] = {
     {"_ZN10CStreaming18ms_memoryAvailableE", 0x85ebd8, 0x4, "rev__ZN10CStreaming18ms_memoryAvailableE", false, 0x4},
     {"_ZN10CStreaming24desiredNumVehiclesLoadedE", 0x85ebdc, 0x4, "rev__ZN10CStreaming24desiredNumVehiclesLoadedE", false, 0x4},
-    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x4, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x4},
+    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x1, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x1},
     {"_ZZN10Interior_c17Shop_AddShelfInfoEiiiE13lastPlacement", 0x889cd4, 0x4, "rev__ZZN10Interior_c17Shop_AddShelfInfoEiiiE13lastPlacement", true, 0x4},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"_ZN14CStreamingInfo13ms_pArrayBaseE", 0x8f2178, 0x8, "rev__ZN14CStreamingInfo13ms_pArrayBaseE", false, 0x8},
@@ -1881,7 +1895,7 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming20ms_pEndRequestedListE", 0x9729d0, 0x8, "rev__ZN10CStreaming20ms_pEndRequestedListE", false, 0x8},
     {"_ZN10CStreaming21ms_numModelsRequestedE", 0x9729d8, 0x4, "rev__ZN10CStreaming21ms_numModelsRequestedE", false, 0x4},
     {"_ZN10CStreaming13ms_memoryUsedE", 0x9729dc, 0x4, "rev__ZN10CStreaming13ms_memoryUsedE", false, 0x4},
-    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x2, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x2},
+    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x1, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x1},
     {"_ZN10CStreaming17ms_vehiclesLoadedE", 0x9729e2, 0x2e, "rev__ZN10CStreaming17ms_vehiclesLoadedE", false, 0x2e},
     {"_ZN10CStreaming18ms_currentZoneTypeE", 0x972a10, 0x4, "rev__ZN10CStreaming18ms_currentZoneTypeE", false, 0x4},
     {"_ZN10CStreaming13ms_pedsLoadedE", 0x972a14, 0x20, "rev__ZN10CStreaming13ms_pedsLoadedE", false, 0x20},
@@ -1892,7 +1906,7 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming15ms_lastCullZoneE", 0x972a84, 0x4, "rev__ZN10CStreaming15ms_lastCullZoneE", false, 0x4},
     {"_ZN10CStreaming22ms_numPriorityRequestsE", 0x972a88, 0x4, "rev__ZN10CStreaming22ms_numPriorityRequestsE", false, 0x4},
     {"_ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", 0x972a8c, 0x1, "rev__ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", false, 0x1},
-    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x3, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x3},
+    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x1, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x1},
     {"_ZN10CStreaming13ms_oldSectorXE", 0x972a90, 0x4, "rev__ZN10CStreaming13ms_oldSectorXE", false, 0x4},
     {"_ZN10CStreaming13ms_oldSectorYE", 0x972a94, 0x4, "rev__ZN10CStreaming13ms_oldSectorYE", false, 0x4},
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
@@ -1900,9 +1914,9 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
     {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
-    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
+    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x1, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x1},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
-    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x4, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x4},
+    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x1, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x1},
     {"_ZN10CStreaming19ms_pExtraObjectsDirE", 0x972d70, 0x8, "rev__ZN10CStreaming19ms_pExtraObjectsDirE", false, 0x8},
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"_ZL15gGta3ImageIndex", 0x972e24, 0x4, "rev__ZL15gGta3ImageIndex", true, 0x4},
@@ -1910,7 +1924,7 @@ static const GDesc gd0[] = {
     {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x1, "rev__ZL19gDisableCopsOnBikes", true, 0x1},
     {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x4, "rev_gTimeBeforeChangeVehicles", true, 0x4},
     {"ThePaths", 0x9869c0, 0x4ca8, "rev_ThePaths", false, 0x100},
-    {"_ZN11CTheScripts16ScriptsForBrainsE", 0x9f613c, 0x57c, "rev__ZN11CTheScripts16ScriptsForBrainsE", false, 0x40},
+    {"_ZN11CTheScripts16ScriptsForBrainsE", 0x9f613c, 0x578, "rev__ZN11CTheScripts16ScriptsForBrainsE", false, 0x40},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
     {"_ZN12CAnimManager14ms_aAnimBlocksE", 0xba7220, 0x1680, "rev__ZN12CAnimManager14ms_aAnimBlocksE", false, 0x400},
     {"TheCamera", 0xbba8d0, 0xdb0, "rev_TheCamera", false, 0x400},
@@ -1920,10 +1934,10 @@ static const GDesc gd0[] = {
     {"_ZN6CTimer12ms_fTimeStepE", 0xbdc580, 0x4, "rev__ZN6CTimer12ms_fTimeStepE", false, 0x4},
     {"_ZN6CTimer14m_FrameCounterE", 0xbdc590, 0x4, "rev__ZN6CTimer14m_FrameCounterE", false, 0x4},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
     {"g_furnitureMan", 0xc24888, 0x40f0, "rev_g_furnitureMan", false, 0x100},
     {"g_interiorMan", 0xc2c588, 0x5340, "rev_g_interiorMan", false, 0x400},
-    {"_ZZN10Interior_c23Office_PlaceEdgeFillersEiiiiiE11placedWater", 0xc318c8, 0x4, "rev__ZZN10Interior_c23Office_PlaceEdgeFillersEiiiiiE11placedWater", true, 0x4},
+    {"_ZZN10Interior_c23Office_PlaceEdgeFillersEiiiiiE11placedWater", 0xc318c8, 0x1, "rev__ZZN10Interior_c23Office_PlaceEdgeFillersEiiiiiE11placedWater", true, 0x1},
     {"_ZN9CPopCycle15m_pCurrZoneInfoE", 0xc90a08, 0x8, "rev__ZN9CPopCycle15m_pCurrZoneInfoE", false, 0x8},
 };
 static const CalleeDesc cal0[] = {
@@ -1941,6 +1955,14 @@ static const CalleeDesc cal0[] = {
     {"_ZN10Interior_c19Shop_PlaceEdgeUnitsEiiii", 0x53688c},
     {"_ZN10Interior_c17Shop_PlaceCounterEh", 0x53698c},
 };
+// batch43: Interior tile sinks (GetNumEmptyTiles/
+// GetRandomTile/GetTileCentre/GetTileStatus/
+// SetTilesStatus) keluar recorder: rev direct-bl satu
+// TU Interior.cpp, tak ada slot GOT rev (TERAMATI
+// dynsym libdtrev) -> setup gate checks=4 untuk 4 case
+// grup0. Callee jalan asli dua sisi, oracle state.
+// FurnishShop want/mut pindah ke GetFurniture
+// (FurnitureManager TU lain, GOT dua sisi).
 static const char* const sinks0[] = {
     "AddAnimBlockRef",
     "AddGotoPt",
@@ -1960,10 +1982,6 @@ static const char* const sinks0[] = {
     "GetAnimationBlockIndex",
     "GetFurniture",
     "GetIsTimeInRange",
-    "GetNumEmptyTiles",
-    "GetRandomTile",
-    "GetTileCentre",
-    "GetTileStatus",
     "IsPointerValid",
     "MatrixMulVector",
     "PickGang",
@@ -1974,7 +1992,6 @@ static const char* const sinks0[] = {
     "SetCharCreatedBy",
     "SetPedDecisionMakerType",
     "SetTask",
-    "SetTilesStatus",
     "StackChkFail",
     "StartNewInterior",
     "StartScriptBrain",
@@ -1989,7 +2006,7 @@ static const GDesc gd1[] = {
     {"_rpUVAnimDictSchema", 0x8521f0, 0x60, "rev__rpUVAnimDictSchema", false, 0x60},
     {"_ZN10CStreaming18ms_memoryAvailableE", 0x85ebd8, 0x4, "rev__ZN10CStreaming18ms_memoryAvailableE", false, 0x4},
     {"_ZN10CStreaming24desiredNumVehiclesLoadedE", 0x85ebdc, 0x4, "rev__ZN10CStreaming24desiredNumVehiclesLoadedE", false, 0x4},
-    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x4, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x4},
+    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x1, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x1},
     {"MI_HARVESTERBODYPART1", 0x8862c8, 0x2, "rev_MI_HARVESTERBODYPART1", false, 0x2},
     {"MI_HARVESTERBODYPART2", 0x8862ca, 0x2, "rev_MI_HARVESTERBODYPART2", false, 0x2},
     {"MI_HARVESTERBODYPART3", 0x8862cc, 0x2, "rev_MI_HARVESTERBODYPART3", false, 0x2},
@@ -2000,7 +2017,7 @@ static const GDesc gd1[] = {
     {"renderQueue", 0x89a238, 0x8, "rev_renderQueue", false, 0x8},
     {"RwEngineInstance", 0x89a358, 0x8, "rev_RwEngineInstance", false, 0x8},
     {"modelNightBoost", 0x89b298, 0x1, "rev_modelNightBoost", false, 0x1},
-    {"modelForceColorAlpha", 0x89b299, 0x7, "rev_modelForceColorAlpha", false, 0x7},
+    {"modelForceColorAlpha", 0x89b299, 0x1, "rev_modelForceColorAlpha", false, 0x1},
     {"gMobileMenu", 0x8be780, 0xd0, "rev_gMobileMenu", false, 0x100},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"gCdImageNames", 0x8ea208, 0x800, "rev_gCdImageNames", false, 0x100},
@@ -2018,7 +2035,7 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming20ms_pEndRequestedListE", 0x9729d0, 0x8, "rev__ZN10CStreaming20ms_pEndRequestedListE", false, 0x8},
     {"_ZN10CStreaming21ms_numModelsRequestedE", 0x9729d8, 0x4, "rev__ZN10CStreaming21ms_numModelsRequestedE", false, 0x4},
     {"_ZN10CStreaming13ms_memoryUsedE", 0x9729dc, 0x4, "rev__ZN10CStreaming13ms_memoryUsedE", false, 0x4},
-    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x2, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x2},
+    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x1, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x1},
     {"_ZN10CStreaming17ms_vehiclesLoadedE", 0x9729e2, 0x2e, "rev__ZN10CStreaming17ms_vehiclesLoadedE", false, 0x2e},
     {"_ZN10CStreaming18ms_currentZoneTypeE", 0x972a10, 0x4, "rev__ZN10CStreaming18ms_currentZoneTypeE", false, 0x4},
     {"_ZN10CStreaming13ms_pedsLoadedE", 0x972a14, 0x20, "rev__ZN10CStreaming13ms_pedsLoadedE", false, 0x20},
@@ -2029,7 +2046,7 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming15ms_lastCullZoneE", 0x972a84, 0x4, "rev__ZN10CStreaming15ms_lastCullZoneE", false, 0x4},
     {"_ZN10CStreaming22ms_numPriorityRequestsE", 0x972a88, 0x4, "rev__ZN10CStreaming22ms_numPriorityRequestsE", false, 0x4},
     {"_ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", 0x972a8c, 0x1, "rev__ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", false, 0x1},
-    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x3, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x3},
+    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x1, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x1},
     {"_ZN10CStreaming13ms_oldSectorXE", 0x972a90, 0x4, "rev__ZN10CStreaming13ms_oldSectorXE", false, 0x4},
     {"_ZN10CStreaming13ms_oldSectorYE", 0x972a94, 0x4, "rev__ZN10CStreaming13ms_oldSectorYE", false, 0x4},
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
@@ -2037,9 +2054,9 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
     {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
-    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
+    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x1, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x1},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
-    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x4, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x4},
+    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x1, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x1},
     {"_ZN10CStreaming19ms_pExtraObjectsDirE", 0x972d70, 0x8, "rev__ZN10CStreaming19ms_pExtraObjectsDirE", false, 0x8},
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"bLoadingScene", 0x972de0, 0x1, "rev_bLoadingScene", false, 0x1},
@@ -2049,12 +2066,12 @@ static const GDesc gd1[] = {
     {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x4, "rev_gTimeBeforeChangeVehicles", true, 0x4},
     {"_ZZN10CStreaming6UpdateEvE8lastTime", 0x972e38, 0x8, "rev__ZZN10CStreaming6UpdateEvE8lastTime", true, 0x8},
     {"_ZL16gStreamingStream", 0x972e40, 0x8, "rev_gStreamingStream", true, 0x8},
-    {"_ZL16gbForceLayerRead", 0x972e80, 0x4, "rev__ZL16gbForceLayerRead", true, 0x4},
+    {"_ZL16gbForceLayerRead", 0x972e80, 0x1, "rev__ZL16gbForceLayerRead", true, 0x1},
     {"_ZZN10CStreaming19LoadRequestedModelsEvE14currentChannel", 0x972e84, 0x4, "rev__ZZN10CStreaming19LoadRequestedModelsEvE14currentChannel", true, 0x4},
     {"sorted", 0x972e88, 0x8, "rev_sorted", false, 0x8},
     {"numberOfEntries", 0x972e90, 0x4, "rev_numberOfEntries", false, 0x4},
     {"hasSortError", 0x972e94, 0x1, "rev_hasSortError", false, 0x1},
-    {"_ZZN10CStreaming22LoadAllRequestedModelsEbE14bInsideLoadAll", 0x972e96, 0x2, "rev__ZZN10CStreaming22LoadAllRequestedModelsEbE9inLoadAll", true, 0x2},
+    {"_ZZN10CStreaming22LoadAllRequestedModelsEbE14bInsideLoadAll", 0x972e96, 0x1, "rev__ZZN10CStreaming22LoadAllRequestedModelsEbE9inLoadAll", true, 0x1},
     {"_ZL18pCurrentRenderLink", 0x972e98, 0x8, "rev_pCurrentRenderLink", true, 0x8},
     {"_ZZN10CStreaming24GetDefaultCabDriverModelEvE10lastCabbie", 0x972ea0, 0x4, "rev__ZZN10CStreaming24GetDefaultCabDriverModelEvE10lastCabbie", true, 0x4},
     {"timeBeforeNextLoad", 0x972ea4, 0x4, "rev_timeBeforeNextLoad", false, 0x4},
@@ -2065,17 +2082,17 @@ static const GDesc gd1[] = {
     {"_ZZN10CStreaming21StreamVehiclesAndPedsEvE18timeBeforeNextLoad", 0x972eb8, 0x4, "rev__ZZN10CStreaming21StreamVehiclesAndPedsEvE25timeBeforeNextVehicleLoad", true, 0x4},
     {"_ZN6CCheat15m_aCheatsActiveE", 0x9768e0, 0x6f, "rev__ZN6CCheat15m_aCheatsActiveE", false, 0x100},
     {"ThePaths", 0x9869c0, 0x4ca8, "rev_ThePaths", false, 0x100},
-    {"bDontBuildPaths", 0x98b668, 0x8, "rev_bDontBuildPaths", false, 0x8},
+    {"bDontBuildPaths", 0x98b668, 0x1, "rev_bDontBuildPaths", false, 0x1},
     {"_ZN11CTheScripts15StreamedScriptsE", 0x9f6dc0, 0xcd8, "rev__ZN11CTheScripts15StreamedScriptsE", false, 0x100},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
     {"gModelInfoAccelerator", 0xb8d7e8, 0x20, "rev_gModelInfoAccelerator", false, 0x100},
-    {"_ZN17CVehicleModelInfo17ms_linkedUpgradesE", 0xb8dab8, 0x80, "rev__ZN17CVehicleModelInfo17ms_linkedUpgradesE", false, 0x100},
+    {"_ZN17CVehicleModelInfo17ms_linkedUpgradesE", 0xb8dab8, 0x7c, "rev__ZN17CVehicleModelInfo17ms_linkedUpgradesE", false, 0x7c},
     {"_ZN12CAnimManager14ms_aAnimBlocksE", 0xba7220, 0x1680, "rev__ZN12CAnimManager14ms_aAnimBlocksE", false, 0x400},
     {"_ZN12CCutsceneMgr21ms_cutsceneProcessingE", 0xba8926, 0x1, "rev__ZN12CCutsceneMgr21ms_cutsceneProcessingE", false, 0x1},
     {"TheCamera", 0xbba8d0, 0xdb0, "rev_TheCamera", false, 0x400},
     {"gString", 0xbc0ce8, 0x160, "rev_gString", false, 0x100},
     {"_ZN8CFileMgr12ms_dualLayerE", 0xbc12cc, 0x4, "rev__ZN8CFileMgr12ms_dualLayerE", false, 0x4},
-    {"_ZN8CFileMgr13ms_layerStartE", 0xbc12d0, 0x8, "rev__ZN8CFileMgr13ms_layerStartE", false, 0x8},
+    {"_ZN8CFileMgr13ms_layerStartE", 0xbc12d0, 0x4, "rev__ZN8CFileMgr13ms_layerStartE", false, 0x4},
     {"_ZN5CGame8currAreaE", 0xbc2418, 0x4, "rev__ZN5CGame8currAreaE", false, 0x4},
     {"g_LoadMonitor", 0xbc24b0, 0x2b0, "rev_g_LoadMonitor", false, 0x100},
     {"_ZN6CPools11ms_pPedPoolE", 0xbc3bb8, 0x8, "rev__ZN6CPools11ms_pPedPoolE", false, 0x8},
@@ -2092,12 +2109,12 @@ static const GDesc gd1[] = {
     {"_ZN6CTimer14m_FrameCounterE", 0xbdc590, 0x4, "rev__ZN6CTimer14m_FrameCounterE", false, 0x4},
     {"_ZN6CTimer11m_UserPauseE", 0xbdc594, 0x1, "rev__ZN6CTimer11m_UserPauseE", false, 0x1},
     {"_ZN6CTimer11m_CodePauseE", 0xbdc595, 0x1, "rev__ZN6CTimer11m_CodePauseE", false, 0x1},
-    {"_ZN7CWanted30bUseNewsHeliInAdditionToPoliceE", 0xbdc730, 0x8, "rev__ZN7CWanted30bUseNewsHeliInAdditionToPoliceE", false, 0x8},
+    {"_ZN7CWanted30bUseNewsHeliInAdditionToPoliceE", 0xbdc730, 0x1, "rev__ZN7CWanted30bUseNewsHeliInAdditionToPoliceE", false, 0x1},
     {"_ZN6CWorld7PlayersE", 0xbdc738, 0x3b0, "rev__ZN6CWorld7PlayersE", false, 0x400},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
     {"_ZN6CWorld17ms_aRepeatSectorsE", 0xc14f20, 0x1800, "rev__ZN6CWorld17ms_aRepeatSectorsE", false, 0x400},
     {"_ZN6CWorld15ms_aLodPtrListsE", 0xc16720, 0x1c20, "rev__ZN6CWorld15ms_aLodPtrListsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
     {"_ZN9CTheZones11m_CurrLevelE", 0xc1de24, 0x4, "rev__ZN9CTheZones11m_CurrLevelE", false, 0x4},
     {"_ZN14CLoadingScreen9m_bActiveE", 0xc20ed8, 0x1, "rev__ZN14CLoadingScreen9m_bActiveE", false, 0x1},
     {"_ZN9CPopCycle11m_nPercGangE", 0xc8e298, 0x1e0, "rev__ZN9CPopCycle11m_nPercGangE", false, 0x1e0},
@@ -2115,7 +2132,7 @@ static const GDesc gd1[] = {
     {"_ZN11CPopulation23m_AppropriateLoadedCarsE", 0xc91d0e, 0x2e, "rev__ZN11CPopulation23m_AppropriateLoadedCarsE", false, 0x2e},
     {"_ZN11CPopulation25m_InAppropriateLoadedCarsE", 0xc91d3c, 0x2e, "rev__ZN11CPopulation25m_InAppropriateLoadedCarsE", false, 0x2e},
     {"_ZN11CPopulation13m_LoadedBoatsE", 0xc91d6a, 0x2e, "rev__ZN11CPopulation13m_LoadedBoatsE", false, 0x2e},
-    {"_ZN12CPostEffects12m_bRadiosityE", 0xcea6ec, 0x4, "rev__ZN12CPostEffects12m_bRadiosityE", false, 0x4},
+    {"_ZN12CPostEffects12m_bRadiosityE", 0xcea6ec, 0x1, "rev__ZN12CPostEffects12m_bRadiosityE", false, 0x1},
     {"_ZN8CWeather13WeatherRegionE", 0xd216f6, 0x2, "rev__ZN8CWeather13WeatherRegionE", false, 0x2},
     {"_ZN8CWeather9FoggynessE", 0xd21708, 0x4, "rev__ZN8CWeather9FoggynessE", false, 0x4},
     {"_ZN9CTxdStore11ms_pTxdPoolE", 0xd28568, 0x8, "rev__ZN9CTxdStore11ms_pTxdPoolE", false, 0x8},
@@ -2256,12 +2273,12 @@ static const char* const sinks1[] = {
 static const GDesc gd2[] = {
     {"_ZN10CStreaming18ms_memoryAvailableE", 0x85ebd8, 0x4, "rev__ZN10CStreaming18ms_memoryAvailableE", false, 0x4},
     {"_ZN10CStreaming24desiredNumVehiclesLoadedE", 0x85ebdc, 0x4, "rev__ZN10CStreaming24desiredNumVehiclesLoadedE", false, 0x4},
-    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x4, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x4},
+    {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x1, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x1},
     {"_ZN9CIplStore8ms_pPoolE", 0x8be3a8, 0x8, "rev__ZN9CIplStore8ms_pPoolE", false, 0x8},
-    {"_ZN9CIplStore8m_onlyBBE", 0x8be3b0, 0x8, "rev__ZN9CIplStore8m_onlyBBE", true, 0x8},
+    {"_ZN9CIplStore8m_onlyBBE", 0x8be3b0, 0x1, "rev__ZN9CIplStore8m_onlyBBE", true, 0x1},
     {"_ZN9CIplStore12ms_pQuadTreeE", 0x8be3b8, 0x8, "rev__ZN9CIplStore12ms_pQuadTreeE", false, 0x8},
     {"_ZL8gIplPosn", 0x8be3c0, 0xc, "rev__ZN12_GLOBAL__N_18gIplPosnE", true, 0xc},
-    {"_ZL13gCheckIplPosn", 0x8be3cc, 0x4, "rev__ZN12_GLOBAL__N_113gCheckIplPosnE", true, 0x4},
+    {"_ZL13gCheckIplPosn", 0x8be3cc, 0x1, "rev__ZN12_GLOBAL__N_113gCheckIplPosnE", true, 0x1},
     {"_ZL20numEntityIndexArrays", 0x8be3d0, 0x4, "rev__ZN12_GLOBAL__N_120numEntityIndexArraysE", true, 0x4},
     {"_ZL21ppEntityArrayToUpdate", 0x8be3d8, 0x8, "rev__ZN12_GLOBAL__N_121ppEntityArrayToUpdateE", true, 0x8},
     {"_ZL18ppEntityIndexArray", 0x8be3e0, 0x140, "rev__ZN12_GLOBAL__N_118ppEntityIndexArrayE", true, 0x140},
@@ -2281,7 +2298,7 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming20ms_pEndRequestedListE", 0x9729d0, 0x8, "rev__ZN10CStreaming20ms_pEndRequestedListE", false, 0x8},
     {"_ZN10CStreaming21ms_numModelsRequestedE", 0x9729d8, 0x4, "rev__ZN10CStreaming21ms_numModelsRequestedE", false, 0x4},
     {"_ZN10CStreaming13ms_memoryUsedE", 0x9729dc, 0x4, "rev__ZN10CStreaming13ms_memoryUsedE", false, 0x4},
-    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x2, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x2},
+    {"_ZN10CStreaming26ms_bEnableRequestListPurgeE", 0x9729e0, 0x1, "rev__ZN10CStreaming26ms_bEnableRequestListPurgeE", false, 0x1},
     {"_ZN10CStreaming17ms_vehiclesLoadedE", 0x9729e2, 0x2e, "rev__ZN10CStreaming17ms_vehiclesLoadedE", false, 0x2e},
     {"_ZN10CStreaming18ms_currentZoneTypeE", 0x972a10, 0x4, "rev__ZN10CStreaming18ms_currentZoneTypeE", false, 0x4},
     {"_ZN10CStreaming13ms_pedsLoadedE", 0x972a14, 0x20, "rev__ZN10CStreaming13ms_pedsLoadedE", false, 0x20},
@@ -2292,7 +2309,7 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming15ms_lastCullZoneE", 0x972a84, 0x4, "rev__ZN10CStreaming15ms_lastCullZoneE", false, 0x4},
     {"_ZN10CStreaming22ms_numPriorityRequestsE", 0x972a88, 0x4, "rev__ZN10CStreaming22ms_numPriorityRequestsE", false, 0x4},
     {"_ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", 0x972a8c, 0x1, "rev__ZN10CStreaming33m_bStreamHarvesterModelsThisFrameE", false, 0x1},
-    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x3, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x3},
+    {"_ZN10CStreaming27m_bHarvesterModelsRequestedE", 0x972a8d, 0x1, "rev__ZN10CStreaming27m_bHarvesterModelsRequestedE", false, 0x1},
     {"_ZN10CStreaming13ms_oldSectorXE", 0x972a90, 0x4, "rev__ZN10CStreaming13ms_oldSectorXE", false, 0x4},
     {"_ZN10CStreaming13ms_oldSectorYE", 0x972a94, 0x4, "rev__ZN10CStreaming13ms_oldSectorYE", false, 0x4},
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
@@ -2300,9 +2317,9 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
     {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
-    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
+    {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x1, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x1},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
-    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x4, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x4},
+    {"_ZN10CStreaming14m_bBoatsNeededE", 0x972d6c, 0x1, "rev__ZN10CStreaming14m_bBoatsNeededE", false, 0x1},
     {"_ZN10CStreaming19ms_pExtraObjectsDirE", 0x972d70, 0x8, "rev__ZN10CStreaming19ms_pExtraObjectsDirE", false, 0x8},
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"_ZL15gGta3ImageIndex", 0x972e24, 0x4, "rev__ZL15gGta3ImageIndex", true, 0x4},
@@ -2323,7 +2340,7 @@ static const GDesc gd2[] = {
     {"_ZN6CTimer12ms_fTimeStepE", 0xbdc580, 0x4, "rev__ZN6CTimer12ms_fTimeStepE", false, 0x4},
     {"_ZN6CTimer14m_FrameCounterE", 0xbdc590, 0x4, "rev__ZN6CTimer14m_FrameCounterE", false, 0x4},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
     {"FrontEndMenuManager", 0xc1de40, 0x1b60, "rev_FrontEndMenuManager", false, 0x100},
 };
 static const CalleeDesc cal2[] = {
@@ -2373,8 +2390,8 @@ static const GDesc gd3[] = {
     {"_ZN6CTimer12ms_fTimeStepE", 0xbdc580, 0x4, "rev__ZN6CTimer12ms_fTimeStepE", false, 0x4},
     {"_ZN6CTimer14m_FrameCounterE", 0xbdc590, 0x4, "rev__ZN6CTimer14m_FrameCounterE", false, 0x4},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
-    {"_ZN12CPointLights9NumLightsE", 0xce9c18, 0x8, "rev__ZN12CPointLights9NumLightsE", false, 0x8},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
+    {"_ZN12CPointLights9NumLightsE", 0xce9c18, 0x4, "rev__ZN12CPointLights9NumLightsE", false, 0x4},
     {"_ZN12CPointLights7aLightsE", 0xce9c20, 0x700, "rev__ZN12CPointLights7aLightsE", false, 0x400},
     {"g_realTimeShadowMan", 0xceb040, 0x170, "rev_g_realTimeShadowMan", false, 0x100},
     {"gpShadowCarTex", 0xceb1c0, 0x8, "rev_gpShadowCarTex", false, 0x8},
@@ -2445,7 +2462,7 @@ static const char* const sinks3[] = {
     "memcpy",
 };
 static const GDesc gd4[] = {
-    {"_ZN11CWaterLevel17m_bWaterFogScriptE", 0x88df75, 0x3, "rev__ZN11CWaterLevel17m_bWaterFogScriptE", false, 0x3},
+    {"_ZN11CWaterLevel17m_bWaterFogScriptE", 0x88df75, 0x1, "rev__ZN11CWaterLevel17m_bWaterFogScriptE", false, 0x1},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
     {"TheCamera", 0xbba8d0, 0xdb0, "rev_TheCamera", false, 0x400},
@@ -2455,8 +2472,8 @@ static const GDesc gd4[] = {
     {"_ZN6CTimer12ms_fTimeStepE", 0xbdc580, 0x4, "rev__ZN6CTimer12ms_fTimeStepE", false, 0x4},
     {"_ZN6CTimer14m_FrameCounterE", 0xbdc590, 0x4, "rev__ZN6CTimer14m_FrameCounterE", false, 0x4},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
-    {"HudColour", 0xc20e91, 0x47, "rev_HudColour", false, 0x100},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
+    {"HudColour", 0xc20e91, 0x40, "rev_HudColour", false, 0x40},
     {"_ZN5CDraw13ms_fNearClipZE", 0xcc7ef4, 0x4, "rev__ZN5CDraw13ms_fNearClipZE", false, 0x4},
     {"_ZN5CDraw12ms_fFarClipZE", 0xcc7ef8, 0x4, "rev__ZN5CDraw12ms_fFarClipZE", false, 0x4},
     {"_ZN12CPostEffects6ms_imfE", 0xcea540, 0x160, "rev__ZN12CPostEffects6ms_imfE", false, 0x200},
@@ -2465,11 +2482,11 @@ static const GDesc gd4[] = {
     {"_ZN10C3dMarkers16NumActiveMarkersE", 0xcfd260, 0x4, "rev__ZN10C3dMarkers16NumActiveMarkersE", false, 0x4},
     {"_ZN10C3dMarkers12m_colDiamondE", 0xcfd264, 0x4, "rev__ZN10C3dMarkers12m_colDiamondE", false, 0x4},
     {"_ZN10C3dMarkers14m_angleDiamondE", 0xcfd268, 0x4, "rev__ZN10C3dMarkers14m_angleDiamondE", false, 0x4},
-    {"_ZN10C3dMarkers17IgnoreRenderLimitE", 0xcfd26c, 0x4, "rev__ZN10C3dMarkers17IgnoreRenderLimitE", false, 0x4},
+    {"_ZN10C3dMarkers17IgnoreRenderLimitE", 0xcfd26c, 0x1, "rev__ZN10C3dMarkers17IgnoreRenderLimitE", false, 0x1},
     {"_ZN10CSpecialFX9bVideoCamE", 0xcfe380, 0x1, "rev__ZN10CSpecialFX9bVideoCamE", false, 0x1},
-    {"_ZN10CSpecialFX8bLiftCamE", 0xcfe381, 0x3, "rev__ZN10CSpecialFX8bLiftCamE", false, 0x3},
+    {"_ZN10CSpecialFX8bLiftCamE", 0xcfe381, 0x1, "rev__ZN10CSpecialFX8bLiftCamE", false, 0x1},
     {"_ZN10CSpecialFX14SnapShotFramesE", 0xcfe384, 0x4, "rev__ZN10CSpecialFX14SnapShotFramesE", false, 0x4},
-    {"_ZN10CSpecialFX15bSnapShotActiveE", 0xcfe388, 0x4, "rev__ZN10CSpecialFX15bSnapShotActiveE", false, 0x4},
+    {"_ZN10CSpecialFX15bSnapShotActiveE", 0xcfe388, 0x1, "rev__ZN10CSpecialFX15bSnapShotActiveE", false, 0x1},
     {"gpFinishFlagTex", 0xcfe420, 0x8, "rev_gpFinishFlagTex", false, 0x8},
     {"_ZN10C3dMarkers16ms_user3dMarkersE", 0xcfe428, 0x8c, "rev__ZN10C3dMarkers16ms_user3dMarkersE", false, 0x8c},
     {"_ZN10C3dMarkers19m_user3dMarkerColorE", 0xcfe4b4, 0x4, "rev__ZN10C3dMarkers19m_user3dMarkerColorE", false, 0x4},
@@ -2553,19 +2570,19 @@ static const GDesc gd5[] = {
     {"_ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE", 0x85ebbc, 0x4, "rev__ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE", false, 0x4},
     {"MI_ESCALATORSTEP", 0x886290, 0x2, "rev_MI_ESCALATORSTEP", false, 0x2},
     {"MI_ESCALATORSTEP8", 0x886292, 0x2, "rev_MI_ESCALATORSTEP8", false, 0x2},
-    {"_ZN11CWaterLevel17m_bWaterFogScriptE", 0x88df75, 0x3, "rev__ZN11CWaterLevel17m_bWaterFogScriptE", false, 0x3},
+    {"_ZN11CWaterLevel17m_bWaterFogScriptE", 0x88df75, 0x1, "rev__ZN11CWaterLevel17m_bWaterFogScriptE", false, 0x1},
     {"_ZN7CClouds25m_fVolumetricCloudDensityE", 0x88dfdc, 0x4, "rev__ZN7CClouds25m_fVolumetricCloudDensityE", false, 0x4},
-    {"_ZN7CClouds30m_bVolumetricCloudHeightSwitchE", 0x88dfe0, 0x4, "rev__ZN7CClouds30m_bVolumetricCloudHeightSwitchE", false, 0x4},
+    {"_ZN7CClouds30m_bVolumetricCloudHeightSwitchE", 0x88dfe0, 0x1, "rev__ZN7CClouds30m_bVolumetricCloudHeightSwitchE", false, 0x1},
     {"_ZN7CClouds32m_fVolumetricCloudWindMoveFactorE", 0x88dfe4, 0x4, "rev__ZN7CClouds32m_fVolumetricCloudWindMoveFactorE", false, 0x4},
     {"_ZL21fgMovingFogAlphaFader", 0x88dfec, 0x4, "rev__ZL21fgMovingFogAlphaFader", true, 0x4},
     {"_ZN8CCoronas10LightsMultE", 0x88dff0, 0x4, "rev__ZN8CCoronas10LightsMultE", false, 0x4},
     {"_ZN8CCoronas10ScreenMultE", 0x88dff4, 0x4, "rev__ZN8CCoronas10ScreenMultE", false, 0x4},
     {"_ZN8CCoronas8MoonSizeE", 0x88dff8, 0x4, "rev__ZN8CCoronas8MoonSizeE", false, 0x4},
     {"_ZN12CPostEffects21m_HeatHazeFXIntensityE", 0x88ebc8, 0x4, "rev__ZN12CPostEffects21m_HeatHazeFXIntensityE", false, 0x4},
-    {"_ZN12CPostEffects10m_bSpeedFXE", 0x88ebdc, 0x4, "rev__ZN12CPostEffects10m_bSpeedFXE", false, 0x4},
+    {"_ZN12CPostEffects10m_bSpeedFXE", 0x88ebdc, 0x1, "rev__ZN12CPostEffects10m_bSpeedFXE", false, 0x1},
     {"_ZN12CPostEffects19m_colour1MultiplierE", 0x88ec38, 0x4, "rev__ZN12CPostEffects19m_colour1MultiplierE", false, 0x4},
     {"_ZN12CPostEffects19m_colour2MultiplierE", 0x88ec3c, 0x4, "rev__ZN12CPostEffects19m_colour2MultiplierE", false, 0x4},
-    {"_ZL11MirrorIndex", 0x88eda8, 0x18, "rev__ZL11MirrorIndex", true, 0x18},
+    {"_ZL11MirrorIndex", 0x88eda8, 0xc, "rev__ZL11MirrorIndex", true, 0xc},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"g_fx", 0xa062a8, 0xa8, "rev_g_fx", false, 0xa8},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
@@ -2588,8 +2605,8 @@ static const GDesc gd5[] = {
     {"_ZN6CTimer11m_UserPauseE", 0xbdc594, 0x1, "rev__ZN6CTimer11m_UserPauseE", false, 0x1},
     {"_ZN6CTimer11m_CodePauseE", 0xbdc595, 0x1, "rev__ZN6CTimer11m_CodePauseE", false, 0x1},
     {"_ZN6CWorld11ms_aSectorsE", 0xbdcb20, 0x38400, "rev__ZN6CWorld11ms_aSectorsE", false, 0x400},
-    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x4, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x4},
-    {"HudColour", 0xc20e91, 0x47, "rev_HudColour", false, 0x100},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xc18350, 0x2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0x2},
+    {"HudColour", 0xc20e91, 0x40, "rev_HudColour", false, 0x40},
     {"Scene", 0xc9b370, 0x10, "rev_Scene", false, 0x10},
     {"gpCloudTex", 0xcc4cd8, 0x10, "rev_gpCloudTex", false, 0x10},
     {"gpMoonMask", 0xcc4ce8, 0x8, "rev_gpMoonMask", false, 0x8},
@@ -2603,7 +2620,7 @@ static const GDesc gd5[] = {
     {"_ZN7CClouds17m_fFrothIntensityE", 0xcc4d0c, 0x4, "rev__ZN7CClouds17m_fFrothIntensityE", true, 0x4},
     {"_ZN7CClouds12m_FrothCoorsE", 0xcc4d10, 0xc, "rev__ZN7CClouds12m_FrothCoorsE", true, 0xc},
     {"_ZN7CClouds25m_VolumetricCloudsUsedNumE", 0xcc4d1c, 0x4, "rev__ZN7CClouds25m_VolumetricCloudsUsedNumE", false, 0x4},
-    {"_ZN7CClouds29m_fVolumetricCloudMaxDistanceE", 0xcc4d20, 0x8, "rev__ZN7CClouds29m_fVolumetricCloudMaxDistanceE", false, 0x8},
+    {"_ZN7CClouds29m_fVolumetricCloudMaxDistanceE", 0xcc4d20, 0x4, "rev__ZN7CClouds29m_fVolumetricCloudMaxDistanceE", false, 0x4},
     {"_ZN7CClouds5ms_vcE", 0xcc4d28, 0x16b0, "rev__ZN7CClouds5ms_vcE", false, 0x400},
     {"_ZN7CClouds5ms_mfE", 0xcc63d8, 0x600, "rev__ZN7CClouds5ms_mfE", false, 0x400},
     {"_ZZN7CClouds22RenderBottomFromHeightEvE9WindShift", 0xcc69d8, 0x4, "rev__ZL9WindShift", true, 0x4},
@@ -2611,15 +2628,15 @@ static const GDesc gd5[] = {
     {"gpCoronaTexture", 0xcc6a18, 0x50, "rev_gpCoronaTexture", false, 0x50},
     {"_ZN8CCoronas10SunScreenXE", 0xcc6a68, 0x4, "rev__ZN8CCoronas10SunScreenXE", false, 0x4},
     {"_ZN8CCoronas10SunScreenYE", 0xcc6a6c, 0x4, "rev__ZN8CCoronas10SunScreenYE", false, 0x4},
-    {"_ZN8CCoronas18SunBlockedByCloudsE", 0xcc6a70, 0x4, "rev__ZN8CCoronas18SunBlockedByCloudsE", false, 0x4},
+    {"_ZN8CCoronas18SunBlockedByCloudsE", 0xcc6a70, 0x1, "rev__ZN8CCoronas18SunBlockedByCloudsE", false, 0x1},
     {"_ZN8CCoronas28bChangeBrightnessImmediatelyE", 0xcc6a74, 0x4, "rev__ZN8CCoronas28bChangeBrightnessImmediatelyE", false, 0x4},
-    {"_ZN8CCoronas10NumCoronasE", 0xcc6a78, 0x8, "rev__ZN8CCoronas10NumCoronasE", false, 0x8},
+    {"_ZN8CCoronas10NumCoronasE", 0xcc6a78, 0x4, "rev__ZN8CCoronas10NumCoronasE", false, 0x4},
     {"_ZN8CCoronas8aCoronasE", 0xcc6a80, 0x1400, "rev__ZN8CCoronas8aCoronasE", false, 0x400},
     {"_ZL20pLockedCharsetRaster", 0xcc7ec8, 0x8, "rev__ZL20pLockedCharsetRaster", true, 0x8},
     {"_ZN18CCustomRoadsignMgr11pCharsetTexE", 0xcc7ee0, 0x8, "rev__ZN18CCustomRoadsignMgr11pCharsetTexE", false, 0x8},
     {"_ZN5CDraw13ms_fNearClipZE", 0xcc7ef4, 0x4, "rev__ZN5CDraw13ms_fNearClipZE", false, 0x4},
     {"_ZN5CDraw12ms_fFarClipZE", 0xcc7ef8, 0x4, "rev__ZN5CDraw12ms_fFarClipZE", false, 0x4},
-    {"_ZN12CPointLights9NumLightsE", 0xce9c18, 0x8, "rev__ZN12CPointLights9NumLightsE", false, 0x8},
+    {"_ZN12CPointLights9NumLightsE", 0xce9c18, 0x4, "rev__ZN12CPointLights9NumLightsE", false, 0x4},
     {"_ZN12CPointLights7aLightsE", 0xce9c20, 0x700, "rev__ZN12CPointLights7aLightsE", false, 0x400},
     {"_ZN12CPostEffects6ms_imfE", 0xcea540, 0x160, "rev__ZN12CPostEffects6ms_imfE", false, 0x160},
     {"_ZN12CPostEffects14m_bNightVisionE", 0xcea6a4, 0x1, "rev__ZN12CPostEffects14m_bNightVisionE", false, 0x1},
@@ -2629,7 +2646,7 @@ static const GDesc gd5[] = {
     {"_ZN12CPostEffects17m_bDarknessFilterE", 0xcea6d8, 0x1, "rev__ZN12CPostEffects17m_bDarknessFilterE", false, 0x1},
     {"_ZN12CPostEffects7m_bCCTVE", 0xcea6e0, 0x1, "rev__ZN12CPostEffects7m_bCCTVE", false, 0x1},
     {"_ZN12CPostEffects6m_bFogE", 0xcea6e5, 0x1, "rev__ZN12CPostEffects6m_bFogE", false, 0x1},
-    {"_ZN12CPostEffects12m_bRadiosityE", 0xcea6ec, 0x4, "rev__ZN12CPostEffects12m_bRadiosityE", false, 0x4},
+    {"_ZN12CPostEffects12m_bRadiosityE", 0xcea6ec, 0x1, "rev__ZN12CPostEffects12m_bRadiosityE", false, 0x1},
     {"_ZN12CPostEffects23m_bDisableAllPostEffectE", 0xcea6fa, 0x1, "rev__ZN12CPostEffects23m_bDisableAllPostEffectE", false, 0x1},
     {"_ZN12CPostEffects22m_bSavePhotoFromScriptE", 0xcea6fb, 0x1, "rev__ZN12CPostEffects22m_bSavePhotoFromScriptE", false, 0x1},
     {"_ZN12CPostEffects18pRasterFrontBufferE", 0xcea718, 0x8, "rev__ZN12CPostEffects18pRasterFrontBufferE", false, 0x8},
@@ -2638,9 +2655,9 @@ static const GDesc gd5[] = {
     {"_ZN10C3dMarkers16NumActiveMarkersE", 0xcfd260, 0x4, "rev__ZN10C3dMarkers16NumActiveMarkersE", false, 0x4},
     {"_ZN10C3dMarkers12m_colDiamondE", 0xcfd264, 0x4, "rev__ZN10C3dMarkers12m_colDiamondE", false, 0x4},
     {"_ZN10C3dMarkers14m_angleDiamondE", 0xcfd268, 0x4, "rev__ZN10C3dMarkers14m_angleDiamondE", false, 0x4},
-    {"_ZN10C3dMarkers17IgnoreRenderLimitE", 0xcfd26c, 0x4, "rev__ZN10C3dMarkers17IgnoreRenderLimitE", false, 0x4},
+    {"_ZN10C3dMarkers17IgnoreRenderLimitE", 0xcfd26c, 0x1, "rev__ZN10C3dMarkers17IgnoreRenderLimitE", false, 0x1},
     {"_ZN10CSpecialFX14SnapShotFramesE", 0xcfe384, 0x4, "rev__ZN10CSpecialFX14SnapShotFramesE", false, 0x4},
-    {"_ZN10CSpecialFX15bSnapShotActiveE", 0xcfe388, 0x4, "rev__ZN10CSpecialFX15bSnapShotActiveE", false, 0x4},
+    {"_ZN10CSpecialFX15bSnapShotActiveE", 0xcfe388, 0x1, "rev__ZN10CSpecialFX15bSnapShotActiveE", false, 0x1},
     {"_ZN10C3dMarkers16ms_user3dMarkersE", 0xcfe428, 0x8c, "rev__ZN10C3dMarkers16ms_user3dMarkersE", false, 0x8c},
     {"_ZN10C3dMarkers19m_user3dMarkerColorE", 0xcfe4b4, 0x4, "rev__ZN10C3dMarkers19m_user3dMarkerColorE", false, 0x4},
     {"_ZN10C3dMarkers18ms_directionArrowsE", 0xcfe4b8, 0xf0, "rev__ZN10C3dMarkers18ms_directionArrowsE", false, 0xf0},
@@ -2653,7 +2670,7 @@ static const GDesc gd5[] = {
     {"_ZN8CMirrors11MirrorFlagsE", 0xcfe674, 0x4, "rev__ZN8CMirrors11MirrorFlagsE", false, 0x4},
     {"_ZN8CMirrors20bRenderingReflectionE", 0xcfe678, 0x1, "rev__ZN8CMirrors20bRenderingReflectionE", false, 0x1},
     {"_ZN8CMirrors11d3dRestoredE", 0xcfe679, 0x1, "rev__ZN8CMirrors11d3dRestoredE", false, 0x1},
-    {"bFudgeNow", 0xcfe67a, 0x2, "rev_bFudgeNow", false, 0x2},
+    {"bFudgeNow", 0xcfe67a, 0x1, "rev_bFudgeNow", false, 0x1},
     {"_ZL12MirrorVertex", 0xcfe688, 0x70, "rev__ZL12MirrorVertex", true, 0x70},
     {"TempVertexBuffer", 0xcfe6f8, 0x20000, "rev_TempVertexBuffer", false, 0x400},
     {"TempBufferRenderIndexList", 0xd1e6f8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x400},
@@ -2675,7 +2692,7 @@ static const GDesc gd5[] = {
     {"_ZN8CWeather8HeatHazeE", 0xd21748, 0x4, "rev__ZN8CWeather8HeatHazeE", false, 0x4},
     {"_ZN8CWeather17HeatHazeFXControlE", 0xd2174c, 0x4, "rev__ZN8CWeather17HeatHazeFXControlE", false, 0x4},
     {"_ZN18CVisibilityPlugins18ms_weaponPedsForPCE", 0xd28990, 0x68, "rev__ZN18CVisibilityPlugins18ms_weaponPedsForPCE", false, 0x68},
-    {"_ZN7CWeapon13ms_bTakePhotoE", 0xd2b029, 0x3, "rev__ZN7CWeapon13ms_bTakePhotoE", false, 0x3},
+    {"_ZN7CWeapon13ms_bTakePhotoE", 0xd2b029, 0x1, "rev__ZN7CWeapon13ms_bTakePhotoE", false, 0x1},
 };
 static const CalleeDesc cal5[] = {
     {"_ZN7CClouds15SetUpOneSkyPolyE7CVectorS0_S0_S0_hhhhhh", 0x6c3700},
@@ -3175,7 +3192,7 @@ DT_TEST(batch4world, b4_interiorgroup_c_setuppeds, "_ZN15InteriorGroup_c9SetupPe
     batch4world::runCase(c, {"_ZN15InteriorGroup_c9SetupPedsEv", 0x5308e4, 1, 0, "StreamPedsForInterior", "StreamPedsForInterior"});
 }
 DT_TEST(batch4world, b4_interior_c_furnishshop, "_ZN10Interior_c11FurnishShopEi") {
-    batch4world::runCase(c, {"_ZN10Interior_c11FurnishShopEi", 0x535c44, 2, 0, "SetTilesStatus", "SetTilesStatus"});
+    batch4world::runCase(c, {"_ZN10Interior_c11FurnishShopEi", 0x535c44, 2, 0, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch4world, b4_interior_c_shop_furnishaisles, "_ZN10Interior_c18Shop_FurnishAislesEv") {
     batch4world::runCase(c, {"_ZN10Interior_c18Shop_FurnishAislesEv", 0x536314, 3, 0, "AddGotoPt", "AddGotoPt"});

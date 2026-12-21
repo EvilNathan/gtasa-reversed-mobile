@@ -570,3 +570,21 @@ tidak diubah. Host ctest penuh tidak selesai (build lambat,
 dihentikan demi jendela ADB); TU slice lulus syntax/compile NDK.
 Inventaris: sisa 3.851, 99,2% terklaim, plafon 18.236;
 device-test/proposals/batch42-inventory/INVENTORY.md.
+
+## 2026-12-21 batch43 fix + rerun
+
+6 worker slice paralel (veto-hud, veto-ped-vehicle, coremath,
+audioweap-library, rw-wave15, world) + opencode muse-ember-1.1-free
+timeout 600s tanpa output (bridge tetap belum terbukti).
+Pensiun varian generik superseded: hud_wave15 266 case/55 simbol,
+ped_wave13 72/36, vehicle_wave14 105/35, tasks_wave11 35/7.
+Fix: coremath g_globals dynamic-init ter-neuter (batch2/3/4/5),
+audioweap setup gate mangling/sink mati + hoist volume rev,
+library nv/alc, gl2 cutoff NaN rev, emuimm snapshot ekor malloc,
+world sink Interior/sprite statik/GDesc size. APK cases=15789
+signer 4027eaca. Rerun SM-A5560 20 grup: hud_wave15 784 pass,
+ped_wave13 386, vehicle_wave14 282, tasks_wave11 369, gl2 11/11,
+emuimm 10/10, batch2 5 pass, batch5_coremath 6/12, world_postfx
+7/19. Apply veto 20 file: raised=183, verified 14.496 ->
+14.679/18.265 (80,37%); game 13.060, library 1.619. Vetoed 3.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch43/.

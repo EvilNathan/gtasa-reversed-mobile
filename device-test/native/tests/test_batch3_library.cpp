@@ -3172,14 +3172,19 @@ void case_batch3_nvos(dt::Ctx& c) {
           false, "got AND_TouchEvent");
     patch({"_Z19OS_ApplicationEvent11OSEventTypePv"},
           (void*)rec_appEvent, false, false, "got OS_ApplicationEvent");
-    patch({"_Z7NvFOpenPKcS0_bb"}, (void*)rec_nvFOpen, true, true,
+    // batch43: NvFOpen/FindFromStorage/load_file internal:
+    // orig direct-bl (tanpa slot GOT, TERAMATI relokasi
+    // ab39a4ce), rev punya slot. requireOrig=false;
+    // perekam hanya sisi rev, orig jalan asli -- asimetri
+    // ini akar divergensi skrip file/prog lapis berikut.
+    patch({"_Z7NvFOpenPKcS0_bb"}, (void*)rec_nvFOpen, false, true,
           "got NvFOpen");
     patch({"_ZN7ZIPFile15FindFromStorageEPKcPPS_"},
-          (void*)rec_findFromStorage, true, true,
+          (void*)rec_findFromStorage, false, true,
           "got FindFromStorage");
     patch({"_Z18OS_FileSetPositionPvi"}, (void*)rec_fileSetPosition,
           false, false, "got OS_FileSetPosition");
-    patch({"_Z9load_filePKc"}, (void*)rec_loadFile, true, true,
+    patch({"_Z9load_filePKc"}, (void*)rec_loadFile, false, true,
           "got load_file");
     patch({"malloc"}, (void*)rec_malloc, false, false,
           "got malloc");

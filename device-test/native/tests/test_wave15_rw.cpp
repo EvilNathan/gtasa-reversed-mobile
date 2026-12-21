@@ -1687,42 +1687,56 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
             c.expectF32(o.fret, r.fret, en.sym);
         else if (en.ret == 0)
             c.expectEq<long>(o.retClass, r.retClass, en.sym);
-        c.expectEq<int>(o.cbCount, r.cbCount, en.sym);
-        c.expectEq<uint32_t>(o.streamPos, r.streamPos, en.sym);
-        expectNorm(c, o.streamBytes, r.streamBytes, en.sym);
-        expectNorm(c, o.aux, r.aux, en.sym);
-        expectNorm(c, o.mat, r.mat, en.sym);
-        expectNorm(c, o.atomic, r.atomic, en.sym);
-        expectNorm(c, o.geom, r.geom, en.sym);
-        expectNorm(c, o.clump, r.clump, en.sym);
-        expectNorm(c, o.frame, r.frame, en.sym);
-        expectNorm(c, o.tex, r.tex, en.sym);
-        expectNorm(c, o.dict, r.dict, en.sym);
-        expectNorm(c, o.cam, r.cam, en.sym);
-        expectNorm(c, o.light, r.light, en.sym);
-        expectNorm(c, o.world, r.world, en.sym);
-        expectNorm(c, o.sector, r.sector, en.sym);
-        expectNorm(c, o.mat2, r.mat2, en.sym);
-        expectNorm(c, o.tex2, r.tex2, en.sym);
-        expectNorm(c, o.dict2, r.dict2, en.sym);
-        c.expectMem(o.mat4, r.mat4, sizeof o.mat4, en.sym);
-        c.expectMem(o.mat4b, r.mat4b, sizeof o.mat4b, en.sym);
-        c.expectMem(o.vec, r.vec, sizeof o.vec, en.sym);
-        c.expectMem(o.vec2, r.vec2, sizeof o.vec2, en.sym);
-        c.expectMem(o.sphere, r.sphere, sizeof o.sphere, en.sym);
-        c.expectMem(o.bbox, r.bbox, sizeof o.bbox, en.sym);
-        c.expectMem(o.verts, r.verts, sizeof o.verts, en.sym);
+        // Batch43 triage: label every compared buffer. The
+        // 2026-12-19 run's firstFail was the bare symbol for
+        // all 290 fails, so the diverging buffer (aux vs mat
+        // vs world head) was unreadable from the jsonl and
+        // the @32 a4/bc / @48 04/03 / @7 41/00 clusters could
+        // not be attributed. lab() reuses one buffer; the
+        // framework copies the label into firstFail at once.
+        char labBuf[512];
+        auto lab = [&](const char* what) -> const char* {
+            std::snprintf(labBuf, sizeof labBuf, "%s:%s",
+                          en.sym, what);
+            return labBuf;
+        };
+        c.expectEq<int>(o.cbCount, r.cbCount, lab("cbCount"));
+        c.expectEq<uint32_t>(o.streamPos, r.streamPos,
+                             lab("streamPos"));
+        expectNorm(c, o.streamBytes, r.streamBytes, lab("streamBytes"));
+        expectNorm(c, o.aux, r.aux, lab("aux"));
+        expectNorm(c, o.mat, r.mat, lab("mat"));
+        expectNorm(c, o.atomic, r.atomic, lab("atomic"));
+        expectNorm(c, o.geom, r.geom, lab("geom"));
+        expectNorm(c, o.clump, r.clump, lab("clump"));
+        expectNorm(c, o.frame, r.frame, lab("frame"));
+        expectNorm(c, o.tex, r.tex, lab("tex"));
+        expectNorm(c, o.dict, r.dict, lab("dict"));
+        expectNorm(c, o.cam, r.cam, lab("cam"));
+        expectNorm(c, o.light, r.light, lab("light"));
+        expectNorm(c, o.world, r.world, lab("world"));
+        expectNorm(c, o.sector, r.sector, lab("sector"));
+        expectNorm(c, o.mat2, r.mat2, lab("mat2"));
+        expectNorm(c, o.tex2, r.tex2, lab("tex2"));
+        expectNorm(c, o.dict2, r.dict2, lab("dict2"));
+        c.expectMem(o.mat4, r.mat4, sizeof o.mat4, lab("mat4"));
+        c.expectMem(o.mat4b, r.mat4b, sizeof o.mat4b, lab("mat4b"));
+        c.expectMem(o.vec, r.vec, sizeof o.vec, lab("vec"));
+        c.expectMem(o.vec2, r.vec2, sizeof o.vec2, lab("vec2"));
+        c.expectMem(o.sphere, r.sphere, sizeof o.sphere, lab("sphere"));
+        c.expectMem(o.bbox, r.bbox, sizeof o.bbox, lab("bbox"));
+        c.expectMem(o.verts, r.verts, sizeof o.verts, lab("verts"));
         c.expectMem(o.indices, r.indices, sizeof o.indices,
-                    en.sym);
+                    lab("indices"));
         expectNorm(c, std::vector<uint8_t>(o.raster,
                                            o.raster + 0x48),
                    std::vector<uint8_t>(r.raster,
                                         r.raster + 0x48),
-                   en.sym);
-        c.expectMem(o.out, r.out, sizeof o.out, en.sym);
-        c.expectMem(o.fout, r.fout, sizeof o.fout, en.sym);
-        c.expectMem(o.str, r.str, sizeof o.str, en.sym);
-        c.expectMem(o.str2, r.str2, sizeof o.str2, en.sym);
+                   lab("raster"));
+        c.expectMem(o.out, r.out, sizeof o.out, lab("out"));
+        c.expectMem(o.fout, r.fout, sizeof o.fout, lab("fout"));
+        c.expectMem(o.str, r.str, sizeof o.str, lab("str"));
+        c.expectMem(o.str2, r.str2, sizeof o.str2, lab("str2"));
         for (int i = 0; i < 4; ++i)
             c.expectEq<long>(o.ptrLaneClass[i],
                              r.ptrLaneClass[i], en.sym);
@@ -1743,7 +1757,7 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
             c.expectEq<long>(o.probeClass, r.probeClass, en.sym);
         if (o.probeKind == 2)
             c.expectF32(o.probeFloat, r.probeFloat, en.sym);
-        expectNorm(c, o.probeHead, r.probeHead, en.sym);
+        expectNorm(c, o.probeHead, r.probeHead, lab("probeHead"));
         // Batch25: pool probe + created-heap snapshot.
         c.expectEq<size_t>(o.txdProbe.size(), r.txdProbe.size(),
                            en.sym);
@@ -1751,7 +1765,7 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
              i < o.txdProbe.size() && i < r.txdProbe.size(); ++i)
             c.expectEq<int32_t>(o.txdProbe[i], r.txdProbe[i],
                                 en.sym);
-        expectNorm(c, o.heapHead, r.heapHead, en.sym);
+        expectNorm(c, o.heapHead, r.heapHead, lab("heapHead"));
         // Anti-vacuum (batch25): the seeded named slot must
         // actually be found (except after GameShutdown frees
         // every ref-0 slot, and in the Initialise case where
@@ -2057,6 +2071,47 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     }
     const char* seedSym =
         entries[fam == kHandy ? 0 : 1].sym;
+    if (stage == 20) {
+        // Batch43 triage: seed both sides, run NO entry,
+        // compare the fixture heads buffer by buffer. The
+        // 2026-12-19 entry fails cluster at fixed offsets
+        // per family (@32 a4/bc x169, @48 04/03 x45,
+        // @7 41/00 x38, @56 94/04 x18) regardless of entry,
+        // which indicts seeded state, not entry bodies;
+        // this stage names the diverging buffer/offset
+        // before any entry runs. s19 already showed rev
+        // WorldOpen returns null in all eight families
+        // (pipe-create chain), so world/sector/atomic
+        // pipeline lanes are the prime suspects (INFERENSI
+        // until this stage is read on device).
+        Fixture fxo, fxr;
+        seedFixture(e.o, fxo, fam, seedSym);
+        seedFixture(e.r, fxr, fam, seedSym);
+        auto cmp = [&](const char* what, void* a, void* b,
+                       size_t n) {
+            char name[64];
+            std::snprintf(name, sizeof name, "diag-seed:%s",
+                          what);
+            expectNorm(c, normBytes(fxo, headBytes(a, n)),
+                       normBytes(fxr, headBytes(b, n)), name);
+        };
+        cmp("aux", fxo.aux, fxr.aux, 0x2000);
+        cmp("mat", fxo.mat, fxr.mat, 0x60);
+        cmp("atomic", fxo.atomic, fxr.atomic, 0xB0);
+        cmp("geom", fxo.geom, fxr.geom, 0xA8);
+        cmp("clump", fxo.clump, fxr.clump, 0x48);
+        cmp("frame", fxo.frame, fxr.frame, 0xC0);
+        cmp("tex", fxo.tex, fxr.tex, 0x80);
+        cmp("dict", fxo.dict, fxr.dict, 0x20);
+        cmp("cam", fxo.cam, fxr.cam, 0x100);
+        cmp("light", fxo.light, fxr.light, 0x80);
+        cmp("world", fxo.world, fxr.world, 0xA8);
+        cmp("sector", fxo.sector, fxr.sector, 0xE8);
+        cmp("mat2", fxo.mat2, fxr.mat2, 0x60);
+        cmp("tex2", fxo.tex2, fxr.tex2, 0x80);
+        cmp("dict2", fxo.dict2, fxr.dict2, 0x20);
+        return;
+    }
     if (stage >= 6) {
         // Rev-only seed (r18 triage): s6 full, s7-s18 stop
         // after seed checkpoint stage-7. No orig seed runs
@@ -3940,4 +3995,30 @@ DT_TEST(wave15, rw15diag_world_s18) {
 }
 DT_TEST(wave15, rw15diag_world_s19) {
     runDiagCase(c, kEntries_world, kWorld, 19);
+}
+// Batch43 diag s20: seed-compare both sides, no entry (see
+// runDiagCase stage 20). Zero claims.
+DT_TEST(wave15, rw15diag_matfx_s20) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 20);
+}
+DT_TEST(wave15, rw15diag_multitex_s20) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 20);
+}
+DT_TEST(wave15, rw15diag_uvanim_s20) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 20);
+}
+DT_TEST(wave15, rw15diag_skin_s20) {
+    runDiagCase(c, kEntries_skin, kSkin, 20);
+}
+DT_TEST(wave15, rw15diag_hanim_s20) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 20);
+}
+DT_TEST(wave15, rw15diag_handy_s20) {
+    runDiagCase(c, kEntries_handy, kHandy, 20);
+}
+DT_TEST(wave15, rw15diag_txd_s20) {
+    runDiagCase(c, kEntries_txd, kTxd, 20);
+}
+DT_TEST(wave15, rw15diag_world_s20) {
+    runDiagCase(c, kEntries_world, kWorld, 20);
 }

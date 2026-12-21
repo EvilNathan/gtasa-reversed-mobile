@@ -404,7 +404,6 @@ const SinkDef kSinks[] = {
     {"_ZN16CAEAudioHardware17IsSoundBankLoadedEts", nullptr, "pui", "", 1, A_NONE, 1, -1, 0},
     {"_ZN16CAEAudioHardware13LoadSoundBankEts", nullptr, "pui", "", 0, A_NONE, 0, -1, 3},
     {"_ZN15CAESoundManager22CancelSoundsInBankSlotEsh", nullptr, "piu", "", 1, A_NONE, 1, -1, 3},
-    {"_ZN4CPed9GetPedTypeEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZN15CAEAudioUtility10AudioLog10Ef", nullptr, "", "f", 3, A_LOG10, 0, -1, 0},
     {"_ZN15CAEAudioUtility18ResolveProbabilityEf", nullptr, "", "f", 1, A_NONE, 1, -1, 0},
     {"_ZN15CAEAudioUtility22GetRandomNumberInRangeEii", nullptr, "ii", "", 1, A_NONE, 0, -1, 3},
@@ -425,7 +424,6 @@ const SinkDef kSinks[] = {
     {"_ZN8CAESoundD1Ev", nullptr, "p", "", 0, A_SILENT, 0, -1, 3},
     {"_ZN22CAETwinLoopSoundEntityD1Ev", nullptr, "p", "", 0, A_SILENT, 0, -1, 3},
     {"_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh", nullptr, "ppu", "", 0, A_NONE, 0, -1, 3},
-    {"_ZN8CVehicle9UsesSirenEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZNK8CVehicle9UsesSirenEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZN14SurfaceInfos_c12IsAudioGrassEj", nullptr, "pu", "", 1, A_NONE, 0, -1, 3},
     {"_ZN14SurfaceInfos_c16IsAudioLongGrassEj", nullptr, "pu", "", 1, A_NONE, 0, -1, 3},
@@ -440,8 +438,8 @@ const SinkDef kSinks[] = {
     {"_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs", nullptr, "piipuui", "ffffffff", 0, A_SOUNDINIT, 0, -1, 3},
     {"_ZN15CAESoundManager15RequestNewSoundEP8CAESound", nullptr, "pp", "", 2, A_REQNEWSOUND, 0, 6, 3},
     {"_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff", nullptr, "p", "fffff", 0, A_NONE, 0, -1, 3},
-    {"_ZN22CAETwinLoopSoundEntity10InitialiseEssshss", nullptr, "piiiii", "", 0, A_NONE, 0, -1, 3},
-    {"_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorffffh", nullptr, "pi", "fffffff", 0, A_NONE, 0, -1, 3},
+    {"_ZN22CAETwinLoopSoundEntity10InitialiseEsssP14CAEAudioEntityttss", nullptr, "piiipiiii", "", 0, A_NONE, 0, -1, 3},
+    {"_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft", nullptr, "pi", "fffffff", 0, A_NONE, 0, -1, 3},
     {"_ZN15CAEAudioChannel20SetOriginalFrequencyEj", nullptr, "pu", "", 0, A_NONE, 0, -1, 3},
     {"_ZN8CVehicle15GetPlaneNumGunsEv", nullptr, "p", "", 1, A_NONE, 2, -1, 3},
     {"_ZN10FxSystem_c4KillEv", nullptr, "p", "", 0, A_NONE, 0, -1, 3},
@@ -590,8 +588,8 @@ const char* kRealRun[] = {
     "_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
     "_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_",
     "_ZN7CWeapon14DoWeaponEffectE7CVectorS0_",
-    "_ZN21CAEVehicleAudioEntity15StopAndClearEPP8CAESound",
-    "_ZN21CAEVehicleAudioEntity19PlayTrainBrakeSoundEssff",
+    // StopAndClear: inline kedua sisi, tanpa simbol -- bukan real-run (batch43)
+    "_ZN21CAEVehicleAudioEntity19PlayTrainBrakeSoundEsff",
     "_ZN9OALSource11QueueBufferEP9OALBuffer",
 };
 constexpr int kNumReal = (int)(sizeof(kRealRun) / sizeof(kRealRun[0]));
@@ -920,7 +918,7 @@ struct Args { void* x[8]; float f[8]; };
 std::string logArgs(const SinkDef& sd, const Args& a) {
     std::string s;
     int xi = 0;
-    for (const char* c = sd.x; *c; ++c, ++xi) {
+    for (const char* c = sd.x; *c && xi < 8; ++c, ++xi) { // logArgs cap: stack args tidak di-log
         if (!s.empty()) s += ",";
         void* v = a.x[xi];
         long long iv = (long long)(intptr_t)v;
@@ -933,7 +931,7 @@ std::string logArgs(const SinkDef& sd, const Args& a) {
         }
     }
     int fi = 0;
-    for (const char* c = sd.f; *c; ++c, ++fi) {
+    for (const char* c = sd.f; *c && fi < 8; ++c, ++fi) {
         if (!s.empty()) s += ",";
         s += "f" + hex32(fbits(a.f[fi]));
     }
@@ -2175,23 +2173,33 @@ DT_TEST(batch2, b2_speech_conv,
         claimTag("_ZN23CAEPedSpeechAudioEntity22RequestPedConversationEP4CPedS1_",
                  0x477614);
         seedSlots(false);
+        // RequestPedConversation static (x0=ped1, x1=ped2;
+        // batch43): argThis lama menggeser ped, dan
+        // s_bPedConversationHappening=1 dari seedSlots
+        // memblokir reserve. Voice 0x3FC wajib beda.
+        setV(GB("pedConv"), 0, 0, 0);
         setVtable(1); setVtable(2);
         setV(1, 0x32, 1, 7);
         setV(2, 0x32, 1, 7);
+        setV(1, 0x3FC, 1, 1);
+        setV(2, 0x3FC, 1, 2);
         setF(1, 0x08, 0.0f); setF(2, 0x08, 1.0f);
         P("_Z13FindPlayerPedi", {3});
         setVtable(3);
-        argThis(0); argObj(1, 1); argObj(2, 2);
+        argObj(0, 1); argObj(1, 2);
         g_want = {"ret="};
     });
-    script(c, "request ped null+reentransi", [=](int) {
+    script(c, "request reentransi", [=](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity22RequestPedConversationEP4CPedS1_",
                  0x477614);
         seedSlots(false);
-        argThis(0);
-        presetState().argPtr[1] = nullptr;
-        presetState().argPtr[2] = nullptr;
-        reenterAt("_ZN4CPed9GetPedTypeEv");
+        setV(GB("pedConv"), 0, 0, 0);
+        setVtable(1); setVtable(2);
+        setV(1, 0x3FC, 1, 1);
+        setV(2, 0x3FC, 1, 2);
+        setF(1, 0x08, 0.0f); setF(2, 0x08, 1.0f);
+        argObj(0, 1); argObj(1, 2);
+        reenterAt("_ZN4CPed22CanPedHoldConversationEv");
         g_want = {"reentransi("};
     });
     auto seedMood = [](int groupID, const char* mission) {
@@ -2389,7 +2397,7 @@ DT_TEST(batch2, b2_veh_road_skid,
         setV(-1, 0x1D8, 1, 3);
         setP(-1, 0x1E0, 5);
         setVtable(5);
-        mutateAt("_ZN21CAEVehicleAudioEntity15StopAndClearEPP8CAESound",
+        mutateAt("_ZN8CAESound9StopSoundEv",
                  {MP(-1, 0x1D8, 1, -1)});
         g_want = {"mutasi("};
         g_absent = {"RequestNewSound"};
@@ -2532,7 +2540,7 @@ DT_TEST(batch2, b2_veh_train_brakes,
                  0x48C284);
         seedVehicleAudio();
         setF(0, 0x24, 0.0f);
-        mutateAt("_ZN21CAEVehicleAudioEntity19PlayTrainBrakeSoundEssff",
+        mutateAt("_ZN21CAEVehicleAudioEntity19PlayTrainBrakeSoundEsff",
                  {MP(0, 0x2A, 0, 200)});
         g_want = {"mutasi("};
     });

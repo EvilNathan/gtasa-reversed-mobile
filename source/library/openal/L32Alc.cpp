@@ -1491,16 +1491,24 @@ void alcCaptureSamples(ALCdevice *device, ALCvoid *buffer, ALCsizei samples) {
         if (dev) ALCdevice_DecRef(dev);
         return;
     }
-    if (samples < 0 || !buffer) {
-        SetDeviceError(dev, ALC_INVALID_VALUE);
-        ALCdevice_DecRef(dev);
-        return;
-    }
+    // TERAMATI disasm ab39a4ce 0x2FF574: Lock dulu, tanpa
+    // cek buffer null; samples<0 atau avail<samples ->
+    // ALC_INVALID_VALUE tanpa CaptureSamples (bukan clamp);
+    // return CaptureSamples adalah kode error. Error
+    // disimpan sesudah Unlock (batch42 alcCaptureSamples).
     dev->Funcs->Lock(dev);
-    ALCuint avail = dev->Funcs->AvailableSamples(dev);
-    if ((ALCuint)samples > avail) samples = (ALCsizei)avail;
-    dev->Funcs->CaptureSamples(dev, buffer, (ALCuint)samples);
+    ALCenum err;
+    if (samples < 0) {
+        err = ALC_INVALID_VALUE;
+    } else {
+        ALCuint avail = dev->Funcs->AvailableSamples(dev);
+        err = avail < (ALCuint)samples
+                  ? ALC_INVALID_VALUE
+                  : dev->Funcs->CaptureSamples(dev, buffer,
+                                                (ALCuint)samples);
+    }
     dev->Funcs->Unlock(dev);
+    if (err) SetDeviceError(dev, err);
     ALCdevice_DecRef(dev);
 }
 

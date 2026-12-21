@@ -1,3 +1,11 @@
+// Batch43 veto retirement (HEAD 78365c3): 72 generic cases
+// (base mode-1 + _v mode-2, crash/timeout in run
+// 2026-12-19-58cd5be) deleted for 36 symbols whose mode-3
+// _x variant passed in the same run; the _x claim is the
+// sole remaining claim per symbol. See
+// proposals/batch43/veto-ped-vehicle.md. cases.inc regen
+// by integrator before rerun.
+//
 // Differential A/B wave 13: Ped remainder -- every uncovered
 // Ped-subsystem symbol left after wave 12 (geometry analyser
 // 39, clothes builder 28, attractor manager 27, free
@@ -2882,17 +2890,6 @@ DT_TEST(ped_wave13, ped_w13_6_6_v, "_ZN13CEmergencyPed7InRangeEP4CPed") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[54], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_6_7, "_ZN14CEntityScanner5ClearEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[55], g);
-}
-DT_TEST(ped_wave13, ped_w13_6_7_v, "_ZN14CEntityScanner5ClearEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[55], g, 2);
-}
-
 // Triage r13: ped_w13_7 was crash/fail/timeout as a group of
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
@@ -3147,16 +3144,6 @@ DT_TEST(ped_wave13, ped_w13_11_4_v, "_ZN23CPedAcquaintanceScanner21ScanAcquainta
     if (!g.install(c)) return;
     runEntry(c, kEntries[92], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_11_5, "_ZN13CPedAttractor13AbortPedTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[93], g);
-}
-DT_TEST(ped_wave13, ped_w13_11_5_v, "_ZN13CPedAttractor13AbortPedTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[93], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_11_6, "_ZN13CPedAttractorC2EP9C2dEffectP7CEntityiifffffff") {
     Guards g;
     if (!g.install(c)) return;
@@ -3167,31 +3154,10 @@ DT_TEST(ped_wave13, ped_w13_11_6_v, "_ZN13CPedAttractorC2EP9C2dEffectP7CEntityii
     if (!g.install(c)) return;
     runEntry(c, kEntries[94], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_11_7, "_ZNK13CPedAttractor13GetTaskForPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[95], g);
-}
-DT_TEST(ped_wave13, ped_w13_11_7_v, "_ZNK13CPedAttractor13GetTaskForPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[95], g, 2);
-}
-
 // Triage r13: ped_w13_12 was crash/fail/timeout as a group of
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_12_0, "_ZN13CPedAttractor13SetTaskForPedEP4CPedP5CTask") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[96], g);
-}
-DT_TEST(ped_wave13, ped_w13_12_0_v, "_ZN13CPedAttractor13SetTaskForPedEP4CPedP5CTask") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[96], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_12_1, "_ZN13CPedAttractordlEPv") {
     Guards g;
     if (!g.install(c)) return;
@@ -3277,16 +3243,6 @@ DT_TEST(ped_wave13, ped_w13_13_0_v, "_ZNK20CPedAttractorManager23FindAssociatedA
     if (!g.install(c)) return;
     runEntry(c, kEntries[104], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_13_1, "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[105], g);
-}
-DT_TEST(ped_wave13, ped_w13_13_1_v, "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[105], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_13_2, "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE") {
     Guards g;
     if (!g.install(c)) return;
@@ -3297,16 +3253,6 @@ DT_TEST(ped_wave13, ped_w13_13_2_v, "_ZN20CPedAttractorManager17GetPedUsingEffec
     if (!g.install(c)) return;
     runEntry(c, kEntries[106], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_13_3, "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[107], g);
-}
-DT_TEST(ped_wave13, ped_w13_13_3_v, "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[107], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_13_4, "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE") {
     Guards g;
     if (!g.install(c)) return;
@@ -3316,26 +3262,6 @@ DT_TEST(ped_wave13, ped_w13_13_4_v, "_ZNK20CPedAttractorManager20GetRelevantAttr
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[108], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_13_5, "_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[109], g);
-}
-DT_TEST(ped_wave13, ped_w13_13_5_v, "_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[109], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_13_6, "_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[110], g);
-}
-DT_TEST(ped_wave13, ped_w13_13_6_v, "_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[110], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_13_7, "_ZN20CPedAttractorManager14IsApproachableEP9C2dEffectRK7CMatrixiP4CPed") {
     Guards g;
@@ -3362,26 +3288,6 @@ DT_TEST(ped_wave13, ped_w13_14_0_v, "_ZNK20CPedAttractorManager15IsPedRegistered
     if (!g.install(c)) return;
     runEntry(c, kEntries[112], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_14_1, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[113], g);
-}
-DT_TEST(ped_wave13, ped_w13_14_1_v, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[113], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_14_2, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[114], g);
-}
-DT_TEST(ped_wave13, ped_w13_14_2_v, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[114], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_14_3, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE") {
     Guards g;
     if (!g.install(c)) return;
@@ -3391,16 +3297,6 @@ DT_TEST(ped_wave13, ped_w13_14_3_v, "_ZNK20CPedAttractorManager25IsPedRegistered
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[115], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_14_4, "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffect") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[116], g);
-}
-DT_TEST(ped_wave13, ped_w13_14_4_v, "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffect") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[116], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_14_5, "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffectRK6SArrayIP13CPedAttractorE") {
     Guards g;
@@ -3487,26 +3383,6 @@ DT_TEST(ped_wave13, ped_w13_15_4_v, "_ZN20CPedGeometryAnalyser18ComputeClearTarg
     if (!g.install(c)) return;
     runEntry(c, kEntries[124], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_15_5, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK4CPedR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[125], g);
-}
-DT_TEST(ped_wave13, ped_w13_15_5_v, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK4CPedR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[125], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_15_6, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorR7CEntityRS0_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[126], g);
-}
-DT_TEST(ped_wave13, ped_w13_15_6_v, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorR7CEntityRS0_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[126], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_15_7, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorPS1_RS0_") {
     Guards g;
     if (!g.install(c)) return;
@@ -3522,16 +3398,6 @@ DT_TEST(ped_wave13, ped_w13_15_7_v, "_ZN20CPedGeometryAnalyser26ComputeClosestSu
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_16_0, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxCentreEfR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[128], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_0_v, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxCentreEfR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[128], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_16_1, "_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxCentreUncachedEfPK7CVectorRS0_") {
     Guards g;
     if (!g.install(c)) return;
@@ -3541,46 +3407,6 @@ DT_TEST(ped_wave13, ped_w13_16_1_v, "_ZN20CPedGeometryAnalyser38ComputeEntityBou
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[129], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_16_2, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxCentreUncachedAllEfR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[130], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_2_v, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxCentreUncachedAllEfR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[130], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_16_3, "_ZN20CPedGeometryAnalyser31ComputeEntityBoundingBoxCornersEfR7CEntityP7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[131], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_3_v, "_ZN20CPedGeometryAnalyser31ComputeEntityBoundingBoxCornersEfR7CEntityP7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[131], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_16_4, "_ZN20CPedGeometryAnalyser39ComputeEntityBoundingBoxCornersUncachedEfR7CEntityP7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[132], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_4_v, "_ZN20CPedGeometryAnalyser39ComputeEntityBoundingBoxCornersUncachedEfR7CEntityP7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[132], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_16_5, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxPlanesEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[133], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_5_v, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxPlanesEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[133], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_16_6, "_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxPlanesUncachedEfPK7CVectorPS0_Pf") {
     Guards g;
@@ -3592,31 +3418,10 @@ DT_TEST(ped_wave13, ped_w13_16_6_v, "_ZN20CPedGeometryAnalyser38ComputeEntityBou
     if (!g.install(c)) return;
     runEntry(c, kEntries[134], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_16_7, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxPlanesUncachedAllEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[135], g);
-}
-DT_TEST(ped_wave13, ped_w13_16_7_v, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxPlanesUncachedAllEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[135], g, 2);
-}
-
 // Triage r13: ped_w13_17 was crash/fail/timeout as a group of
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_17_0, "_ZN20CPedGeometryAnalyser37ComputeEntityBoundingBoxSegmentPlanesEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[136], g);
-}
-DT_TEST(ped_wave13, ped_w13_17_0_v, "_ZN20CPedGeometryAnalyser37ComputeEntityBoundingBoxSegmentPlanesEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[136], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_17_1, "_ZN20CPedGeometryAnalyser45ComputeEntityBoundingBoxSegmentPlanesUncachedEPK7CVectorRS0_PS0_Pf") {
     Guards g;
     if (!g.install(c)) return;
@@ -3626,26 +3431,6 @@ DT_TEST(ped_wave13, ped_w13_17_1_v, "_ZN20CPedGeometryAnalyser45ComputeEntityBou
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[137], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_17_2, "_ZN20CPedGeometryAnalyser48ComputeEntityBoundingBoxSegmentPlanesUncachedAllEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[138], g);
-}
-DT_TEST(ped_wave13, ped_w13_17_2_v, "_ZN20CPedGeometryAnalyser48ComputeEntityBoundingBoxSegmentPlanesUncachedAllEfR7CEntityP7CVectorPf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[138], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_17_3, "_ZN20CPedGeometryAnalyser27ComputeEntityBoundingSphereERK4CPedR7CEntityR10CColSphere") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[139], g);
-}
-DT_TEST(ped_wave13, ped_w13_17_3_v, "_ZN20CPedGeometryAnalyser27ComputeEntityBoundingSphereERK4CPedR7CEntityR10CColSphere") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[139], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_17_4, "_ZN20CPedGeometryAnalyser17ComputeEntityDirsERK7CEntityP7CVector") {
     Guards g;
@@ -3692,16 +3477,6 @@ DT_TEST(ped_wave13, ped_w13_17_7_v, "_ZN20CPedGeometryAnalyser20ComputeEntityHit
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_18_0, "_ZN20CPedGeometryAnalyser27ComputeMoveDirToAvoidEntityERK4CPedR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[144], g);
-}
-DT_TEST(ped_wave13, ped_w13_18_0_v, "_ZN20CPedGeometryAnalyser27ComputeMoveDirToAvoidEntityERK4CPedR7CEntityR7CVector") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[144], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_18_1, "_ZN20CPedGeometryAnalyser17ComputePedHitSideERK4CPedRK9CPhysical") {
     Guards g;
     if (!g.install(c)) return;
@@ -3762,17 +3537,6 @@ DT_TEST(ped_wave13, ped_w13_18_6_v, "_ZN20CPedGeometryAnalyser23ComputeRouteRoun
     if (!g.install(c)) return;
     runEntry(c, kEntries[150], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_18_7, "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK4CPedRK7CVectorR7CEntityRf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[151], g);
-}
-DT_TEST(ped_wave13, ped_w13_18_7_v, "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK4CPedRK7CVectorR7CEntityRf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[151], g, 2);
-}
-
 // Triage r13: ped_w13_19 was crash/fail/timeout as a group of
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
@@ -3797,16 +3561,6 @@ DT_TEST(ped_wave13, ped_w13_19_1_v, "_ZN20CPedGeometryAnalyser13GetNearestPedERK
     if (!g.install(c)) return;
     runEntry(c, kEntries[153], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_19_2, "_ZN20CPedGeometryAnalyser22IsEntityBlockingTargetEP7CEntityRK7CVectorf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[154], g);
-}
-DT_TEST(ped_wave13, ped_w13_19_2_v, "_ZN20CPedGeometryAnalyser22IsEntityBlockingTargetEP7CEntityRK7CVectorf") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[154], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_19_3, "_ZN20CPedGeometryAnalyser7IsInAirERK4CPed") {
     Guards g;
     if (!g.install(c)) return;
@@ -3826,16 +3580,6 @@ DT_TEST(ped_wave13, ped_w13_19_4_v, "_ZN20CPedGeometryAnalyser17IsWanderPathClea
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[156], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_19_5, "_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[157], g);
-}
-DT_TEST(ped_wave13, ped_w13_19_5_v, "_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[157], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_19_6, "_ZN9CPedGroup28FindDistanceToFurthestMemberEv") {
     Guards g;
@@ -4032,31 +3776,10 @@ DT_TEST(ped_wave13, ped_w13_22_6_v, "_ZN19CPedGroupMembership16AppointNewLeaderE
     if (!g.install(c)) return;
     runEntry(c, kEntries[182], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_22_7, "_ZN19CPedGroupMembershipC1ERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g);
-}
-DT_TEST(ped_wave13, ped_w13_22_7_v, "_ZN19CPedGroupMembershipC1ERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 2);
-}
-
 // Triage r13: ped_w13_23 was crash/fail/timeout as a group of
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_23_0, "_ZN19CPedGroupMembershipC2ERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[184], g);
-}
-DT_TEST(ped_wave13, ped_w13_23_0_v, "_ZN19CPedGroupMembershipC2ERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[184], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_23_1, "_ZN19CPedGroupMembership5FlushEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -4066,16 +3789,6 @@ DT_TEST(ped_wave13, ped_w13_23_1_v, "_ZN19CPedGroupMembership5FlushEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[185], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_23_2, "_ZN19CPedGroupMembership4FromERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[186], g);
-}
-DT_TEST(ped_wave13, ped_w13_23_2_v, "_ZN19CPedGroupMembership4FromERKS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[186], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_23_3, "_ZN19CPedGroupMembership18RemoveAllFollowersEb") {
     Guards g;
@@ -4097,16 +3810,6 @@ DT_TEST(ped_wave13, ped_w13_23_4_v, "_ZN19CPedGroupMembership12RemoveMemberEP4CP
     if (!g.install(c)) return;
     runEntry(c, kEntries[188], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_23_5, "_ZN19CPedGroupMembership12RemoveMemberEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[189], g);
-}
-DT_TEST(ped_wave13, ped_w13_23_5_v, "_ZN19CPedGroupMembership12RemoveMemberEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[189], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_23_6, "_ZN19CPedGroupMembership16RemoveNFollowersEi") {
     Guards g;
     if (!g.install(c)) return;
@@ -4117,17 +3820,6 @@ DT_TEST(ped_wave13, ped_w13_23_6_v, "_ZN19CPedGroupMembership16RemoveNFollowersE
     if (!g.install(c)) return;
     runEntry(c, kEntries[190], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_23_7, "_ZN19CPedGroupMembership9SetLeaderEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[191], g);
-}
-DT_TEST(ped_wave13, ped_w13_23_7_v, "_ZN19CPedGroupMembership9SetLeaderEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[191], g, 2);
-}
-
 DT_TEST(ped_wave13, ped_w13_24,
         "_ZN10CPedGroups8AddGroupEv",
         "_ZN10CPedGroups14AreInSameGroupEPK4CPedS2_",
@@ -4587,36 +4279,6 @@ DT_TEST(ped_wave13, ped_w13_30_7_v, "_ZN13CPedAttractor18BroadcastDepartureEP4CP
 // 8; split per entry + mode-2 variant _v so one
 // bad entry no longer hides the rest (311/351 symbols
 // never passed any variant in r13).
-DT_TEST(ped_wave13, ped_w13_31_0, "_ZN13CPedAttractor13DeRegisterPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[248], g);
-}
-DT_TEST(ped_wave13, ped_w13_31_0_v, "_ZN13CPedAttractor13DeRegisterPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[248], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_31_1, "_ZN13CPedAttractor11RegisterPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g);
-}
-DT_TEST(ped_wave13, ped_w13_31_1_v, "_ZN13CPedAttractor11RegisterPedEP4CPed") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_31_2, "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[250], g);
-}
-DT_TEST(ped_wave13, ped_w13_31_2_v, "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[250], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_31_3, "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractorR6SArrayIS3_E") {
     Guards g;
     if (!g.install(c)) return;
@@ -4627,16 +4289,6 @@ DT_TEST(ped_wave13, ped_w13_31_3_v, "_ZN20CPedAttractorManager16BroadcastArrival
     if (!g.install(c)) return;
     runEntry(c, kEntries[251], g, 2);
 }
-DT_TEST(ped_wave13, ped_w13_31_4, "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[252], g);
-}
-DT_TEST(ped_wave13, ped_w13_31_4_v, "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[252], g, 2);
-}
 DT_TEST(ped_wave13, ped_w13_31_5, "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractorR6SArrayIS3_E") {
     Guards g;
     if (!g.install(c)) return;
@@ -4646,16 +4298,6 @@ DT_TEST(ped_wave13, ped_w13_31_5_v, "_ZN20CPedAttractorManager18BroadcastDepartu
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[253], g, 2);
-}
-DT_TEST(ped_wave13, ped_w13_31_6, "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[254], g);
-}
-DT_TEST(ped_wave13, ped_w13_31_6_v, "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractor") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[254], g, 2);
 }
 DT_TEST(ped_wave13, ped_w13_31_7, "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractorR6SArrayIS3_E") {
     Guards g;

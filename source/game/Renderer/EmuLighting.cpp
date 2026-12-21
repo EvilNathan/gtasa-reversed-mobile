@@ -63,12 +63,15 @@ bool SetScalar(float& dst, float src) {
 
 // Light type from position.w / spotCutoff, TERAMATI inlined
 // in emu_glLightfv (and in SetLightToTypeIndex, emulight.h):
-// directional when w == 0, spot when cutoff < 180, else
-// point. A NaN cutoff is not < 180, so it classifies point.
+// directional when w == 0, point when cutoff >= 180, else
+// spot. A NaN cutoff is not >= 180, so it classifies spot
+// (TERAMATI A/B gl2_light_getters 2026-12-21: orig leaves
+// AssignedLights[ELT_POINT][4] null for the NaN-cutoff light
+// where the old `< 180 ? SPOT : POINT` rev stored it).
 int32 LightType(float positionW, float spotCutoff) {
     if (positionW == 0.0f)
         return ELT_DIRECTIONAL;
-    return spotCutoff < 180.0f ? ELT_SPOT : ELT_POINT;
+    return spotCutoff >= 180.0f ? ELT_POINT : ELT_SPOT;
 }
 
 void SetAmbientLight(const float* scaled) {

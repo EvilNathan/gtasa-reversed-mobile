@@ -1,3 +1,11 @@
+// Batch43 veto retirement (HEAD 78365c3): 35 generic cases
+// (base + _s/_p/_v modes 1-3 + _w mode-4, all crash in run
+// 2026-12-19-58cd5be) deleted for 7 symbols whose mode-5
+// _x variant passed in the same run; the _x claim is the
+// sole remaining claim per symbol. See
+// proposals/batch43/veto-ped-vehicle.md. cases.inc regen
+// by integrator before rerun.
+//
 // Differential A/B wave 11: Tasks remainder -- every uncovered
 // Tasks symbol not taken by waves 6-10 (helpers, statics,
 // allocators, cover/formation/car-enter-exit utilities, anim
@@ -2449,13 +2457,6 @@ DT_TEST(tasks_wave11, tasks_w11_5_6,
     runEntry(c, kEntries[46], g);
 }
 
-DT_TEST(tasks_wave11, tasks_w11_5_7,
-    "_ZN14CTaskSequences4LoadEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[47], g);
-}
-
 DT_TEST(tasks_wave11, tasks_w11_6_0,
     "_ZN14CTaskSequences4InitEv") {
     Guards g;
@@ -3681,20 +3682,6 @@ DT_TEST(tasks_wave11, tasks_w11_27_6,
     runEntry(c, kEntries[222], g);
 }
 
-DT_TEST(tasks_wave11, tasks_w11_27_7,
-    "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[223], g);
-}
-
-DT_TEST(tasks_wave11, tasks_w11_28_0,
-    "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[224], g);
-}
-
 DT_TEST(tasks_wave11, tasks_w11_28_1,
     "_ZN23CTaskInteriorSitInChair12FinishAnimCBEP21CAnimBlendAssociationPv") {
     Guards g;
@@ -3863,13 +3850,6 @@ DT_TEST(tasks_wave11, tasks_w11_31_0,
     runEntry(c, kEntries[248], g);
 }
 
-DT_TEST(tasks_wave11, tasks_w11_31_1,
-    "_ZN12CTaskManager11ManageTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g);
-}
-
 DT_TEST(tasks_wave11, tasks_w11_31_2,
     "_ZN12CTaskManager22ParentsControlChildrenEP5CTask") {
     Guards g;
@@ -4032,20 +4012,6 @@ DT_TEST(tasks_wave11, tasks_w11_34_6,
     runEntry(c, kEntries[278], g);
 }
 
-DT_TEST(tasks_wave11, tasks_w11_34_7,
-    "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[279], g);
-}
-
-DT_TEST(tasks_wave11, tasks_w11_35_0,
-    "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g);
-}
-
 DT_TEST(tasks_wave11, tasks_w11_35_1,
     "_ZN21CTaskSimpleHoldEntity22FinishAnimHoldEntityCBEP21CAnimBlendAssociationPv") {
     Guards g;
@@ -4177,13 +4143,6 @@ DT_TEST(tasks_wave11, tasks_w11_37_3,
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[299], g);
-}
-
-DT_TEST(tasks_wave11, tasks_w11_37_4,
-    "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[300], g);
 }
 
 DT_TEST(tasks_wave11, tasks_w11_37_5,
@@ -4586,21 +4545,6 @@ DT_TEST(tasks_wave11, tasks_w11_5_3_v, "_ZN18CTaskSimpleSitIdle8SetTimerEi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[43], g, 3);
-}
-DT_TEST(tasks_wave11, tasks_w11_5_7_s, "_ZN14CTaskSequences4LoadEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[47], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_5_7_p, "_ZN14CTaskSequences4LoadEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[47], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_5_7_v, "_ZN14CTaskSequences4LoadEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[47], g, 3);
 }
 DT_TEST(tasks_wave11, tasks_w11_8_1_s, "_ZN21CTaskSimpleIKPointArm18UpdatePointArmInfoEPcP7CEntityi5RwV3dfi") {
     Guards g;
@@ -5562,36 +5506,6 @@ DT_TEST(tasks_wave11, tasks_w11_27_5_v, "_ZN29CTaskComplexFollowPatrolRoute8SetR
     if (!g.install(c)) return;
     runEntry(c, kEntries[221], g, 3);
 }
-DT_TEST(tasks_wave11, tasks_w11_27_7_s, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[223], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_27_7_p, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[223], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_27_7_v, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[223], g, 3);
-}
-DT_TEST(tasks_wave11, tasks_w11_28_0_s, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[224], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_28_0_p, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[224], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_28_0_v, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[224], g, 3);
-}
 DT_TEST(tasks_wave11, tasks_w11_28_4_s, "_ZN22CTaskInteriorSitAtDesk19StartRandomLoopAnimEP4CPedf") {
     Guards g;
     if (!g.install(c)) return;
@@ -5666,21 +5580,6 @@ DT_TEST(tasks_wave11, tasks_w11_31_0_s, "_ZN12CTaskManager14SetNextSubTaskEP5CTa
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[248], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_31_1_s, "_ZN12CTaskManager11ManageTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_31_1_p, "_ZN12CTaskManager11ManageTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_31_1_v, "_ZN12CTaskManager11ManageTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g, 3);
 }
 DT_TEST(tasks_wave11, tasks_w11_31_2_s, "_ZN12CTaskManager22ParentsControlChildrenEP5CTask") {
     Guards g;
@@ -5822,36 +5721,6 @@ DT_TEST(tasks_wave11, tasks_w11_34_5_v, "_ZN18CTaskComplexFacial10SetRequestEiii
     if (!g.install(c)) return;
     runEntry(c, kEntries[277], g, 3);
 }
-DT_TEST(tasks_wave11, tasks_w11_34_7_s, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[279], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_34_7_p, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[279], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_34_7_v, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[279], g, 3);
-}
-DT_TEST(tasks_wave11, tasks_w11_35_0_s, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_35_0_p, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_35_0_v, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 3);
-}
 DT_TEST(tasks_wave11, tasks_w11_35_3_s, "_ZN21CTaskSimpleHoldEntity8PlayAnimE11AnimationId12AssocGroupId") {
     Guards g;
     if (!g.install(c)) return;
@@ -5956,21 +5825,6 @@ DT_TEST(tasks_wave11, tasks_w11_36_7_v, "_ZNK32CEntitySeekPosCalculatorFixedPos2
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[295], g, 3);
-}
-DT_TEST(tasks_wave11, tasks_w11_37_4_s, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[300], g, 1);
-}
-DT_TEST(tasks_wave11, tasks_w11_37_4_p, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[300], g, 2);
-}
-DT_TEST(tasks_wave11, tasks_w11_37_4_v, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[300], g, 3);
 }
 DT_TEST(tasks_wave11, tasks_w11_37_7_s, "_ZN10CFormation36GenerateGatherDestinations_AroundCarEP8CPedListP8CVehicle") {
     Guards g;
@@ -6245,11 +6099,6 @@ DT_TEST(tasks_wave11, tasks_w11_w36, "_ZN18CTaskSimpleChoking11UpdateChokeEP4CPe
     if (!g.install(c)) return;
     runEntry(c, kEntries[36], g, 4, 36);
 }
-DT_TEST(tasks_wave11, tasks_w11_w47, "_ZN14CTaskSequences4LoadEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[47], g, 4, 47);
-}
 DT_TEST(tasks_wave11, tasks_w11_w81, "_ZN19CTaskSimpleCarDrive28FinishAnimCloseDoorRollingCBEP21CAnimBlendAssociationPv") {
     Guards g;
     if (!g.install(c)) return;
@@ -6395,16 +6244,6 @@ DT_TEST(tasks_wave11, tasks_w11_w216, "_ZN23CTaskComplexAvoidEntity13ComputeSphe
     if (!g.install(c)) return;
     runEntry(c, kEntries[216], g, 4, 216);
 }
-DT_TEST(tasks_wave11, tasks_w11_w223, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[223], g, 4, 223);
-}
-DT_TEST(tasks_wave11, tasks_w11_w224, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[224], g, 4, 224);
-}
 DT_TEST(tasks_wave11, tasks_w11_w228, "_ZN22CTaskInteriorSitAtDesk19StartRandomLoopAnimEP4CPedf") {
     Guards g;
     if (!g.install(c)) return;
@@ -6434,11 +6273,6 @@ DT_TEST(tasks_wave11, tasks_w11_w248, "_ZN12CTaskManager14SetNextSubTaskEP5CTask
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[248], g, 4, 248);
-}
-DT_TEST(tasks_wave11, tasks_w11_w249, "_ZN12CTaskManager11ManageTasksEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[249], g, 4, 249);
 }
 DT_TEST(tasks_wave11, tasks_w11_w250, "_ZN12CTaskManager22ParentsControlChildrenEP5CTask") {
     Guards g;
@@ -6475,16 +6309,6 @@ DT_TEST(tasks_wave11, tasks_w11_w274, "_ZN15CTaskSimpleSwim14CreateFxSystemEP4CP
     if (!g.install(c)) return;
     runEntry(c, kEntries[274], g, 4, 274);
 }
-DT_TEST(tasks_wave11, tasks_w11_w279, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[279], g, 4, 279);
-}
-DT_TEST(tasks_wave11, tasks_w11_w280, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 4, 280);
-}
 DT_TEST(tasks_wave11, tasks_w11_w293, "_ZNK33CEntitySeekPosCalculatorVehicleId20ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector") {
     Guards g;
     if (!g.install(c)) return;
@@ -6494,11 +6318,6 @@ DT_TEST(tasks_wave11, tasks_w11_w294, "_ZNK37CEntitySeekPosCalculatorEntitySurfa
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[294], g, 4, 294);
-}
-DT_TEST(tasks_wave11, tasks_w11_w300, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[300], g, 4, 300);
 }
 DT_TEST(tasks_wave11, tasks_w11_w303, "_ZN10CFormation36GenerateGatherDestinations_AroundCarEP8CPedListP8CVehicle") {
     Guards g;
