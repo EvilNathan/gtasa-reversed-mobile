@@ -1,3 +1,35 @@
+// Batch44 triage (HEAD fada80a, batch43 run: 887 cases,
+// 282 pass / 49 fail / 556 crash; 146 reversed never-pass):
+// largest proven crash root is the ctor/dtor family
+// (20 subclass ctors + 22 dtors + CVehicle::DeleteRwObject
+// = 43 symbols, crash in every variant). TERAMATI from
+// source + orig disasm: (a) subclass SetModelIndex calls
+// SetupModelNodes -> CClumpModelInfo::FillFrameArray(
+// m_pRwObject, nodes) unconditionally, but the fixture
+// model-info generic vtable makes CreateInstance return
+// nullptr, so FillFrameArray derefs clump->frame at null+8;
+// (b) CVehicle::DeleteRwObject (orig 0x6A569C: ldr x0,
+// [x19,#32] with no cbz) calls RpClumpForAllAtomics(
+// m_pRwObject) unconditionally, but runEntry nulls
+// m_pRwObject for dtor/DeleteRwObject entries. Mode-4
+// variant (_y, runEntry mode 4; seedVariant4 on top of
+// _x) for exactly those 43 entries: fake model-info
+// vtable whose CreateInstance slots (11/12, TERAMATI
+// vtable relocations) return the fixture clump (type 2,
+// frame node 0, one atomic with geometry, hierarchy ids
+// capped per class node-array size), dummy-engine slots
+// all in use so CAEVehicleAudioEntity::Initialise's
+// RequestBankSlot returns -1 without touching audio
+// hardware, fake CTxdStore pool + extra-vert-colour
+// plugin offset for the CreateRwObject/DeleteRwObject
+// tails (AddRef/RemoveRef, IsCBPCPipelineAttached), and
+// for dtors an empty-clump lane (non-null m_pRwObject,
+// empty atomic list, type byte 0 so CEntity::
+// DeleteRwObject does not RpClumpDestroy fixture memory
+// -- live clump destroy still not proven). cases.inc
+// regen by integrator before rerun. See
+// proposals/batch44/vehicle-ped-tasks.md.
+//
 // Batch43 veto retirement (HEAD 78365c3): 105 generic cases
 // (base + _v mode-1 + _w mode-2, crash/fail/timeout across
 // r17-r19 + 2026-12-19-58cd5be) deleted for 35 symbols
@@ -294,10 +326,23 @@ bool ptrLike(uint64_t v) {
 // Generic vehicle/ped/entity vtable: every virtual returns 0.
 long fakeGeneric(void*) { return 0; }
 void* g_genericVtable[128];
+// Batch44 mode-4: model-info vtable whose CreateInstance
+// slots return the current side's fixture clump (set by
+// seedVariant4 before each side's call; sides run
+// sequentially). All other slots keep the generic 0.
+void* g_fakeClump = nullptr;
+void* fakeCreateInstance(void*) { return g_fakeClump; }
+void* g_modelInfoVtable[128];
 struct GenericVtableInit {
     GenericVtableInit() {
         for (auto& s : g_genericVtable)
             s = reinterpret_cast<void*>(&fakeGeneric);
+        for (auto& s : g_modelInfoVtable)
+            s = reinterpret_cast<void*>(&fakeGeneric);
+        g_modelInfoVtable[11] =
+            reinterpret_cast<void*>(&fakeCreateInstance);
+        g_modelInfoVtable[12] =
+            reinterpret_cast<void*>(&fakeCreateInstance);
     }
 } g_genericVtableInit;
 
@@ -531,6 +576,15 @@ const GlobDef kGlobs[] = {
     {"NumTrackNodes", 4 * 4, 24, "_Z13NumTrackNodes"},
     {"pTrackNodes", 4 * 8, 24, "_Z11pTrackNodes"},
     {"gbModelViewer", 0x1, 24, "_Z13gbModelViewer"},
+    // Mode-4 (_y) only, seeds 25/26: fake CTxdStore pool
+    // (CreateRwObject AddRef / DeleteRwObject RemoveRef
+    // deref ms_pTxdPool unconditionally) + extra-vert-
+    // colour plugin offset (unregistered -1 in both libs;
+    // fixture offset past the geometry view so
+    // GetExtraVertColourPtr reads a null lane).
+    {"_ZN9CTxdStore11ms_pTxdPoolE", 0x8, 25},
+    {"_ZN25CCustomBuildingDNPipeline30ms_extraVertColourPluginOffsetE",
+     0x4, 26},
 };
 
 // Per classKind (0 CVehicle, 1 CAutomobile, 2 CBike, 3 CBmx,
@@ -669,6 +723,9 @@ struct Guards {
             if (kGlobs[i].seed == 22 && mode < 1) continue;
             if (kGlobs[i].seed == 23 && mode < 2) continue;
             if (kGlobs[i].seed == 24 && mode < 3) continue;
+            if ((kGlobs[i].seed == 25 || kGlobs[i].seed == 26) &&
+                mode < 4)
+                continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1: put<float>(p, 0, 1.0f); break;
@@ -828,6 +885,20 @@ struct Guards {
                     }
                 }
                 break;
+            case 25: { // fake CTxdStore pool over aux+0x3C00
+                unsigned char* pool = s.auxBuf + 0x3C00;
+                std::memset(pool, 0, 0x200);
+                put<void*>(pool, 0, s.auxBuf + 0x3C40); // objects
+                put<void*>(pool, 8, s.auxBuf + 0x3D40); // flags
+                put<int>(pool, 0x10, 4);                // size
+                put<int>(pool, 0x14, 1);                // freeIndex
+                for (int j = 0; j < 4; ++j)
+                    put<int16_t>(s.auxBuf, 0x3C40 + j * 0x40 + 8,
+                                 10); // TxdDef refCount
+                put<void*>(p, 0, pool);
+                break;
+            }
+            case 26: put<int>(p, 0, 0xA8); break;
             default: break;
             }
         }
@@ -839,6 +910,9 @@ struct Guards {
             if (kGlobs[i].seed == 22 && mode < 1) continue;
             if (kGlobs[i].seed == 23 && mode < 2) continue;
             if (kGlobs[i].seed == 24 && mode < 3) continue;
+            if ((kGlobs[i].seed == 25 || kGlobs[i].seed == 26) &&
+                mode < 4)
+                continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
             if (kGlobs[i].seed == 16)
@@ -2010,6 +2084,84 @@ struct Guards {
         if (has("InflictDamage") || has("BlowUpCar"))
             put<float>(self, 0x634, 1000.0f);
     }
+    // Mode-4 (_y) fixture for the batch44 ctor/dtor root,
+    // on top of seedVariant3. See header batch44 triage.
+    void seedVariant4(bool origSide, Side& s, const char* sym,
+                      int classKind, int iter) {
+        (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        unsigned char* self = s.veh.slot(0);
+        // Dummy-engine slots all in use: RequestBankSlot
+        // finds no free slot and returns -1, so audio
+        // Initialise never loads a sound bank through the
+        // zeroed AudioEngine hardware state.
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN20CAEVehicleAudioEntity18s_DummyEngineSlotsE"))
+            for (int i = 0; i < 10; ++i)
+                put<int16_t>(p, i * 4 + 2, 1); // NumberOfUsers
+        const bool ctorLike = has("C1E") || has("C2E");
+        const bool dtorLike = has("D1Ev") || has("D2Ev");
+        if (ctorLike) {
+            // CreateInstance returns the fixture clump, so
+            // SetupModelNodes/FillFrameArray walks a real
+            // frame hierarchy instead of dereferencing a
+            // null m_pRwObject.
+            put<void*>(s.entBuf, 0, g_modelInfoVtable);
+            g_fakeClump = s.clumpBuf;
+            unsigned char* cl = s.clumpBuf;
+            cl[0] = 2; // rpCLUMP
+            put<void*>(cl, 8, nodeFrame(s, 0)); // clump frame
+            // One atomic (cl+0x100) in the atomic list
+            // (head cl+0x10, inClumpLink atomic+0x60), with
+            // geometry cl+0x180: CreateRwObject's tail
+            // (GetFirstAtomic + IsCBPCPipelineAttached)
+            // dereferences both unconditionally.
+            put<void*>(cl, 0x10, cl + 0x160);
+            put<void*>(cl, 0x18, cl + 0x160);
+            unsigned char* at = cl + 0x100;
+            at[0] = 1; // rpATOMIC
+            put<void*>(at, 8, nodeFrame(s, 0));
+            put<void*>(at, 0x30, cl + 0x180); // geometry
+            put<void*>(at, 0x60, cl + 0x10);
+            put<void*>(at, 0x68, cl + 0x10);
+            put<uint32_t>(cl, 0x180 + 0x10, 0); // geom flags
+            put<void*>(cl, 0x180 + 0xA8, nullptr);
+            // FillFrameArray writes frames[id] unchecked:
+            // cap hierarchy ids at the class node-array
+            // size (bike/bmx 10, boat 12, train 17,
+            // automobile family 25).
+            const int cap = (classKind == 2 || classKind == 3)
+                                ? 9
+                            : classKind == 4 ? 11
+                            : classKind == 7 ? 16
+                                             : 24;
+            for (int j = 1; j < 25; ++j)
+                if (j > cap)
+                    put<int>(nodeFrame(s, j), 0xC8, 0);
+            // CMonsterTruck::SetupSuspensionLines frees the
+            // disk array unless useDisksNotLines is set;
+            // the fixture line array is not heap memory.
+            if (classKind == 10)
+                s.auxBuf[0x3200 + 7] |= 1;
+        }
+        if (dtorLike || has("DeleteRwObject")) {
+            // Empty-clump lane: RemoveAllUpgrades calls
+            // RpClumpForAllAtomics(m_pRwObject) with no
+            // null check, so m_pRwObject must be a clump
+            // with an empty atomic list; type byte 0 keeps
+            // CEntity::DeleteRwObject from RpClumpDestroy-
+            // ing fixture memory (live destroy unproven).
+            unsigned char* cl = s.clumpBuf;
+            cl[0] = 0;
+            put<void*>(cl, 0x10, cl + 0x10);
+            put<void*>(cl, 0x18, cl + 0x10);
+            put<void*>(self, 0x20, cl);     // m_pRwObject
+            put<void*>(self, 0x40, nullptr); // lastRenderedLink
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -2346,6 +2498,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                iter);
             if (mode >= 3)
                 g.seedVariant3(origSide, s, e.sym, e.classKind,
+                               iter);
+            if (mode >= 4)
+                g.seedVariant4(origSide, s, e.sym, e.classKind,
                                iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
@@ -8363,4 +8518,264 @@ DT_TEST(vehicle_wave14, veh_w14_e410_x, "_ZN8CVehicle11SetupRenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[410], g, 3);
+}
+
+// Batch44 mode-4 (_y) ctor/dtor/DeleteRwObject cases:
+
+DT_TEST(vehicle_wave14, veh_w14_e4_y, "_ZN11CAutomobileC1Eihh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e5_y, "_ZN11CAutomobileC2Eihh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[5], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e69_y, "_ZN11CAutomobileD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[69], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e70_y, "_ZN11CAutomobileD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[70], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e72_y, "_ZN5CBikeC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[72], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e73_y, "_ZN5CBikeC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e94_y, "_ZN5CBikeD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[94], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e95_y, "_ZN5CBikeD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[95], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e96_y, "_ZN4CBmxC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e97_y, "_ZN4CBmxC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[97], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e102_y, "_ZN4CBmxD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[102], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e103_y, "_ZN4CBmxD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[103], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e105_y, "_ZN5CBoatC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e106_y, "_ZN5CBoatC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[106], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e117_y, "_ZN5CBoatD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[117], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e118_y, "_ZN5CBoatD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[118], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e120_y, "_ZN5CHeliC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[120], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e121_y, "_ZN5CHeliC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e131_y, "_ZN5CHeliD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e132_y, "_ZN5CHeliD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[132], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e133_y, "_ZN13CMonsterTruckC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e134_y, "_ZN13CMonsterTruckC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e140_y, "_ZN13CMonsterTruckD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[140], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e141_y, "_ZN13CMonsterTruckD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e144_y, "_ZN6CPlaneC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e145_y, "_ZN6CPlaneC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e156_y, "_ZN6CPlaneD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[156], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e157_y, "_ZN6CPlaneD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[157], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e158_y, "_ZN9CQuadBikeC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[158], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e159_y, "_ZN9CQuadBikeC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[159], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e166_y, "_ZN9CQuadBikeD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[166], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e167_y, "_ZN9CQuadBikeD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[167], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e169_y, "_ZN8CTrailerC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[169], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e170_y, "_ZN8CTrailerC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[170], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e179_y, "_ZN8CTrailerD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[179], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e180_y, "_ZN8CTrailerD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[180], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e182_y, "_ZN6CTrainC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[182], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e183_y, "_ZN6CTrainC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[183], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e210_y, "_ZN6CTrainD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[210], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e211_y, "_ZN6CTrainD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[211], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e245_y, "_ZN8CVehicle14DeleteRwObjectEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[245], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e320_y, "_ZN8CVehicleD1Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 4);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e321_y, "_ZN8CVehicleD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 4);
 }

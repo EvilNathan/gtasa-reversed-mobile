@@ -588,3 +588,22 @@ emuimm 10/10, batch2 5 pass, batch5_coremath 6/12, world_postfx
 7/19. Apply veto 20 file: raised=183, verified 14.496 ->
 14.679/18.265 (80,37%); game 13.060, library 1.619. Vetoed 3.
 Hasil ~/workspace/gtasa-results/2026-12-21-batch43/.
+
+## 2026-12-21 batch44 fix + rerun
+
+6 worker slice paralel (hud-crash, vehicle-ped-tasks, wave15-stateseed,
+audioweap, coremath, world) + opencode muse-ember-1.1-free timeout
+600s tanpa output (bridge tetap belum terbukti). Fix: hud mode-6 fake
+JNI 158 case _aa, vehicle mode-4 _y 43 case ctor/dtor, audioweap
+radioMgr state asimetri (batch3 0->8 pass, batch4 0->15), coremath
+badan FileLoader/MainFree + crash-guard oracle, wave15 normBytes
+lane tak-aligned + png overread, world wave23 treeBuf normalize
+(0->6 pass). APK cases=15990 signer 4027eaca. Rerun SM-A5560 19 grup:
+hud_wave15 809 pass (784), vehicle_wave14 282 (mode-4 _y 43 case
+tetap crash — akar hilir belum terbuka), wave15 380/500,
+animation_wave15 549/636, wave23 6/10. Apply veto 16 file:
+raised=273, verified 14.679 -> 14.952/18.265 (81,86%); game 13.333,
+library 1.619. Vetoed 28. batch2/3/4_coremath jsonl ditolak apply
+(record fail detail kosong dari crash-guard; pass-nya 1/grup belum
+ter-apply, perbaiki format record batch45). Hasil
+~/workspace/gtasa-results/2026-12-21-batch44/.

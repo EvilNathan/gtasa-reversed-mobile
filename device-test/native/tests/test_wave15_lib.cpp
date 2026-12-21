@@ -1584,7 +1584,15 @@ struct PngSide {
     int warnCount = 0;
     // Progressive callbacks record into these.
     int progInfo = 0, progRows = 0, progEnd = 0;
-    u8 progRow[256] = {};
+    // Batch44: one progressive row of the crafted image is
+    // kPngW*4 = 64 bytes (16px RGBA8, no transforms in this
+    // fixture). The old 256-byte buffer made pngProgRowFn
+    // memcpy 192 bytes past the row libpng handed it, and
+    // the snapshot compared that heap residue: batch40
+    // wave15png push_a x9 all fail "progressive last row
+    // first diff @64 orig=01 rev=7c" -- @64 is exactly the
+    // first overread byte, so the row itself was identical.
+    u8 progRow[64] = {};
 
     template <typename T> T fn(const char* name) {
         return rev ? c->rev<T>(name) : c->orig<T>(name);
@@ -3964,7 +3972,7 @@ namespace {
 void pngPushEntry(dt::Ctx& c, const std::vector<u8>& bytes,
                   int entry, const char* name) {
     int prog[2][3] = {};
-    u8 rowSnap[2][256];
+    u8 rowSnap[2][64]; // kPngW*4, see progRow (batch44)
     std::memset(rowSnap, 0x5A, sizeof rowSnap);
     for (int side = 0; side < 2; ++side) {
         PngSide s;

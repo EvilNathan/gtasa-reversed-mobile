@@ -192,7 +192,7 @@ public:
     uint32 m_nLastVehicleExitTimeMs;     // 0x58
     uint32 m_nRetuneTimeMs;              // 0x5C
     uint32 m_nLastPlayStartTimeMs;       // 0x60
-    int m_nHardwareClientHandle;         // 0x64
+    int m_nHardwareClientHandle = -1;    // 0x64 (.data init -1, TERAMATI)
     int m_nRadioStatus;                  // 0x68
     int m_nRetunesPending;               // 0x6C
     int m_nPreviousRetunesPending;       // 0x70

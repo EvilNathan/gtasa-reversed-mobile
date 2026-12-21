@@ -308,6 +308,16 @@ void recordCallback(const void* a, void* b) {
 }
 
 uint64_t normValue(uint64_t v) {
+    // Batch44: untag FIRST. The known-range checks below
+    // compared the raw (possibly MTE-tagged) lane against
+    // untagged buffer bases, so a tagged pointer into a
+    // known buffer fell through to the foreign marker while
+    // the same pointer untagged on the other side got the
+    // exact buffer+offset marker -- a per-side seeding
+    // asymmetry, not a body divergence. Ranges are static
+    // untagged buffers; untagging cannot move a scalar lane
+    // into a range it was not already in modulo the tag.
+    v &= 0x00FFFFFFFFFFFFFFULL;
     struct Range { const unsigned char* base; size_t n; uint64_t id; };
     const Range ranges[] = {
         {g_this[0], 0x8000, 1}, {g_this[1], 0x8000, 1},
@@ -325,10 +335,10 @@ uint64_t normValue(uint64_t v) {
             if (v >= base && v < base + 0x1000)
                 return (uint64_t(2 + i) << 20) | (v - base);
         }
-    // Untag MTE heap pointers (0xb400007c... TERAMATI in
-    // GetAccidentManager/OS_MutexCreate returns): the tagged
-    // form exceeds the canonical range and compared raw.
-    v &= 0x00FFFFFFFFFFFFFFULL;
+    // MTE heap pointers (0xb400007c... TERAMATI in
+    // GetAccidentManager/OS_MutexCreate returns) were
+    // untagged at entry (batch44), so the canonical-range
+    // check below sees the real address.
     if ((v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL)
         return 0xF000000000000000ULL; // foreign pointer
     return v;

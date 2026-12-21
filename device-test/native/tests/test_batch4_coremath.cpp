@@ -198,6 +198,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <csetjmp>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -244,7 +246,72 @@ std::string fbits(float f) {
     std::snprintf(buf, sizeof buf, "%08x", u);
     return buf;
 }
+// batch44 crash-guard: crash badan klaim/setup (20 case
+// batch43 signal 11 tanpa nama skrip) diubah jadi fail
+// terbaca per skrip+sisi+log terakhir, skrip lain tetap
+// jalan. Hanya armed di setupCase/runScript(s); handler
+// lama dipulihkan sesudahnya. Bukan klaim verified:
+// crash tetap fail, hanya terlokalisasi.
+sigjmp_buf g_crashJmp;
+volatile sig_atomic_t g_crashArmed = 0;
+volatile sig_atomic_t g_crashSig = 0;
+char g_crashLast[192] = {};
+void crashHandler(int sig) {
+    if (g_crashArmed) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmp, sig);
+    }
+    _exit(128 + sig);
+}
+const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
+                           SIGFPE};
+struct sigaction g_crashOld[5];
+void crashInstall() {
+    struct sigaction sa {};
+    sa.sa_handler = crashHandler;
+    sigemptyset(&sa.sa_mask);
+    for (int i = 0; i < 5; ++i)
+        sigaction(kCrashSigs[i], &sa, &g_crashOld[i]);
+}
+void crashRestore() {
+    g_crashArmed = 0;
+    for (int i = 0; i < 5; ++i)
+        sigaction(kCrashSigs[i], &g_crashOld[i], nullptr);
+}
+void crashStage(const char* s) {
+    std::snprintf(g_crashLast, sizeof g_crashLast, "%s",
+                  s ? s : "");
+}
+// Field state yang beda saja (state utuh terpotong di
+// firstFail 511 byte batch43, diff-nya tak terlihat).
+std::string stateFieldDiff(const std::string& a,
+                           const std::string& b) {
+    std::string r = " statefields[";
+    size_t ia = 0, ib = 0;
+    int shown = 0, total = 0;
+    while (ia < a.size() || ib < b.size()) {
+        size_t ea = a.find(',', ia), eb = b.find(',', ib);
+        if (ea == std::string::npos) ea = a.size();
+        if (eb == std::string::npos) eb = b.size();
+        std::string fa = a.substr(ia, ea - ia);
+        std::string fb = b.substr(ib, eb - ib);
+        if (fa != fb) {
+            ++total;
+            if (shown < 6) {
+                if (shown) r += ";";
+                r += fa + " vs " + fb;
+                ++shown;
+            }
+        }
+        ia = ea + 1;
+        ib = eb + 1;
+        if (ea >= a.size() && eb >= b.size()) break;
+    }
+    if (total > shown) r += ";+" + std::to_string(total - shown);
+    return r + "]";
+}
 void out(const std::string& s) {
+    if (g_crashArmed) crashStage(s.c_str());
     bool saved = g_inRecorder;
     g_inRecorder = true;
     g_out.push_back(s);
@@ -1723,6 +1790,18 @@ std::string ptrTag(const void* ptr) {
     for (int i = best; i >= 0 && i > best - 4; --i)
         if (a >= g_ptrRanges[i].lo && a < g_ptrRanges[i].hi)
             return g_ptrRanges[i].tag + "+" + num((long long)(a - g_ptrRanges[i].lo));
+    // batch44: temp stack badan klaim (dtor this
+    // CColModel/CMatrix, ref CVector/CRect) alamatnya
+    // beda antar sisi; label saja (pola batch*_world).
+    // Tanpa ini logdiff asing-vs-asing + fail asing
+    // walau urutan panggilan sama (batch2 world @4).
+    {
+        char marker = 0;
+        uintptr_t sp = reinterpret_cast<uintptr_t>(&marker);
+        uintptr_t v = reinterpret_cast<uintptr_t>(ptr);
+        if (v + 0x100000 > sp && v < sp + 0x100000)
+            return "stack";
+    }
     return "asing";
 }
 std::string strTag(const char* s) {
@@ -3833,7 +3912,7 @@ struct Claim {
 // Setup satu case: resolve klaim, verifikasi alamat
 // ledger, resolve+validasi global, patch sink kedua
 // DSO kecuali callee direct/callback (exclude).
-bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
+bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
                PatchSet& patches, GlobalRestore& grestore,
                const int* sinkIds, int nSinkIds,
                const char* what) {
@@ -3854,7 +3933,6 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
                        base + claims[i].addr;
     c.check(ok, (std::string(what) + " alamat ledger").c_str());
     if (!ok) return false;
-    rebuildPtrRanges();
     for (auto& g : g_globals) {
         // Fail-closed: tabel nol (dynamic-init ter-neuter,
         // lihat struct Global) harus fail, bukan crash di
@@ -3878,6 +3956,13 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     }
     c.check(ok, (std::string(what) + " global kedua DSO").c_str());
     if (!ok) return false;
+    // batch44: ranges SESUDAH storage global terisi.
+    // Sebelumnya rebuild sebelum loop global: case
+    // pertama proses (cam/entity) ranges tanpa global
+    // sama sekali -> ptr global asing/state hash mentah;
+    // case berikut kebetulan memakai storage basi case
+    // sebelumnya (alamat sama) sehingga lolos diam-diam.
+    rebuildPtrRanges();
     // Save hanya non-keep (lihat GlobalRestore): membaca
     // keep RO memang aman, tetapi ukurannya tidak boleh
     // dipercaya untuk restore dan tidak ada mutasi yang
@@ -3895,6 +3980,7 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     grestore.active = true;
     for (int si = 0; si < nSinkIds; ++si) {
         int s = sinkIds[si];
+        crashStage(g_sinks[s].label);
         // batch37: 16 sink tanpa slot GOT rev (TERAMATI
         // reloc audit orig 1 / rev 0; daftar sama batch5)
         // masuk subset cam/camdw/camera/loaders sehingga
@@ -3974,6 +4060,33 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
         }
     }
     c.check(ok, (std::string(what) + " GOT patch").c_str());
+    return ok;
+}
+
+bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
+               PatchSet& patches, GlobalRestore& grestore,
+               const int* sinkIds, int nSinkIds,
+               const char* what) {
+    crashInstall();
+    g_crashSig = 0;
+    crashStage(what);
+    bool ok = false;
+    if (sigsetjmp(g_crashJmp, 1) == 0) {
+        g_crashArmed = 1;
+        ok = setupCaseInner(c, claims, nClaims, patches,
+                            grestore, sinkIds, nSinkIds, what);
+        g_crashArmed = 0;
+    } else {
+        g_crashArmed = 0;
+        g_inClaim = false;
+        g_inRecorder = false;
+        c.check(false, (std::string(what) + " setup crash sig" +
+                        num((long long)g_crashSig) + " stage=" +
+                        g_crashLast)
+                           .c_str());
+        ok = false;
+    }
+    crashRestore();
     return ok;
 }
 
@@ -4116,50 +4229,92 @@ void callClaimVoid(const char* label, void* fn,
 void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 const std::vector<Script>& scripts,
                 const char* what) {
+    crashInstall();
     for (auto& script : scripts) {
         std::vector<std::string> logs[2];
-        std::string rets[2], states[2];
+        std::string rets[2], states[2], crashLast[2];
+        int crashSigSide[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
             g_side = side;
-            resetScript();
-            if (script.setup) script.setup();
-            std::vector<void*> fns;
-            for (int i = 0; i < nClaims; ++i)
-                fns.push_back(claims[i].fn[side]);
-            g_curFns = fns;
-            g_out.clear();
-            rets[side] = script.invoke(fns);
-            logs[side] = g_out;
-            states[side] = snapState();
+            g_crashSig = 0;
+            crashStage(script.name);
+            if (sigsetjmp(g_crashJmp, 1) == 0) {
+                g_crashArmed = 1;
+                resetScript();
+                if (script.setup) script.setup();
+                std::vector<void*> fns;
+                for (int i = 0; i < nClaims; ++i)
+                    fns.push_back(claims[i].fn[side]);
+                g_curFns = fns;
+                g_out.clear();
+                rets[side] = script.invoke(fns);
+                g_crashArmed = 0;
+                logs[side] = g_out;
+                states[side] = snapState();
+            } else {
+                // batch44: crash terlokalisasi, tetap fail.
+                g_crashArmed = 0;
+                g_inClaim = false;
+                g_inRecorder = false;
+                crashSigSide[side] = (int)g_crashSig;
+                crashLast[side] = g_crashLast;
+                logs[side] = g_out;
+                rets[side] = "CRASH";
+                states[side] = "crash";
+            }
         }
         bool ok = logs[0] == logs[1] && rets[0] == rets[1] &&
-                  states[0] == states[1];
-        std::string joined;
+                  states[0] == states[1] && !crashSigSide[0] &&
+                  !crashSigSide[1];
+        std::string joined, joinedRev, reasons;
         for (auto& l : logs[0]) joined += l + "\n";
+        for (auto& l : logs[1]) joinedRev += l + "\n";
         for (auto& w : script.want)
-            if (joined.find(w) == std::string::npos) ok = false;
+            if (joined.find(w) == std::string::npos) {
+                ok = false;
+                reasons += " want-missing:" + w.substr(0, 80);
+            }
         for (auto& a : script.absent)
-            if (joined.find(a) != std::string::npos) ok = false;
-        if (joined.find("asing") != std::string::npos) ok = false;
+            if (joined.find(a) != std::string::npos) {
+                ok = false;
+                reasons += " absent-hit:" + a.substr(0, 80);
+            }
+        if (joined.find("asing") != std::string::npos ||
+            joinedRev.find("asing") != std::string::npos) {
+            if (joined.find("asing") != std::string::npos)
+                ok = false;
+            reasons += " asing";
+        }
         if (!ok) {
             std::string detail = std::string(what) + " " +
                                  script.name + " ret0=" + rets[0] +
                                  " ret1=" + rets[1];
+            for (int side = 0; side < 2; ++side)
+                if (crashSigSide[side])
+                    detail += " crash side" + num(side) + " sig" +
+                              num(crashSigSide[side]) +
+                              " last=" + crashLast[side];
             size_t n = std::min(logs[0].size(), logs[1].size());
             size_t i = 0;
             while (i < n && logs[0][i] == logs[1][i]) ++i;
             if (i < logs[0].size() || i < logs[1].size())
-                detail += " logdiff@" + num((long long)i) +
+                detail += " logdiff@" + num((long long)i) + "/" +
+                          num((long long)logs[0].size()) + "," +
+                          num((long long)logs[1].size()) +
                           " orig=" +
                           (i < logs[0].size() ? logs[0][i] : "-") +
                           " rev=" +
                           (i < logs[1].size() ? logs[1][i] : "-");
-            if (states[0] != states[1]) detail += " state-diff";
+            if (states[0] != states[1] && !crashSigSide[0] &&
+                !crashSigSide[1])
+                detail += stateFieldDiff(states[0], states[1]);
+            detail += reasons;
             c.check(false, detail.c_str());
         } else {
             c.check(true, script.name);
         }
     }
+    crashRestore();
 }
 
 // ------------------------------------------------------------ fabrikasi helper

@@ -872,7 +872,7 @@ void Idle(void* param, bool noSwap) {
         emu_FlushAltRenderTarget();
     if (MenuActive())
         gMobileMenu.Render();
-    RenderState(1, 1);
+    RenderState(1, 0); // A/B batch43 pump: orig (1,null)
     DoFade();
     CHud::DrawAfterFade();
     if (altWidth != 0) {

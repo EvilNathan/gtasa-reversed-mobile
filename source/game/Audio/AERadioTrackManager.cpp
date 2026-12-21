@@ -308,9 +308,12 @@ int32 CAERadioTrackManager::m_nIdentIndexHistory[14][8];
 int32 CAERadioTrackManager::m_nAdvertIndexHistory[14][40];
 int32 CAERadioTrackManager::m_nDJBanterIndexHistory[14][15];
 
-// 0x884EB0. Original .data contents BELUM TERBUKTI (assumed
-// zero; Initialise/Reset set every field that matters except
-// the two BassFactors — see ResetCommon quirk).
+// 0x884EB0. Original .data contents TERAMATI (batch44 audit
+// libGTASA.so build device-test): all zero except
+// m_nHardwareClientHandle (+0x64) = -1, reproduced by the
+// in-class initializer in the header. Initialise/Reset set
+// every other field that matters except the two BassFactors
+// — see ResetCommon quirk.
 CAERadioTrackManager AERadioTrackManager;
 
 // --- small functions -----------------------------------------

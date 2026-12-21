@@ -262,7 +262,7 @@ const GlobalDef kGlobals[] = {
     {"playerConv", "_ZN23CAEPedSpeechAudioEntity30s_bPlayerConversationHappeningE", 0xBAB969, 1, 0},
     {"playerConvPed", "_ZN23CAEPedSpeechAudioEntity24s_pPlayerConversationPedE", 0xBAB960, 8, 0},
     {"allSpeechOff", "_ZN23CAEPedSpeechAudioEntity20s_bAllSpeechDisabledE", 0xBAB97C, 1, 0},
-    {"moodOverride", "_ZN23CAEPedSpeechAudioEntity21s_nCJMoodOverrideTimeE", 0xBAB980, 16, 0},
+    {"moodOverride", "_ZN23CAEPedSpeechAudioEntity21s_nCJMoodOverrideTimeE", 0xBAB980, 4, 0},
     {"timerMs", "_ZN6CTimer22m_snTimeInMillisecondsE", 0xBDC558, 4, 0},
     {"timerPrevMs", "_ZN6CTimer30m_snPreviousTimeInMillisecondsE", 0xBDC564, 4, 0},
     {"frameCounter", "_ZN6CTimer14m_FrameCounterE", 0xBDC590, 4, 0},

@@ -1,3 +1,52 @@
+// Batch44 hud-crash triage (HEAD fada80a, verified
+// 14,679; batch43 hud_wave15: 2,154 case = 784 pass /
+// 12 fail / 1,358 crash; 656 simbol, 498 pernah pass,
+// 158 belum pernah pass -- 157 crash-only + MobileMenu::
+// Update crash+fail; 947/1,358 crash adalah 6 varian
+// generik 158 simbol itu, sisanya varian crash simbol
+// yang sudah pass/verified di varian lain). Akar
+// terbesar TERAMATI dari call-graph disasm lib asli
+// (bl langsung + closure 3 lapis, PLT ter-resolve):
+// 42/158 badan belum-pass mencapai NVThreadGetCurrent-
+// JNIEnv (41 via OS_ServiceAppCommand/Value, + tail-
+// call SCSetCurrentLangauge/Menu_RateGame yang tidak
+// tertangkap bl = 44), jauh di atas akar berikut
+// CFont::PrintString/RenderFontBuffer 34 dan file
+// OS_FileOpen/CFileMgr::OpenFile 26. OS_ServiceApp-
+// Command (disasm 0x333150) deref env hasil NVThread-
+// GetCurrentJNIEnv tanpa cek null (ldr x8,[x21] lalu
+// NewStringUTF slot 167), dan s_vm/s_event_globalThiz/
+// cache methodID tidak pernah disemai fixture mode
+// 0..5, jadi orig crash sah di lingkungan harness
+// (bukan bukti badan rev salah): fixture kurang seed.
+// Fix mode-6 (_aa, runCase mode 6) untuk 158 simbol
+// belum-pass: fixture mode-5 + fake JavaVM/JNIEnv
+// pencatat di TU ini (NVThreadInit + AND_MovieInit
+// kedua sisi mengisi cache methodID, thiz sentinel
+// orig by-address 0x8B60C0 dari anchor TheCamera
+// 0xBBA8D0 pola wave32, rev by-name), skrip return
+// deterministik per method/cmd (IsAmazonBuild=0,
+// IsDownloaded=1, GetDownloadState=2 agar busy-wait
+// StartDownload keluar, GetDeviceInfo=1), log JNI
+// (method+argumen string/int+return) dibandingkan
+// orig vs rev tiap iterasi -- kecuali keluarga
+// DownloadThread/StartDownload/ProcessDataDownload
+// yang meluncurkan thread asli (log balapan). Ini
+// kesetaraan terhadap kontrak JNI karangan, bukan
+// bukti ART/Java asli (batch21). Sekalian akar kecil
+// TERAMATI: SaveSelection::GetColor return CRGBA
+// non-trivial = sret x8 (disasm 0x3662A8: self x0,
+// mov x0,x8 ke ctor CRGBA), driver generik tidak
+// pernah menyet x8 -- mode-6 memanggilnya lewat
+// prototipe bertipe sret + variasi slot/autosave/
+// UseCloudSaves per iterasi. Global download di-reset
+// per sisi mode-6 (seed 19) agar SetupDataDownload
+// deterministik. Varian lama tidak disentuh, jadi
+// tidak ada case pass yang bisa regresi; cases.inc
+// wajib regen integrator. Bukan klaim verified:
+// kenaikan hanya dari rerun A/B perangkat koordinator.
+// Rincian: proposals/batch44/hud-crash.md.
+//
 // Triage r19 (HEAD c9a8b13, verified 12,636; run
 // r19-hud_wave15: 2,206 cases, 712 pass, 20 fail,
 // 1,474 crash; 656 symbols, 442 ever-pass, 214
@@ -337,6 +386,7 @@
 // only, so literal-address returns can false-fail.
 #include "../framework.h"
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -375,6 +425,365 @@ extern "C" __attribute__((naked)) long fakeFindUVs(void*) {
 long fakeFindUVs(void*) { return 0; }
 #endif
 const char* fakeGetName(void*) { return "test"; }
+// ---- Mode-6 fake JavaVM/JNIEnv (batch44) ----
+// Minimal recording fake: methodID tokens interned by
+// name+sig (AND_MovieInit fills both sides' caches with
+// the same tokens), string objects carry their UTF, and
+// Call*MethodV dispatch is scripted by method name +
+// first string argument. The JNI log (method, args,
+// return) is compared orig vs rev in runEntry. This is
+// equivalence against an invented JNI contract, not
+// proof of real ART/Java behaviour (batch21).
+struct FakeJniObj {
+    uint32_t magic = 0x4A4E4931u; // "JNI1"
+    char utf[160] = {};
+};
+struct FakeMethod {
+    char name[64] = {};
+    char sig[112] = {};
+};
+FakeMethod g_fakeMethods[512];
+int g_fakeMethodCount = 0;
+FakeJniObj g_fakeThiz;
+void* g_fakeEnvTable[256];
+void* g_fakeVmTable[16];
+void* g_fakeEnvPtr = nullptr;
+void* g_fakeVmPtr = nullptr;
+char g_jniLog[2][16384];
+int g_jniLogLen[2] = {0, 0};
+int g_jniSide = -1; // -1 setup (not logged), 0 orig, 1 rev
+
+void jniLog(const char* fmt, ...) {
+    if (g_jniSide < 0) return;
+    char* buf = g_jniLog[g_jniSide];
+    int& len = g_jniLogLen[g_jniSide];
+    if (len >= static_cast<int>(sizeof g_jniLog[0]) - 256) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = std::vsnprintf(buf + len,
+                           sizeof g_jniLog[0] - len, fmt, ap);
+    va_end(ap);
+    if (n > 0) len += n;
+}
+FakeJniObj* fakeObj(const char* utf) {
+    FakeJniObj* o = new FakeJniObj();
+    if (utf) std::snprintf(o->utf, sizeof o->utf, "%s", utf);
+    return o;
+}
+const char* fakeUtf(void* p) {
+    if (!p) return nullptr;
+    FakeJniObj* o = static_cast<FakeJniObj*>(p);
+    return o->magic == 0x4A4E4931u ? o->utf : nullptr;
+}
+FakeMethod* fakeMethod(const char* name, const char* sig) {
+    for (int i = 0; i < g_fakeMethodCount; ++i)
+        if (!std::strcmp(g_fakeMethods[i].name, name) &&
+            !std::strcmp(g_fakeMethods[i].sig, sig))
+            return &g_fakeMethods[i];
+    if (g_fakeMethodCount >= 512) return &g_fakeMethods[0];
+    FakeMethod* m = &g_fakeMethods[g_fakeMethodCount++];
+    std::snprintf(m->name, sizeof m->name, "%s", name);
+    std::snprintf(m->sig, sizeof m->sig, "%s", sig);
+    return m;
+}
+struct JniArg {
+    const char* str = nullptr; // fake-string content
+    long long i = 0;
+    double d = 0;
+    int kind = 0; // 0 obj, 1 int, 2 double
+};
+// Parse the argument list of a JNI signature from a
+// va_list (Call*MethodV). Returns the argument count.
+int jniParseArgs(const char* sig, va_list ap, JniArg* args) {
+    int n = 0;
+    const char* p = std::strchr(sig, '(');
+    if (!p) return 0;
+    for (++p; *p && *p != ')' && n < 12; ++p) {
+        JniArg& a = args[n];
+        if (*p == 'L' || *p == '[') {
+            while (*p == '[') ++p;
+            if (*p == 'L') while (*p && *p != ';') ++p;
+            void* o = va_arg(ap, void*);
+            a.kind = 0;
+            a.str = fakeUtf(o);
+            a.i = o ? 1 : 0;
+        } else if (*p == 'J') {
+            a.kind = 1;
+            a.i = va_arg(ap, long long);
+        } else if (*p == 'F' || *p == 'D') {
+            a.kind = 2;
+            a.d = va_arg(ap, double);
+        } else { // Z B C S I
+            a.kind = 1;
+            a.i = va_arg(ap, int);
+        }
+        ++n;
+    }
+    return n;
+}
+void jniLogCall(const char* retKind, const FakeMethod* m,
+                const JniArg* args, int n, const char* ret) {
+    jniLog("%s %s(", retKind, m ? m->name : "?");
+    for (int j = 0; j < n; ++j) {
+        if (j) jniLog(",");
+        if (args[j].kind == 0)
+            jniLog("%s", args[j].str ? args[j].str : "obj");
+        else if (args[j].kind == 2)
+            jniLog("%g", args[j].d);
+        else
+            jniLog("%lld", args[j].i);
+    }
+    jniLog(")=%s;", ret);
+}
+bool jniScriptBool(const FakeMethod* m, const JniArg* args) {
+    const char* name = m ? m->name : "";
+    const char* cmd = args[0].str ? args[0].str : "";
+    if (!std::strcmp(name, "ServiceAppCommand")) {
+        if (!std::strcmp(cmd, "IsAmazonBuild")) return false;
+        return true; // IsDownloaded/SetLocale/resetinput/...
+    }
+    if (!std::strcmp(name, "ServiceAppCommandInt")) return true;
+    if (!std::strcmp(name, "isNetworkAvailable") ||
+        !std::strcmp(name, "isWiFiAvailable") ||
+        !std::strcmp(name, "DeleteFile") ||
+        !std::strcmp(name, "FileRename") ||
+        !std::strcmp(name, "ConvertToBitmap") ||
+        !std::strcmp(name, "initBilling") ||
+        !std::strcmp(name, "makeCurrent") ||
+        !std::strcmp(name, "unMakeCurrent") ||
+        !std::strcmp(name, "swapBuffers"))
+        return true;
+    return false; // IsCloudAvailable/isTV/IsAppInstalled/...
+}
+int jniScriptInt(const FakeMethod* m, const JniArg* args) {
+    const char* name = m ? m->name : "";
+    const char* cmd = args[0].str ? args[0].str : "";
+    if (!std::strcmp(name, "ServiceAppCommandValue")) {
+        // GetDownloadState must not be 0: StartDownload
+        // busy-waits while it is 0 (no sleep).
+        if (!std::strcmp(cmd, "GetDownloadState")) return 2;
+        if (!std::strcmp(cmd, "GetDownloadBytes"))
+            return 1048576;
+        if (!std::strcmp(cmd, "GetNetworkState")) return 1;
+        return 0;
+    }
+    if (!std::strcmp(name, "GetDeviceInfo")) return 1;
+    if (!std::strcmp(name, "GetTotalMemory")) return 1024;
+    if (!std::strcmp(name, "GetLowThreshhold")) return 128;
+    if (!std::strcmp(name, "GetAvailableMemory")) return 512;
+    if (!std::strcmp(name, "getGamepadType")) return -1;
+    return 0;
+}
+const char* jniScriptString(const FakeMethod* m) {
+    const char* name = m ? m->name : "";
+    if (!std::strcmp(name, "GetAndroidBuildinfo"))
+        return "test";
+    if (!std::strcmp(name, "OBFU_GetDeviceID"))
+        return "test-id";
+    if (!std::strcmp(name, "GetAppId"))
+        return "com.rockstargames.gtasa";
+    if (!std::strcmp(name, "FileGetArchiveName"))
+        return "/storage/emulated/0/Android/data/"
+               "com.rockstargames.gtasa/files";
+    return "";
+}
+unsigned char jniCallBooleanV(void*, void*, void* method,
+                              va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    bool r = jniScriptBool(m, args);
+    jniLogCall("bool", m, args, n, r ? "1" : "0");
+    return r ? 1 : 0;
+}
+int jniCallIntV(void*, void*, void* method, va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    int r = jniScriptInt(m, args);
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%d", r);
+    jniLogCall("int", m, args, n, buf);
+    return r;
+}
+long long jniCallLongV(void*, void*, void* method,
+                       va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    long long r = jniScriptInt(m, args);
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%lld", r);
+    jniLogCall("long", m, args, n, buf);
+    return r;
+}
+double jniCallDoubleV(void*, void*, void* method,
+                      va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    jniLogCall("double", m, args, n, "0");
+    return 0.0;
+}
+int jniGetVersion(void*) { return 0x00010006; }
+float jniCallFloatV(void*, void*, void* method, va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    float r = m && !std::strcmp(m->name,
+                                "GetScreenWidthInches")
+                  ? 5.0f
+                  : 0.0f;
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%g", r);
+    jniLogCall("float", m, args, n, buf);
+    return r;
+}
+void jniCallVoidV(void*, void*, void* method, va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    jniLogCall("void", m, args, n, "-");
+}
+void* jniCallObjectV(void*, void*, void* method,
+                     va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    const char* r = jniScriptString(m);
+    jniLogCall("obj", m, args, n, r);
+    return fakeObj(r);
+}
+void* jniFindClass(void*, const char* name) {
+    jniLog("FindClass(%s);", name ? name : "?");
+    return fakeObj(name);
+}
+void* jniGetMethodID(void*, void*, const char* name,
+                     const char* sig) {
+    jniLog("GetMethodID(%s%s);", name, sig);
+    return fakeMethod(name, sig);
+}
+void* jniNewStringUTF(void*, const char* utf) {
+    // MobileMenu::Load passes nullptr ("resetinput");
+    // the fixture contract returns an empty string.
+    jniLog("NewStringUTF(%s);", utf ? utf : "null");
+    return fakeObj(utf ? utf : "");
+}
+const char* jniGetStringUTFChars(void*, void* str,
+                                 unsigned char* isCopy) {
+    if (isCopy) *isCopy = 0;
+    const char* utf = fakeUtf(str);
+    jniLog("GetStringUTFChars(%s);", utf ? utf : "null");
+    return utf ? utf : "";
+}
+int jniGetStringUTFLength(void*, void* str) {
+    const char* utf = fakeUtf(str);
+    return utf ? static_cast<int>(std::strlen(utf)) : 0;
+}
+void* jniNewGlobalRef(void*, void* obj) {
+    jniLog("NewGlobalRef;");
+    return obj ? obj : fakeObj("");
+}
+void* jniGetObjectClass(void*, void*) {
+    return fakeObj("java/lang/Object");
+}
+void* jniNewObjectV(void*, void*, void* method,
+                    va_list ap) {
+    FakeMethod* m = static_cast<FakeMethod*>(method);
+    JniArg args[12];
+    int n = jniParseArgs(m ? m->sig : "()", ap, args);
+    jniLogCall("new", m, args, n, "obj");
+    return fakeObj("");
+}
+void* jniGetObjectField(void*, void*, void*) {
+    return fakeObj("");
+}
+int jniGetJavaVM(void*, void** vm) {
+    if (vm) *vm = &g_fakeVmPtr;
+    return 0;
+}
+unsigned char g_fakeByteBuf[256];
+void* jniNewByteArray(void*, int len) {
+    jniLog("NewByteArray(%d);", len);
+    return fakeObj("");
+}
+void* jniGetByteArrayElements(void*, void*, unsigned char*) {
+    return g_fakeByteBuf;
+}
+int jniAttach(void*, void** env, void*) {
+    if (env) *env = &g_fakeEnvPtr;
+    return 0;
+}
+int jniGetEnv(void*, void** env, int) {
+    if (env) *env = &g_fakeEnvPtr;
+    return 0;
+}
+void initFakeJniTables() {
+    if (g_fakeEnvPtr) return;
+    for (auto& slot : g_fakeEnvTable)
+        slot = reinterpret_cast<void*>(&fakeGeneric);
+    for (auto& slot : g_fakeVmTable)
+        slot = reinterpret_cast<void*>(&fakeGeneric);
+    auto set = [](int idx, void* fn) {
+        g_fakeEnvTable[idx] = fn;
+    };
+    // JNINativeInterface_ slot indices (jni.h).
+    set(4, reinterpret_cast<void*>(&jniGetVersion));
+    set(6, reinterpret_cast<void*>(&jniFindClass));
+    set(21, reinterpret_cast<void*>(&jniNewGlobalRef));
+    set(27, reinterpret_cast<void*>(&jniGetObjectClass));
+    set(25, reinterpret_cast<void*>(&jniNewGlobalRef));
+    set(29, reinterpret_cast<void*>(&jniNewObjectV));
+    set(31, reinterpret_cast<void*>(&jniGetObjectClass));
+    set(33, reinterpret_cast<void*>(&jniGetMethodID));
+    set(35, reinterpret_cast<void*>(&jniCallObjectV));
+    set(38, reinterpret_cast<void*>(&jniCallBooleanV));
+    set(44, reinterpret_cast<void*>(&jniCallIntV));
+    set(47, reinterpret_cast<void*>(&jniCallIntV));
+    set(50, reinterpret_cast<void*>(&jniCallIntV));
+    set(53, reinterpret_cast<void*>(&jniCallLongV));
+    set(56, reinterpret_cast<void*>(&jniCallFloatV));
+    set(59, reinterpret_cast<void*>(&jniCallDoubleV));
+    set(62, reinterpret_cast<void*>(&jniCallVoidV));
+    set(65, reinterpret_cast<void*>(&jniCallObjectV));
+    set(68, reinterpret_cast<void*>(&jniCallBooleanV));
+    set(80, reinterpret_cast<void*>(&jniCallIntV));
+    set(83, reinterpret_cast<void*>(&jniCallLongV));
+    set(89, reinterpret_cast<void*>(&jniCallDoubleV));
+    set(86, reinterpret_cast<void*>(&jniCallFloatV));
+    set(92, reinterpret_cast<void*>(&jniCallVoidV));
+    set(94, reinterpret_cast<void*>(&jniGetMethodID));
+    set(95, reinterpret_cast<void*>(&jniGetObjectField));
+    set(113, reinterpret_cast<void*>(&jniGetMethodID));
+    set(115, reinterpret_cast<void*>(&jniCallObjectV));
+    set(118, reinterpret_cast<void*>(&jniCallBooleanV));
+    set(130, reinterpret_cast<void*>(&jniCallIntV));
+    set(133, reinterpret_cast<void*>(&jniCallLongV));
+    set(139, reinterpret_cast<void*>(&jniCallDoubleV));
+    set(136, reinterpret_cast<void*>(&jniCallFloatV));
+    set(142, reinterpret_cast<void*>(&jniCallVoidV));
+    set(144, reinterpret_cast<void*>(&jniGetMethodID));
+    set(145, reinterpret_cast<void*>(&jniGetObjectField));
+    set(164, reinterpret_cast<void*>(&jniGetStringUTFLength));
+    set(167, reinterpret_cast<void*>(&jniNewStringUTF));
+    set(168, reinterpret_cast<void*>(&jniGetStringUTFLength));
+    set(169, reinterpret_cast<void*>(&jniGetStringUTFChars));
+    set(172, reinterpret_cast<void*>(&jniNewByteArray));
+    set(173, reinterpret_cast<void*>(&jniGetObjectField));
+    set(176, reinterpret_cast<void*>(&jniNewByteArray));
+    set(184, reinterpret_cast<void*>(&jniGetByteArrayElements));
+    set(219, reinterpret_cast<void*>(&jniGetJavaVM));
+    set(226, reinterpret_cast<void*>(&jniNewGlobalRef));
+    g_fakeVmTable[4] =
+        reinterpret_cast<void*>(&jniAttach);
+    g_fakeVmTable[6] =
+        reinterpret_cast<void*>(&jniGetEnv);
+    g_fakeVmTable[7] =
+        reinterpret_cast<void*>(&jniAttach);
+    g_fakeEnvPtr = g_fakeEnvTable;
+    g_fakeVmPtr = g_fakeVmTable;
+}
+
 void* g_genericVtable[128];
 struct GenericVtableInit {
     GenericVtableInit() {
@@ -513,6 +922,16 @@ const GlobDef kGlobs[] = {
     {"_Z16TimeInBackground", nullptr, 30 * 4, 18, false},
     {"_Z14firstStartTime", nullptr, 8, 18, false},
     {"_Z15currentDayindex", nullptr, 4, 18, false},
+    // Mode-6 only (seed 19, seed-only): download state
+    // reset per side so SetupDataDownload/NeedsAmazon-
+    // Download are deterministic across iterations.
+    {"DownloadFileCount", nullptr, 4, 19, false},
+    {"TotalDownloadSizeMB", nullptr, 4, 19, false},
+    {"TotalDownloadPayloadMB", nullptr, 4, 19, false},
+    {"TotalSizeDownloadedMB", nullptr, 4, 19, false},
+    {"needsAmazonDownload", nullptr, 1, 19, false},
+    {"sizeDownloadedMB", nullptr, 4, 19, false},
+    {"CurrentDownloadingError", nullptr, 4, 19, false},
 };
 
 struct Guards {
@@ -565,6 +984,7 @@ struct Guards {
             if (kGlobs[i].seed == 16 && mode < 3) continue;
             if (kGlobs[i].seed == 17 && mode < 4) continue;
             if (kGlobs[i].seed == 18 && mode < 5) continue;
+            if (kGlobs[i].seed == 19 && mode < 6) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1:
@@ -1529,6 +1949,73 @@ struct Guards {
             put<int32_t>(file, 0x34, 0);     // subOffset
         }
     }
+    bool jniInstalled = false;
+    // Mode-6 fake-JNI install (once per case; fork child
+    // per case, so no restore needed): NVThreadInit with
+    // the fake VM on both sides, thiz sentinel, then
+    // AND_MovieInit(fakeEnv) fills both sides' methodID
+    // caches (ServiceAppCommand/OpenLink/GetDeviceInfo/
+    // ...) with the same interned tokens, and a warmup
+    // NVThreadGetCurrentJNIEnv attaches each side's TLS
+    // env outside the measured log.
+    void installFakeJni(dt::Ctx& c) {
+        if (jniInstalled) return;
+        jniInstalled = true;
+        initFakeJniTables();
+        using InitFn = void (*)(void*);
+        using EnvFn = void* (*)();
+        InitFn oInit = c.orig<InitFn>(
+            "_Z12NVThreadInitP7_JavaVM");
+        InitFn rInit = c.rev<InitFn>(
+            "_Z12NVThreadInitP7_JavaVM");
+        InitFn oMovie = c.orig<InitFn>(
+            "_Z13AND_MovieInitP7_JNIEnv");
+        InitFn rMovie = c.rev<InitFn>(
+            "_Z13AND_MovieInitP7_JNIEnv");
+        if (!oInit || !rInit || !oMovie || !rMovie) {
+            c.check(false, "mode6 fake jni symbols");
+            return;
+        }
+        oInit(&g_fakeVmPtr);
+        rInit(&g_fakeVmPtr);
+        // s_event_globalThiz: orig local static 0x8B60C0,
+        // by-address from the TheCamera dynsym anchor
+        // 0xBBA8D0 (wave32 precedent); rev by name.
+        unsigned char* anchor =
+            c.orig<unsigned char*>("TheCamera");
+        void** thizO = anchor
+            ? reinterpret_cast<void**>(anchor - 0xBBA8D0 +
+                                       0x8B60C0)
+            : nullptr;
+        void** thizR = c.rev<void**>("s_event_globalThiz");
+        if (!thizO || !thizR) {
+            c.check(false, "mode6 s_event_globalThiz");
+            return;
+        }
+        *thizO = &g_fakeThiz;
+        *thizR = &g_fakeThiz;
+        g_jniSide = -1;
+        oMovie(&g_fakeEnvPtr);
+        rMovie(&g_fakeEnvPtr);
+        EnvFn oEnv = c.orig<EnvFn>(
+            "_Z24NVThreadGetCurrentJNIEnvv");
+        EnvFn rEnv = c.rev<EnvFn>(
+            "_Z24NVThreadGetCurrentJNIEnvv");
+        if (oEnv) oEnv();
+        if (rEnv) rEnv();
+    }
+    // Mode-6 (_aa) per-side seeding on top of mode 5:
+    // download globals are zeroed by seedGlobals (seed
+    // 19); UseCloudSaves varies per iteration for the
+    // GetColor cloud-slot lane.
+    void seedVariant6(bool origSide, unsigned char* aux,
+                      const char* sym, int iter) {
+        (void)aux;
+        if (sym && std::strstr(sym, "SaveSelection8GetColor"))
+            if (unsigned char* p =
+                    globPtr(origSide, "UseCloudSaves"))
+                p[0] = (iter == 1) ? 0 : 1;
+    }
     void resetSide(bool origSide, int iter, int mode,
                    const char* sym = nullptr) {
         Side& s = origSide ? o : r;
@@ -1578,6 +2065,8 @@ struct Guards {
         if (mode >= 3) seedVariant3(origSide, s.auxBuf, sym);
         if (mode >= 4) seedVariant4(origSide, s.auxBuf, sym);
         if (mode >= 5) seedVariant5(origSide, s.auxBuf, sym);
+        if (mode >= 6)
+            seedVariant6(origSide, s.auxBuf, sym, iter);
     }
 };
 
@@ -1666,6 +2155,7 @@ using FnQ = Rect4 (*)(void*, void*, void*, void*, void*, void*,
                       float, float, float, float, float, float);
 
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
+    if (mode >= 6) g.installFakeJni(c);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -1989,6 +2479,15 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                     put<void*>(s.selfBuf, 0, copy);
                 }
             }
+            if (mode >= 6 &&
+                std::strstr(e.sym, "SaveSelection8GetColor")) {
+                // slotNum/autosave lanes per iteration
+                // (mode-3 seeded 6/0): cloud slot, plain
+                // slot, slot 7, autosave.
+                put<int32_t>(s.selfBuf, 0x10,
+                             iter == 2 ? 7 : 6);
+                s.selfBuf[0x14] = iter == 3 ? 1 : 0;
+            }
             void* xa[16] = {};
             float sa[12] = {};
             int xi = 0, si = 0;
@@ -2115,7 +2614,38 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                 }
             }
             std::srand(0xC0FFEE);
+            if (mode >= 6) {
+                g_jniLogLen[side] = 0;
+                g_jniLog[side][0] = 0;
+                g_jniSide = side;
+            }
             void* fn = origSide ? fnO : fnR;
+            if (mode >= 6 &&
+                std::strstr(e.sym, "SaveSelection8GetColor")) {
+                // CRGBA return is non-trivial: sret in x8,
+                // self in x0 (disasm 0x3662A8). A typed
+                // prototype with a non-trivial-dtor return
+                // struct sets x8 correctly; the generic
+                // FnI driver never did.
+                struct SretColour {
+                    unsigned char r, g, b, a;
+                    ~SretColour() {}
+                };
+                using FnColour = SretColour (*)(void*);
+                SretColour col =
+                    reinterpret_cast<FnColour>(fn)(s.selfBuf);
+                uint32_t packed;
+                std::memcpy(&packed, &col, 4);
+                if (origSide)
+                    retO = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(packed));
+                else
+                    retR = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(packed));
+                g_jniSide = -1;
+                g.snapshotGlobals(origSide);
+                continue;
+            }
             const int retKind = (e.flags >> 2) & 3;
             if (e.flags & 16) {
                 reinterpret_cast<FnI>(fn)(
@@ -2157,7 +2687,30 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                     sa[10], sa[11]);
                 if (origSide) retO = v; else retR = v;
             }
+            g_jniSide = -1;
             g.snapshotGlobals(origSide);
+        }
+        if (mode >= 6 &&
+            !std::strstr(e.sym, "DownloadThread") &&
+            !std::strstr(e.sym, "StartDownload") &&
+            !std::strstr(e.sym, "ProcessDataDownload")) {
+            // JNI log must match exactly (method, args,
+            // scripted return). Download-thread family
+            // excluded: it launches a real thread whose
+            // JNI calls race the log.
+            bool same = g_jniLogLen[0] == g_jniLogLen[1] &&
+                        !std::memcmp(g_jniLog[0], g_jniLog[1],
+                                     g_jniLogLen[0]);
+            if (!same) {
+                char what[600];
+                std::snprintf(what, sizeof what,
+                              "%s jni-log orig=[%.200s] "
+                              "rev=[%.200s]",
+                              e.sym, g_jniLog[0], g_jniLog[1]);
+                c.check(false, what);
+            } else {
+                c.check(true, e.sym);
+            }
         }
         if (!(e.flags & 16)) {
             const int retKind = (e.flags >> 2) & 3;
@@ -16155,4 +16708,799 @@ DT_TEST(hud_wave15, hud_w15_e654_z,
 DT_TEST(hud_wave15, hud_w15_e655_z,
         "_ZN11YesNoScreen6RenderEi") {
     runCase(c, 655, 1, 5);
+}
+
+// Batch44 mode-6 (_aa) variants for the 158 symbols
+// that never passed in batch43 (see header): mode-5
+// fixture + fake JNI + GetColor sret. cases.inc regen
+// is the integrator's (shared file).
+
+DT_TEST(hud_wave15, hud_w15_e0_aa,
+        "_Z14AddAmazonFilesb") {
+    runCase(c, 0, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e18_aa,
+        "_Z12Menu_NewGamev") {
+    runCase(c, 18, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e19_aa,
+        "_Z13Menu_RateGamePv") {
+    runCase(c, 19, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e21_aa,
+        "_Z17Menu_RetryMissionv") {
+    runCase(c, 21, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e22_aa,
+        "_Z24Menu_RetryMissionWrappedPv") {
+    runCase(c, 22, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e23_aa,
+        "_Z20Menu_SwitchOffToGamev") {
+    runCase(c, 23, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e24_aa,
+        "_Z21Menu_SwitchOnFromGamev") {
+    runCase(c, 24, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_aa,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e27_aa,
+        "_Z14PlaceRedMarkerb") {
+    runCase(c, 27, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e31_aa,
+        "_Z20SCSetCurrentLangaugePKc") {
+    runCase(c, 31, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e38_aa,
+        "_Z16SendLanguageToSCv") {
+    runCase(c, 38, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e55_aa,
+        "_ZN14CAdjustableHUDD1Ev") {
+    runCase(c, 55, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e56_aa,
+        "_ZN14CAdjustableHUDD2Ev") {
+    runCase(c, 56, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e80_aa,
+        "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
+    runCase(c, 80, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e120_aa,
+        "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
+    runCase(c, 120, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e123_aa,
+        "_ZN12CMenuManagerC1Ev") {
+    runCase(c, 123, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e124_aa,
+        "_ZN12CMenuManagerC2Ev") {
+    runCase(c, 124, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_aa,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e132_aa,
+        "_ZN12CMenuManager21PrintRadioStationListEv") {
+    runCase(c, 132, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_aa,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e141_aa,
+        "_ZN12CMenuManager17SwapTexturesRoundEh") {
+    runCase(c, 141, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e147_aa,
+        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
+    runCase(c, 147, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e169_aa,
+        "_ZN15CTouchInterface11DebugReloadEv") {
+    runCase(c, 169, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e270_aa,
+        "_ZN22KeyboardControlsScreen8RemapKeyE13OSKeyboardKey12MouseButtons") {
+    runCase(c, 270, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e273_aa,
+        "_ZN14LanguageScreen7EnglishEP12SelectScreeni") {
+    runCase(c, 273, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e274_aa,
+        "_ZN14LanguageScreen6FrenchEP12SelectScreeni") {
+    runCase(c, 274, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e275_aa,
+        "_ZN14LanguageScreen6GermanEP12SelectScreeni") {
+    runCase(c, 275, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e276_aa,
+        "_ZN14LanguageScreen7ItalianEP12SelectScreeni") {
+    runCase(c, 276, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e277_aa,
+        "_ZN14LanguageScreen8JapeneseEP12SelectScreeni") {
+    runCase(c, 277, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e279_aa,
+        "_ZN14LanguageScreen7RussianEP12SelectScreeni") {
+    runCase(c, 279, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e280_aa,
+        "_ZN14LanguageScreen7SpanishEP12SelectScreeni") {
+    runCase(c, 280, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e281_aa,
+        "_ZN14MainMenuScreen11AddAllItemsEv") {
+    runCase(c, 281, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e286_aa,
+        "_ZN16SaveSelectScreen13SaveSelection8GetColorEv") {
+    runCase(c, 286, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e292_aa,
+        "_ZN9Telemetry13SendTelemetryEv") {
+    runCase(c, 292, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e297_aa,
+        "_Z15Menu_DeleteSloti") {
+    runCase(c, 297, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_aa,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e302_aa,
+        "_Z18ProcessShaderCachev") {
+    runCase(c, 302, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e304_aa,
+        "_Z26SettingsBeforeStartingGamev") {
+    runCase(c, 304, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e308_aa,
+        "_ZN11AudioScreen6OnBackEv") {
+    runCase(c, 308, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e310_aa,
+        "_ZN11AudioScreen6UpdateEf") {
+    runCase(c, 310, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_aa,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e314_aa,
+        "_ZN14CAdjustableHUD15RestoreDefaultsEv") {
+    runCase(c, 314, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e325_aa,
+        "_ZN4CHud8ShutdownEv") {
+    runCase(c, 325, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e328_aa,
+        "_ZN14CLoadingScreen8ShutdownEb") {
+    runCase(c, 328, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e330_aa,
+        "_ZN14CLoadingScreen6UpdateEv") {
+    runCase(c, 330, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e331_aa,
+        "_ZN12CMenuManager21CheckCodesForControlsEi") {
+    runCase(c, 331, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_aa,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e352_aa,
+        "_ZN11CMenuSystem13CreateNewMenuEhPcfffhhhh") {
+    runCase(c, 352, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e357_aa,
+        "_ZN15CTouchInterface9CreateAllEv") {
+    runCase(c, 357, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e371_aa,
+        "_ZN25CWidgetRegionRhythmSelect6UpdateEv") {
+    runCase(c, 371, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e372_aa,
+        "_ZN19CWidgetRegionSprint6UpdateEv") {
+    runCase(c, 372, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e376_aa,
+        "_ZN16CharSelectScreen6UpdateEf") {
+    runCase(c, 376, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e379_aa,
+        "_ZN12DeleteScreen21DeleteScreenSelection13ConfirmDeleteEPv") {
+    runCase(c, 379, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_aa,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e386_aa,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 386, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e388_aa,
+        "_ZN22KeyboardControlsScreen6UpdateEf") {
+    runCase(c, 388, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_aa,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e391_aa,
+        "_ZN14MainMenuScreen8OnResumeEv") {
+    runCase(c, 391, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e397_aa,
+        "_ZN10MobileMenu6UpdateEv") {
+    runCase(c, 397, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_aa,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e399_aa,
+        "_ZN12SelectScreen15ActionSelection11HandleInputEPS_f") {
+    runCase(c, 399, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_aa,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_aa,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e409_aa,
+        "_ZN15StartGameScreen14OnNewGameCheckEv") {
+    runCase(c, 409, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e411_aa,
+        "_Z15AddSCCloudWatchv") {
+    runCase(c, 411, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e412_aa,
+        "_Z14AllowNagScreenv") {
+    runCase(c, 412, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e414_aa,
+        "_Z14DownloadThreadPv") {
+    runCase(c, 414, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e415_aa,
+        "_Z19GetDownloadFilenamei") {
+    runCase(c, 415, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e419_aa,
+        "_Z16IsFileDownloadedi") {
+    runCase(c, 419, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e421_aa,
+        "_Z13IsSCCloudFreev") {
+    runCase(c, 421, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e427_aa,
+        "_Z19Menu_DrawLoadScreenbi") {
+    runCase(c, 427, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e428_aa,
+        "_Z17Menu_LoadFailedOKPv") {
+    runCase(c, 428, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_aa,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e432_aa,
+        "_Z14Menu_MapRenderv") {
+    runCase(c, 432, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e436_aa,
+        "_Z19NeedsAmazonDownloadv") {
+    runCase(c, 436, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e437_aa,
+        "_Z23NewSCCloudSaveAvailablei") {
+    runCase(c, 437, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e438_aa,
+        "_Z13PlayBackSoundv") {
+    runCase(c, 438, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e439_aa,
+        "_Z14PlayErrorSoundv") {
+    runCase(c, 439, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e440_aa,
+        "_Z12PlayNavSoundv") {
+    runCase(c, 440, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e441_aa,
+        "_Z15PlaySelectSoundv") {
+    runCase(c, 441, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e442_aa,
+        "_Z19ProcessDataDownloadv") {
+    runCase(c, 442, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e444_aa,
+        "_Z17SaveGameToSCCloudiPKci") {
+    runCase(c, 444, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e449_aa,
+        "_Z17SetupDataDownloadv") {
+    runCase(c, 449, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e450_aa,
+        "_Z13StartDownloadi") {
+    runCase(c, 450, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_aa,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e454_aa,
+        "_ZN11AudioScreen6RenderEi") {
+    runCase(c, 454, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_aa,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e458_aa,
+        "_ZN14CAdjustableHUD10SaveToDiskEv") {
+    runCase(c, 458, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e463_aa,
+        "_ZN12CHIDKeyboard20LoadMappingsFromDiskEb") {
+    runCase(c, 463, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e465_aa,
+        "_ZN12CHIDKeyboard18SaveMappingsToDiskEv") {
+    runCase(c, 465, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_aa,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e482_aa,
+        "_ZN14CLoadingScreen17DisplayNextSplashEv") {
+    runCase(c, 482, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e483_aa,
+        "_ZN14CLoadingScreen15DisplayPCScreenEv") {
+    runCase(c, 483, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e484_aa,
+        "_ZN14CLoadingScreen15DoPCTitleFadeInEv") {
+    runCase(c, 484, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e485_aa,
+        "_ZN14CLoadingScreen16DoPCTitleFadeOutEv") {
+    runCase(c, 485, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e487_aa,
+        "_ZN14CLoadingScreen12LoadSplashesEhh") {
+    runCase(c, 487, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e490_aa,
+        "_ZN14CLoadingScreen12RenderSplashEv") {
+    runCase(c, 490, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e493_aa,
+        "_ZN12CMenuManager17DisplayHelperTextEPc") {
+    runCase(c, 493, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e494_aa,
+        "_ZN12CMenuManager13DisplaySliderEffffffi") {
+    runCase(c, 494, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e496_aa,
+        "_ZN12CMenuManager28DrawContollerScreenExtraTextEi") {
+    runCase(c, 496, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_aa,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_aa,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_aa,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e500_aa,
+        "_ZN12CMenuManager18DrawQuitGameScreenEv") {
+    runCase(c, 500, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e501_aa,
+        "_ZN12CMenuManager17DrawStandardMenusEh") {
+    runCase(c, 501, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_aa,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_aa,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e506_aa,
+        "_ZN12CMenuManager15LoadAllTexturesEv") {
+    runCase(c, 506, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_aa,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e515_aa,
+        "_ZN11CMenuSystem7DisplayEhh") {
+    runCase(c, 515, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e516_aa,
+        "_ZN11CMenuSystem15DisplayGridMenuEhh") {
+    runCase(c, 516, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e517_aa,
+        "_ZN11CMenuSystem19DisplayStandardMenuEhh") {
+    runCase(c, 517, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e520_aa,
+        "_ZN6CRadar15DrawAreaOnRadarERK5CRectRK5CRGBAb") {
+    runCase(c, 520, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_aa,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_aa,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e528_aa,
+        "_ZN6CRadar13DrawRadarMaskEv") {
+    runCase(c, 528, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e535_aa,
+        "_ZN6CRadar12LoadTexturesEv") {
+    runCase(c, 535, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_aa,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e540_aa,
+        "_ZN5CText4LoadEh") {
+    runCase(c, 540, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e552_aa,
+        "_ZN15CTouchInterface21LoadDefaultConfigFileEv") {
+    runCase(c, 552, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_aa,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e555_aa,
+        "_ZN15CTouchInterface17LoadTouchControlsEv") {
+    runCase(c, 555, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e567_aa,
+        "_ZN15CWidgetListShop12LoadFromFileEv") {
+    runCase(c, 567, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e572_aa,
+        "_ZN17CWidgetPlayerInfo10DrawWantedEv") {
+    runCase(c, 572, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e574_aa,
+        "_ZN17CWidgetPlayerInfo14RenderArmorBarEif") {
+    runCase(c, 574, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e575_aa,
+        "_ZN17CWidgetPlayerInfo15RenderBreathBarEif") {
+    runCase(c, 575, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e576_aa,
+        "_ZN17CWidgetPlayerInfo15RenderHealthBarEif") {
+    runCase(c, 576, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e578_aa,
+        "_ZN13CWidgetRacing13RenderRowTextEPKc5CRectS1_f") {
+    runCase(c, 578, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e585_aa,
+        "_ZN12CWidgetWager13RenderRowTextEPtS0_5CRectif") {
+    runCase(c, 585, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e587_aa,
+        "_ZN16CharSelectScreen6RenderEi") {
+    runCase(c, 587, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e588_aa,
+        "_ZN15CloudWaitScreen6RenderEi") {
+    runCase(c, 588, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e589_aa,
+        "_ZN18ConfirmationScreen6RenderEi") {
+    runCase(c, 589, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e592_aa,
+        "_ZN14DownloadScreenC2Ev") {
+    runCase(c, 592, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e593_aa,
+        "_ZN14DownloadScreen6RenderEi") {
+    runCase(c, 593, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_aa,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_aa,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e598_aa,
+        "_ZN22KeyboardControlsScreen6RenderEi") {
+    runCase(c, 598, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e603_aa,
+        "_ZN14MainMenuScreen9HasCPSaveEv") {
+    runCase(c, 603, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e623_aa,
+        "_ZN10MobileMenu4ExitEv") {
+    runCase(c, 623, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e624_aa,
+        "_ZN10MobileMenu15InitForDownloadEv") {
+    runCase(c, 624, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e625_aa,
+        "_ZN10MobileMenu10InitForNagEv") {
+    runCase(c, 625, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_aa,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e627_aa,
+        "_ZN10MobileMenu12InitForRetryEv") {
+    runCase(c, 627, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e628_aa,
+        "_ZN10MobileMenu11InitForSaveEv") {
+    runCase(c, 628, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e629_aa,
+        "_ZN10MobileMenu16InitForSignedOutEv") {
+    runCase(c, 629, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e630_aa,
+        "_ZN10MobileMenu12InitForTitleEv") {
+    runCase(c, 630, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e632_aa,
+        "_ZN10MobileMenu4LoadEv") {
+    runCase(c, 632, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e633_aa,
+        "_ZN10MobileMenu10LoadFailedEv") {
+    runCase(c, 633, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e634_aa,
+        "_ZN10MobileMenu15PrepareToRenderEv") {
+    runCase(c, 634, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e637_aa,
+        "_ZN10MobileMenu10SaveFailedEv") {
+    runCase(c, 637, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e639_aa,
+        "_ZN10MobileMenu14UpdateDownloadEib") {
+    runCase(c, 639, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_aa,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_aa,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e648_aa,
+        "_ZN16SaveSelectScreen6RenderEi") {
+    runCase(c, 648, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_aa,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_aa,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e651_aa,
+        "_ZN12SelectScreen6RenderEi") {
+    runCase(c, 651, 1, 6);
+}
+
+DT_TEST(hud_wave15, hud_w15_e655_aa,
+        "_ZN11YesNoScreen6RenderEi") {
+    runCase(c, 655, 1, 6);
 }

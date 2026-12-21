@@ -1714,7 +1714,7 @@ int32 CFileLoader::LoadClumpObject(const char* line) {
     char name[0x18];
     char txdName[0x18];
     if (std::sscanf(line, "%d %s %s", &id, name, txdName) != 3)
-        return id;
+        return -1; // A/B batch43: "123" orig ret=-1, bukan id
     CBaseModelInfo* modelInfo = CModelInfo::AddClumpModel(id);
     InitModelInfo(modelInfo, id, name, txdName);
     modelInfo->SetColModel(&CTempColModels_ms_colModelBBox, false);
@@ -1731,7 +1731,7 @@ int32 CFileLoader::LoadAnimatedClumpObject(const char* line) {
     int32 flags = -1;
     if (std::sscanf(line, "%d %s %s %s %f %d", &id, name, txdName,
                     animName, &lodDistance, &flags) != 6)
-        return id;
+        return -1; // pola LoadClumpObject (A/B batch43)
     CBaseModelInfo* modelInfo = CModelInfo::AddClumpModel(id);
     InitModelInfo(modelInfo, id, name, txdName);
     modelInfo->m_lodDistance = lodDistance;
@@ -2010,7 +2010,7 @@ extern void CPathFind_StoreNodeInfoCar(
 extern void CPathFind_StoreDetachedNodeInfoCar(
     void* self, int32 node, int8 f1, int32 f2, float x, float y,
     float z, float f7, int8 f8, int8 f9, bool flag0, bool flag2,
-    uint8 width, bool zero, bool flag1, uint8 f10, bool boat,
+    uint8 f10, bool zero, bool flag1, uint8 width, bool boat,
     uint8 f13)
     asm("_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh");
 extern void CPathFind_AllocatePathFindInfoMem(void* self)
@@ -2089,9 +2089,11 @@ void CFileLoader::LoadCarPathNode(const char* line, int32 group,
             static_cast<float>(static_cast<int32>(f.z)), f.f7,
             static_cast<int8>(f.f8), static_cast<int8>(f.f9),
             (f.flags & 1) != 0, (f.flags & 4) != 0,
+            // A/B batch43: orig ...,6(f10),0,0,30(width),0,9;
+            // urutan lama width sebelum f10 terbukti tertukar.
+            static_cast<uint8>(f.f10), false, (f.flags & 2) != 0,
             static_cast<uint8>(static_cast<int32>(f.width * 15.0f)),
-            false, (f.flags & 2) != 0,
-            static_cast<uint8>(f.f10), boat,
+            boat,
             static_cast<uint8>(f.f13));
     }
 }
@@ -2495,10 +2497,12 @@ void CFileLoader::LoadCullZone(const char* line) {
                     &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6],
                     &f[7], &f[8], &flags, &f[9], &f[10], &f[11],
                     &f[12]) == 14) {
+        // A/B batch43 (input 1..13): orig arg ekor
+        // 13,10,11,12 sesudah flags=300, bukan 10,11,12,13.
         CCullZones_AddMirrorAttributeZone(
             CVector(f[0], f[1], f[2]), f[3], f[4], f[5], f[6],
-            f[7], f[8], static_cast<uint16>(flags), f[9], f[10],
-            f[11], f[12]);
+            f[7], f[8], static_cast<uint16>(flags), f[12], f[9],
+            f[10], f[11]);
     } else {
         std::sscanf(line, "%f %f %f %f %f %f %f %f %f %d %d",
                     &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6],

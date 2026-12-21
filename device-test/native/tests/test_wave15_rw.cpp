@@ -520,6 +520,10 @@ struct Fixture {
     void* ptrLane[4];
     void* stream = nullptr;
     bool streamWrite = false;
+    // Batch44: engine block base, so lanes into module
+    // globals normalise by offset like every other known
+    // buffer (see normBytes).
+    unsigned char* eng = nullptr;
 };
 
 bool contains(const char* hay, const char* needle) {
@@ -805,6 +809,7 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
 void seedFixture(const Side& s, Fixture& fx, Fam fam,
                  const char* sym, bool bare = false,
                  int stopAfter = -1) {
+    fx.eng = s.eng;
     std::memset(fx.raster, 0, sizeof fx.raster);
     poke<int32_t>(fx.raster, 0x18, 4);  // width
     poke<int32_t>(fx.raster, 0x1C, 4);  // height
@@ -1201,9 +1206,18 @@ std::vector<uint8_t> headBytes(const void* p, size_t n) {
     const uint8_t* b = static_cast<const uint8_t*>(p);
     return std::vector<uint8_t>(b, b + n);
 }
-long ptrClass(const Fixture& fx, const void* p) {
-    if (!p) return 0;
-    uintptr_t v = untag((uintptr_t)p);
+// Batch44: known-buffer tag lookup, split out of ptrClass
+// so normBytes/appendHeap can normalise a lane pointing
+// into a known buffer even when the target is not
+// 8-aligned. The 2026-12-19 clusters @32 orig=a4 rev=bc
+// (x169) and @56 orig=94 rev=04 (x18) are both lanes whose
+// low byte is 4 mod 8 on BOTH sides: ptrLike rejected them,
+// so the raw per-side heap address compared instead of the
+// fixture identity -- the same root anim batch37 fixed for
+// its @140 cluster. A lane into a known buffer is a pointer
+// by construction; its tag keeps buffer+offset exact, so
+// this does not mask storing the wrong object.
+bool knownTag(const Fixture& fx, uintptr_t v, long& tag) {
     struct Buf { const void* base; size_t size; long tag; };
     const Buf bufs[] = {
         {fx.aux, 0x4000, 0x10000}, {fx.mat, 0x100, 0x20000},
@@ -1221,13 +1235,35 @@ long ptrClass(const Fixture& fx, const void* p) {
         {fx.str2, sizeof fx.str2, 0x160000},
         {fx.vec, sizeof fx.vec, 0x170000},
         {fx.vec2, sizeof fx.vec2, 0x180000},
+        // Batch44: engine globals block + remaining stack
+        // buffers a head can legitimately point into
+        // (pipeline lanes read from eng+pipe globals,
+        // sphere/bbox/verts out-params).
+        {fx.eng, 0x4000, 0x190000},
+        {fx.raster, sizeof fx.raster, 0x1A0000},
+        {fx.sphere, sizeof fx.sphere, 0x1B0000},
+        {fx.bbox, sizeof fx.bbox, 0x1C0000},
+        {fx.verts, sizeof fx.verts, 0x1D0000},
+        {fx.indices, sizeof fx.indices, 0x1E0000},
+        {fx.out, sizeof fx.out, 0x1F0000},
+        {fx.fout, sizeof fx.fout, 0x200000},
     };
+    v = untag(v);
     for (const Buf& b : bufs) {
         if (!b.base) continue;
         uintptr_t base = untag((uintptr_t)b.base);
-        if (v >= base && v < base + b.size)
-            return b.tag + (long)(v - base);
+        if (v >= base && v < base + b.size) {
+            tag = b.tag + (long)(v - base);
+            return true;
+        }
     }
+    return false;
+}
+long ptrClass(const Fixture& fx, const void* p) {
+    if (!p) return 0;
+    uintptr_t v = untag((uintptr_t)p);
+    long tag = 0;
+    if (knownTag(fx, v, tag)) return tag;
     if (ptrLike(v)) return 0xB003; // heap / function lane
     return (long)v;                // small int / enum / bool
 }
@@ -1265,7 +1301,12 @@ std::vector<uint8_t> normBytes(const Fixture& fx,
     for (size_t off = 0; off + 8 <= b.size(); off += 8) {
         uint64_t x;
         std::memcpy(&x, b.data() + off, 8);
-        if (ptrLike(x)) {
+        // Batch44: known-buffer lanes normalise even when
+        // the target is unaligned (see knownTag); foreign
+        // lanes keep the aligned ptrLike guard so scalar /
+        // float-pair lanes stay exact.
+        long known = 0;
+        if (knownTag(fx, x, known) || ptrLike(x)) {
             uint64_t tag = (uint64_t)ptrClass(fx, (const void*)x);
             std::memcpy(b.data() + off, &tag, 8);
         }
@@ -1292,7 +1333,14 @@ void appendHeap(std::vector<uint8_t>& dst, const Fixture& fx,
     for (size_t off = 0; off + 8 <= b.size(); off += 8) {
         uint64_t x;
         std::memcpy(&x, b.data() + off, 8);
-        if (!ptrLike(x)) continue;
+        // Batch44: same known-buffer bypass as normBytes;
+        // a self-relative lane is known by construction
+        // even when the created object sits unaligned.
+        long known = 0;
+        uintptr_t uv = untag(x);
+        if (!ptrLike(x) && !knownTag(fx, x, known) &&
+            !(uv >= lo && uv < lo + n))
+            continue;
         uintptr_t v = untag(x);
         uint64_t tag = (v >= lo && v < lo + n)
                            ? 0x210000 + (v - lo)

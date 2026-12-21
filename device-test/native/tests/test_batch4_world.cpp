@@ -1715,7 +1715,14 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
     // batch43: nama sink pertama yang gagal (gate IPL
     // checks=4 tak terbaca dari firstFail generik).
     const char* badSink = nullptr;
+    // batch44: rincian gate sink pertama yang gagal
+    // (IPL strncasecmp: audit GOT host bersih dua sisi,
+    // jadi found/patch/null harus terbaca dari rerun).
+    int badFound[2] = {-1, -1};
+    int badPatch = 0, badNull = 0, badTarget = 0;
     for (int i = 0; i < nSink; ++i) {
+        bool okBefore = ok;
+        int patchFail = 0, nullOrig = 0, targetBad = 0;
         int idx = sinkIdx(sinkNames[i]);
         if (idx < 0) {
             ok = false;
@@ -1733,28 +1740,48 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
                     ++found[side];
                     if (side == 0 && sd.origTarget &&
                         *slot != reinterpret_cast<void*>(
-                                     g_base[0] + sd.origTarget))
+                                     g_base[0] + sd.origTarget)) {
                         ok = false;
-                    if (side == 0 && !sd.origTarget && !*slot)
+                        ++targetBad;
+                    }
+                    if (side == 0 && !sd.origTarget && !*slot) {
                         ok = false;
+                        ++nullOrig;
+                    }
                     bool dup = false;
                     for (auto& p : s.patches)
                         if (p.slot == slot) dup = true;
                     if (dup) continue;
                     s.patches.emplace_back();
                     if (!s.patches.back().apply(
-                            slot, recorderFor(idx)))
+                            slot, recorderFor(idx))) {
                         ok = false;
+                        ++patchFail;
+                    }
                 }
             }
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
-        if (!ok && !badSink) badSink = sinkNames[i];
+        if (okBefore && !ok && !badSink) {
+            badSink = sinkNames[i];
+            badFound[0] = found[0];
+            badFound[1] = found[1];
+            badPatch = patchFail;
+            badNull = nullOrig;
+            badTarget = targetBad;
+        }
     }
     {
         std::string msg = what;
-        if (!ok && badSink)
-            msg += std::string(" sink=") + badSink;
+        if (!ok && badSink) {
+            char buf[96];
+            std::snprintf(buf, sizeof buf,
+                          " sink=%s found=%d,%d patch=%d "
+                          "null=%d target=%d",
+                          badSink, badFound[0], badFound[1],
+                          badPatch, badNull, badTarget);
+            msg += buf;
+        }
         c.check(ok, msg.c_str());
     }
     return ok;

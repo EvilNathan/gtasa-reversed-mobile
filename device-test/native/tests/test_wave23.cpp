@@ -4931,6 +4931,7 @@ alignas(16) uint8_t g_entList[64 * 8];
 alignas(16) uint8_t g_poolHdr[3][2][0x20];
 alignas(16) uint8_t g_poolFlags[3][64];
 alignas(16) uint8_t g_iplPoolHdr[2][0x20];
+alignas(16) uint8_t g_treeBuf[2][0x40];
 alignas(16) uint8_t g_iplDefs[2][256 * 0x34];
 alignas(16) int8_t g_iplFlags[2][256];
 alignas(16) uint8_t g_zoneInfo[0x40];
@@ -5578,17 +5579,16 @@ struct Fix {
         CtorFn ctor = s.fn<CtorFn>("_ZN13CQuadTreeNodeC1ERK5CRecti");
         AddFn add = s.fn<AddFn>(
             "_ZN13CQuadTreeNode7AddItemEPvRK5CRect");
-        alignas(16) static uint8_t treeBuf[2][0x40];
-        std::memset(treeBuf[side], 0, 0x40);
+        std::memset(g_treeBuf[side], 0, 0x40);
         float rect[4] = {-3000.f, 3000.f, 3000.f, -3000.f};
-        if (ctor) ctor(treeBuf[side], rect, 3);
+        if (ctor) ctor(g_treeBuf[side], rect, 3);
         put<void*>(pg("_ZN9CIplStore12ms_pQuadTreeE").side(side), 0,
-                   treeBuf[side]);
+                   g_treeBuf[side]);
         if (add)
             for (int i = 0; i < cfg.nIpls; ++i) {
                 uint8_t* def =
                     g_iplDefs[side] + cfg.ipls[i].slot * 0x34;
-                add(treeBuf[side], def, (const float*)def);
+                add(g_treeBuf[side], def, (const float*)def);
             }
     }
     void seedAll(int side, const Cfg& cfg) {
@@ -5662,6 +5662,12 @@ struct Fix {
                               0xA00000 + p * 0x20);
                 for (int sd = 0; sd < 2; ++sd)
                     range(g_iplPoolHdr[sd], 0x20, 0xB00000);
+                // batch44: ms_pQuadTree menunjuk g_treeBuf[side]
+                // (stride 0x40 antar sisi); tanpa range ini byte
+                // rendah pointer beda persis 0x40 di semua state
+                // wa01 (diff @951759 orig=60 rev=a0, 6 case).
+                for (int sd = 0; sd < 2; ++sd)
+                    range(g_treeBuf[sd], 0x40, 0xC00000);
                 if (nv != v) put<uint64_t>(x.data(), i, nv);
             }
         };

@@ -252,7 +252,7 @@ const GlobalDef kGlobals[] = {
     {"playerConv", "_ZN23CAEPedSpeechAudioEntity30s_bPlayerConversationHappeningE", 0xBAB969, 1, 0},
     {"playerConvPed", "_ZN23CAEPedSpeechAudioEntity24s_pPlayerConversationPedE", 0xBAB960, 8, 0},
     {"allSpeechOff", "_ZN23CAEPedSpeechAudioEntity20s_bAllSpeechDisabledE", 0xBAB97C, 1, 0},
-    {"moodOverride", "_ZN23CAEPedSpeechAudioEntity21s_nCJMoodOverrideTimeE", 0xBAB980, 16, 0},
+    {"moodOverride", "_ZN23CAEPedSpeechAudioEntity21s_nCJMoodOverrideTimeE", 0xBAB980, 4, 0},
     {"timerMs", "_ZN6CTimer22m_snTimeInMillisecondsE", 0xBDC558, 4, 0},
     {"timerPrevMs", "_ZN6CTimer30m_snPreviousTimeInMillisecondsE", 0xBDC564, 4, 0},
     {"frameCounter", "_ZN6CTimer14m_FrameCounterE", 0xBDC590, 4, 0},
@@ -292,7 +292,7 @@ const GlobalDef kGlobals[] = {
     {"pedGroups", "_ZN10CPedGroups9ms_groupsE", 0xC89C20, 0x4B0, 0},
     {"shadowPedTex", "gpShadowPedTex", 0xCEB1C8, 8, 0},
     {"shadowHeliTex", "gpShadowHeliTex", 0xCEB1D0, 8, 0},
-    {"timeCycle", "_ZN10CTimeCycle16m_CurrentColoursE", 0xBD75C8, 0x100, 0},
+    {"timeCycle", "_ZN10CTimeCycle16m_CurrentColoursE", 0xBD75C8, 220, 0},
     {"dnBalance", "_ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE", 0x85EBBC, 4, 0},
     {"noTempObjects", "_ZN7CObject14nNoTempObjectsE", 0xC32714, 2, 0},
     {"area51Off", "_ZN7CObject22bArea51SamSiteDisabledE", 0xC32716, 1, 0},
@@ -310,7 +310,7 @@ const GlobalDef kGlobals[] = {
     {"miMagnocrane", "MI_MAGNOCRANE", 0x8862B4, 2, 1},
     {"miBuoy", "MI_BUOY", 0x88624A, 2, 1},
     {"smoothFade", "AESmoothFadeThread", 0xBAA3D8, 512, 0},
-    {"radioMgr", "AERadioTrackManager", 0x884EB0, 256, 1},
+    {"radioMgr", "AERadioTrackManager", 0x884EB0, 0x370, 0},
     {"playerSpeaking", "_ZN23CAEPedSpeechAudioEntity18s_bAPlayerSpeakingE", 0xBAB97D, 1, 0},
     {"speechNextPlay", "gGlobalSpeechContextNextPlayTime", 0xBAB058, 512, 0},
     {"speechLookup", "gSpeechContextLookup", 0x880C92, 1024, 1},
@@ -331,9 +331,9 @@ const GlobalDef kGlobals[] = {
     {"ambientFrame", "AmbientLightColourForFrame", 0xD282DC, 16, 0},
     {"gaProj", "gaProjectileInfo", 0xD29508, 1792, 0},
     {"apProj", "_ZN15CProjectileInfo15ms_apProjectileE", 0xD29C08, 256, 0},
-    {"interesting", "g_InterestingEvents", 0xC8C180, 384, 0},
+    {"interesting", "g_InterestingEvents", 0xC8C180, 376, 0},
     {"crossHair", "gCrossHair", 0xD2B070, 88, 0},
-    {"aimOffsets", "_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE", 0xD2D3FC, 512, 0},
+    {"aimOffsets", "_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE", 0xD2D3FC, 504, 0},
     {"shotgunSpread", "SHOTGUN_SPREAD_RATE", 0x88F6A0, 4, 1},
     {"shotgunPellets", "SHOTGUN_NUM_PELLETS", 0x88F6A4, 4, 1},
     {"spasPellets", "SPAS_NUM_PELLETS", 0x88F6A8, 4, 1},
@@ -355,7 +355,7 @@ const GlobalDef kGlobals[] = {
     {"photoFrames", "_ZN7CWeapon18m_nTakePhotoFramesE", 0xD2B02C, 4, 0},
     {"pelletCol", "_ZN7CWeapon16ms_PelletTestColE", 0xD2B030, 56, 0},
     {"moonSize", "_ZN8CCoronas8MoonSizeE", 0x88DFF8, 4, 1},
-    {"scene", "Scene", 0xC9B370, 64, 0},
+    {"scene", "Scene", 0xC9B370, 16, 0},
     {"visCamera", "_ZN18CVisibilityPlugins10ms_pCameraE", 0xD28618, 8, 0},
     {"visCameraPos", "_ZN18CVisibilityPlugins14ms_pCameraPosnE", 0xD28620, 8, 0},
     {"recipNear", "_ZN7CSprite21m_fRecipNearClipPlaneE", 0xD20708, 4, 0},
@@ -2396,6 +2396,21 @@ void seedBase() {
         for (int s = 0; s < 2; ++s)
             if (g_globals[i].storage[s])
                 std::memset(g_globals[i].storage[s], 0, kGlobals[i].size);
+    }
+    // radioMgr nilai awal orig (TERAMATI .data 0x884EB0:
+    // hanya +0x64 m_nHardwareClientHandle = -1, sisa 0x370
+    // nol; rev BSS nol semua). Seed kedua storage sama agar
+    // A/B simetris; tanpa ini mode-1 lama membuat state=
+    // selalu beda di semua case batch3/4.
+    {
+        int gi = globalIndex("radioMgr");
+        if (gi >= 0 && g_globals[gi].active)
+            for (int s = 0; s < 2; ++s)
+                if (g_globals[gi].storage[s]) {
+                    int32_t v = -1;
+                    std::memcpy((unsigned char*)g_globals[gi].storage[s] + 0x64,
+                                &v, 4);
+                }
     }
     g_hashThis = 0x800;
     g_calls = 1;
