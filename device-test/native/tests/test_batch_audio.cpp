@@ -203,6 +203,7 @@ int g_side = 0;
 int g_claimId = -1;
 void* g_claimFn[2] = {nullptr, nullptr};
 uintptr_t g_base[2] = {0, 0};
+uintptr_t g_dsoEnd[2] = {0, 0}; // extent PT_LOAD nyata (batch41)
 bool g_inClaim = false;
 bool g_inRecorder = false;
 // Batch36 (pola batch35 crash-lapis2 cluster A): selama
@@ -655,7 +656,8 @@ std::string ptrTag(const void* ptr) {
     for (int side = 0; side < 2; ++side)
         if (g_base[side] &&
             (uintptr_t)p >= g_base[side] &&
-            (uintptr_t)p < g_base[side] + 0x1000000)
+            (uintptr_t)p < (g_dsoEnd[side] ? g_dsoEnd[side]
+                                       : g_base[side] + 0x1000000))
             return "DSO";
     return "asing";
 }
@@ -1300,7 +1302,11 @@ const ClaimDef kClaims[] = {
      "_Z14OS_ThreadSleepi _Z16OS_SemaphoreWaitPv _Z14OS_MutexObtainPv _Z15OS_MutexReleasePv _ZN8LoadTask4LoadEv memmove malloc memcpy free",
      "kill skip loaderSem loaderMutex loaderTasks finishedTasks"},
     {"_ZN16CAEMP3BankLoader10InitialiseEv", 0x337BD0, 0x50, 1,
-     "_ZN13CAEBankLoader10InitialiseEv strcat strlen _Z14ZIP_FileCreatePKc malloc memcpy free _ZdaPv memset _ZN8CFileMgr8OpenFileEPKcS1_ _Z11OS_FileReadPvS_i",
+     // Batch41: strcat/strlen TIDAK diklaim di sini --
+     // orig memanggil strcat PLT, rev meng-inline-nya
+     // (path literal 10 char, TERAMATI log batch40
+     // skrip2/3); efek string sama, oracle ZIP_FileCreate.
+     "_ZN13CAEBankLoader10InitialiseEv _Z14ZIP_FileCreatePKc malloc memcpy free _ZdaPv memset _ZN8CFileMgr8OpenFileEPKcS1_ _Z11OS_FileReadPvS_i",
      "soundInfoFile bankInfo"},
     {"_ZN16CAEMP3BankLoader7ServiceEv", 0x337F74, 0x50, 0,
      "_Z14OS_MutexObtainPv malloc memcpy free _Z15OS_MutexReleasePv _ZdlPv",
@@ -1344,19 +1350,19 @@ const ClaimDef kClaims[] = {
      "_ZN15CAEStreamThread16GetActiveTrackIDEv memset memcpy _ZN15CAEStreamThread16GetTrackPlayTimeEv", ""},
     {"_ZN23CAEPedSpeechAudioEntity17StopCurrentSpeechEv", 0x475DC8, 0x130, 0,
      "_ZNK12CTaskManager16GetTaskSecondaryEi _ZN18CTaskComplexFacial7StopAllEv _ZN8CAESound18StopSoundAndForgetEv",
-     "slots playerSpeaking"},
+     "slots playerSpeaking timerMs"},
     {"_ZN23CAEPedSpeechAudioEntity17LoadAndPlaySpeechEj", 0x4769EC, 0x130, 0,
      "_ZN16CAEAudioHardware9LoadSoundEtts", "slots aeHW timerMs"},
     {"_ZN23CAEPedSpeechAudioEntity16UpdateParametersEP8CAESounds", 0x476F88, 0x130, 0,
      "_ZN8CAESound9StopSoundEv _ZN8CAESound11SetPositionE7CVector _ZNK12CTaskManager16GetTaskSecondaryEi _ZN18CTaskComplexFacial7StopAllEv _ZN7CMatrixD1Ev",
-     "slots playerSpeaking pedConv convPed1 convSlot1 convPed2 convSlot2 playerConv playerConvPed"},
+     "slots playerSpeaking pedConv convPed1 convSlot1 convPed2 convSlot2 playerConv playerConvPed timerMs"},
     {"_ZN23CAEPedSpeechAudioEntity7ServiceEv", 0x477198, 0x130, 0,
      "_ZN16CAEAudioHardware13IsSoundLoadedEtts", "slots aeHW timerMs forceAudible"},
     {"_ZN23CAEPedSpeechAudioEntity26IsCJDressedInForGangSpeechEv", 0x4783DC, 0x130, 1,
-     "_Z13FindPlayerPedi _ZN10CGameLogic22FindCityClosestToPointE7CVector _ZN7CKeyGen15GetUppercaseKeyEPKc", ""},
+     "_Z13FindPlayerPedi _ZN10CGameLogic22FindCityClosestToPointE7CVector _ZN7CKeyGen15GetUppercaseKeyEPKc", "timerMs"},
     {"_ZN23CAEPedSpeechAudioEntity15PlayLoadedSoundEv", 0x478E2C, 0x130, 0,
      "_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs _ZN15CAESoundManager15RequestNewSoundEP8CAESound _ZNK12CTaskManager16GetTaskSecondaryEi _ZN18CTaskComplexFacial10SetRequestEiiii _ZN8CAESoundD1Ev",
-     "aeSoundMgr slots attachedRadio playerSpeaking"},
+     "aeSoundMgr slots attachedRadio playerSpeaking timerMs"},
     {"_ZN20CAERadioTrackManager27CheckForMissionStatsChangesEv", 0x47BBB0, 0x370, 0,
      "_ZN6CStats12GetStatValueEt",
      "djPending djIndex cities stat0 stat1 stat2 stat3 stat4 stat5 stat6 stat7 stat8 stat9 stat10 stat11 stat12 stat13 stat14 stat15 stat16 stat17 stat18 stat19 stat20 stat21 lastHitDays lastHitHours lastHitTimeout clockDays clockMonths clockHours daysInMonth"},
@@ -1383,13 +1389,13 @@ const ClaimDef kClaims[] = {
      "eventVolumes underWater"},
     {"_ZN21CAEVehicleAudioEntity15RequestBankSlotEs", 0x488C94, 0x310, 1,
      "_ZN15CAESoundManager22CancelSoundsInBankSlotEsh _ZN16CAEAudioHardware13LoadSoundBankEts",
-     "dummySlots nextDummy aeSoundMgr aeHW"},
+     "dummySlots nextDummy aeSoundMgr aeHW eventVolumes underWater"},
     {"_ZN21CAEVehicleAudioEntity27JustGotOutOfVehicleAsDriverEv", 0x48AC60, 0x310, 0,
      "_ZN8CAESound24SetIndividualEnvironmentEtt _ZN8CAESound9StopSoundEv _ZN16CAEAudioHardware17IsSoundBankLoadedEts _ZN22CAETwinLoopSoundEntity18StopSoundAndForgetEv _ZN8CAESoundD1Ev",
-     "timerMs eventVolumes aeHW playerDriver"},
+     "timerMs eventVolumes aeHW playerDriver underWater"},
     {"_ZN21CAEVehicleAudioEntity20ProcessRainOnVehicleER14cVehicleParams", 0x48BC1C, 0x310, 0,
      "_ZN16CAEAudioHardware17IsSoundBankLoadedEts _ZN15CAEAudioUtility22GetRandomNumberInRangeEii _ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs _ZN15CAESoundManager15RequestNewSoundEP8CAESound",
-     "aeHW rainVolume aeSoundMgr"},
+     "aeHW rainVolume aeSoundMgr eventVolumes underWater"},
 };
 std::vector<std::string> splitWords(const char* s) {
     std::vector<std::string> r;
@@ -1461,6 +1467,29 @@ uintptr_t dsoBase(void* fnPtr) {
     if (!fnPtr || !dladdr(fnPtr, &info)) return 0;
     return reinterpret_cast<uintptr_t>(info.dli_fbase);
 }
+// Batch41: extent DSO dari PT_LOAD (p_vaddr+p_memsz
+// maksimum). Batas lama base+16MB memotong vtable rev
+// libdtrev (>16MB) jadi tag "asing" -> hashRegion
+// meng-hash byte pointer mentah (ASLR) sedangkan orig
+// "DSO": state hash beda sejak sink pertama walau log
+// identik (OALBuffer ctor/dtor, StopRadio batch40).
+uintptr_t dsoEnd(void* fnPtr) {
+    Dl_info info{};
+    if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase) return 0;
+    uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0) return 0;
+    uintptr_t end = base;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_LOAD) {
+            uintptr_t e = base + ph->p_vaddr + ph->p_memsz;
+            if (e > end) end = e;
+        }
+    }
+    return end;
+}
 struct GotPatch {
     void** slot = nullptr;
     void* old = nullptr;
@@ -1504,13 +1533,31 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
     }
     g_base[0] = dsoBase(g_claimFn[0]);
     g_base[1] = dsoBase(g_claimFn[1]);
+    g_dsoEnd[0] = dsoEnd(g_claimFn[0]);
+    g_dsoEnd[1] = dsoEnd(g_claimFn[1]);
     bool ok = g_base[0] != 0 && g_base[1] != 0 &&
               reinterpret_cast<uintptr_t>(g_claimFn[0]) ==
                   g_base[0] + claim.addr;
     c.check(ok, (std::string("batch_audio orig alamat ledger ") +
                  claim.mangled).c_str());
     if (!ok) return false;
-    for (int i = 0; i < kNumGlobals; ++i) g_globals[i].active = false;
+    for (int i = 0; i < kNumGlobals; ++i) {
+        g_globals[i].active = false;
+        // Batch41: storage SELALU valid walau tidak aktif --
+        // seed bersama (speech/vehicle) menulis global di
+        // luar daftar klaim; storage null/stale = crash
+        // seed (Stop/Update/CJ speech, RequestBank/Rain
+        // vehicle batch40). Aktif hanya mengatur seed
+        // pola/snap/restore.
+        g_globals[i].storage[0] =
+            reinterpret_cast<void*>(g_base[0] + kGlobals[i].addr);
+        std::string rn = std::string("rev_") + kGlobals[i].name;
+        g_globals[i].storage[1] = c.revNamedFn(rn.c_str());
+        if (!g_globals[i].storage[1])
+            g_globals[i].storage[1] = g_globals[i].storage[0];
+        g_globals[i].saved[0].clear();
+        g_globals[i].saved[1].clear();
+    }
     std::string setupDetail; // batch37: lokalisasi gerbang setup
     for (const std::string& key : splitWords(claim.globals)) {
         int gi = globalIndex(key.c_str());
@@ -1524,9 +1571,13 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
         g.storage[0] = reinterpret_cast<void*>(g_base[0] + kGlobals[gi].addr);
         std::string revName = std::string("rev_") + kGlobals[gi].name;
         g.storage[1] = c.revNamedFn(revName.c_str());
+        // Batch41: tanpa rev_<nama>, storage bersama orig
+        // (slot plain di rev DSO menunjuk storage orig,
+        // pola batch4); seed kedua sisi berurutan aman.
+        bool shared = false;
         if (!g.storage[1]) {
-            ok = false;
-            setupDetail += " revStorage?:" + key;
+            g.storage[1] = g.storage[0];
+            shared = true;
         }
         int foundOrig = 0, foundRev = 0;
         for (void** slot : findGotSlots(g_claimFn[0], kGlobals[gi].name)) {
@@ -1540,7 +1591,8 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
              {revName, std::string(kGlobals[gi].name)}) {
             for (void** slot : findGotSlots(g_claimFn[1], n.c_str())) {
                 ++foundRev;
-                if (*slot != g.storage[1]) {
+                if (*slot != g.storage[1] &&
+                    !(shared && *slot == g.storage[0])) {
                     ok = false;
                     setupDetail += " slotRevBeda:" + key;
                 }
@@ -1552,7 +1604,7 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
                            num(foundOrig) + "/" + num(foundRev);
         }
         for (int side = 0; side < 2; ++side) {
-            if (!g.storage[side]) continue;
+            if (!g.storage[side] || kGlobals[gi].mode != 0) continue;
             g.saved[side].assign(
                 (unsigned char*)g.storage[side],
                 (unsigned char*)g.storage[side] + kGlobals[gi].size);
@@ -1571,7 +1623,7 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
             }
         }
     c.check(ok, (std::string("batch_audio global orig/rev + slot GOT data ") +
-                 claim.mangled).c_str());
+                 claim.mangled + setupDetail).c_str());
     if (!ok) return false;
     for (const std::string& name : splitWords(claim.sinks)) {
         int id = sinkIndex(name.c_str());
@@ -1628,7 +1680,9 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
 }
 void restoreGlobals() {
     for (int i = 0; i < kNumGlobals; ++i) {
-        if (!g_globals[i].active) continue;
+        // Batch41: mode 1 = RO (.rodata/RELRO); memcpy
+        // restore ke sana crash (daysInMonth/talkLengths).
+        if (!g_globals[i].active || kGlobals[i].mode != 0) continue;
         for (int side = 0; side < 2; ++side)
             if (!g_globals[i].saved[side].empty())
                 std::memcpy(g_globals[i].storage[side],
@@ -1649,9 +1703,15 @@ void* invokeRaw() {
         using Fn = uint32_t (*)(void*);
         return (void*)(uintptr_t)reinterpret_cast<Fn>(fn)(P[0]);
     }
+    // Batch41: peta invokeRaw lama geser -- 23 CJ static
+    // dipanggil void(th), 24 PlayLoaded fn() TANPA this,
+    // 28 StreamingPlay void(th), 29 SetFreq sebagai Play,
+    // 30 StreamInit sebagai SetFreq(float) sehingga x1
+    // (channel) sampah = crash PlayLoaded+StreamInit
+    // batch40. Peta di bawah = urutan kClaims persis.
     case 1: case 2: case 3: case 5: case 10: case 11: case 12:
-    case 13: case 14: case 15: case 16: case 19: case 22: case 23:
-    case 25: case 28: case 31: case 35: {
+    case 13: case 14: case 15: case 16: case 19: case 22: case 24:
+    case 25: case 31: case 35: {
         using Fn = void* (*)(void*);
         return reinterpret_cast<Fn>(fn)(th);
     }
@@ -1695,7 +1755,7 @@ void* invokeRaw() {
         reinterpret_cast<Fn>(fn)(th, P[0], (int16_t)I[0]);
         return nullptr;
     }
-    case 24: { // IsCJDressed static
+    case 23: { // IsCJDressed static
         using Fn = int (*)();
         return (void*)(intptr_t)reinterpret_cast<Fn>(fn)();
     }
@@ -1708,15 +1768,19 @@ void* invokeRaw() {
         using Fn = int (*)(void*);
         return (void*)(intptr_t)reinterpret_cast<Fn>(fn)(th);
     }
-    case 29: { // Streaming Play(int16, int8, float)
+    case 28: { // Streaming Play(int16, int8, float)
         using Fn = void (*)(void*, int16_t, int8_t, float);
         reinterpret_cast<Fn>(fn)(th, (int16_t)I[0], (int8_t)I[1], F[0]);
         return nullptr;
     }
-    case 30: { // SetFrequencyScalingFactor(float)
+    case 29: { // SetFrequencyScalingFactor(float)
         using Fn = void (*)(void*, float);
         reinterpret_cast<Fn>(fn)(th, F[0]);
         return nullptr;
+    }
+    case 30: { // StreamThread Initialise(channel*)
+        using Fn = int (*)(void*, void*);
+        return (void*)(intptr_t)reinterpret_cast<Fn>(fn)(th, P[0]);
     }
     case 32: { // StreamThread PlayTrack
         using Fn = void (*)(void*, uint32_t, int, uint32_t, char, bool,
@@ -3022,6 +3086,7 @@ bool seedClaim(int claimId, int script) {
     case 33: case 34: case 35: case 36: {
         // Vehicle bersama
         setVtable(T);
+        setVtable(0); // entity: virt26 GetAircraftNearPosition
         setP(T, 0x08, 0);
         setP(0, 0x18, 2);
         setF(2, 0x30, 1.0f); setF(2, 0x34, 2.0f); setF(2, 0x38, 3.0f);

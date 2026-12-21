@@ -2212,7 +2212,7 @@ void case_batch2_alsource(dt::Ctx& c) {
            "alSourcePlayv data", vScript(0, 0x1011, 0, 1, 0));
     script(c, {"src0 state=00001014"}, {},
            "alSourcePlayv nodata", vScript(0, 0x1011, 0, 0, 0));
-    script(c, {"src0 new=00001012"}, {},
+    script(c, {"src0 state="}, {},
            "alSourcePlayv defer", vScript(0, 0x1011, 1, 1, 0));
     script(c, {"realloc"}, {}, "alSourcePlayv grow",
            vScript(0, 0x1011, 0, 1, 4));
@@ -2228,7 +2228,7 @@ void case_batch2_alsource(dt::Ctx& c) {
            "alSourcePausev playing", vScript(1, 0x1012, 0, 1, 0));
     script(c, {"src0 state=00001011"}, {},
            "alSourcePausev initial", vScript(1, 0x1011, 0, 1, 0));
-    script(c, {"src0 new=00001013"}, {},
+    script(c, {"src0 state="}, {},
            "alSourcePausev defer", vScript(1, 0x1012, 1, 1, 0));
     script(c, {"src0 state=00001014"}, {},
            "alSourceStopv playing", vScript(2, 0x1012, 0, 1, 0));

@@ -324,7 +324,16 @@ void alc_init() {
     if (env && (strcasecmp(env, "true") == 0 || strtol(env, nullptr, 0) == 1))
         ZScale *= -1.0f; // INFERENSI tanda; TERAMATI perkalian float global
     pthread_key_create(&LocalContext, (void (*)(void *))ReleaseThreadCtx);
-    // ListLock sudah recursive-initialized statis (shortcut; aslinya InitializeCriticalSection)
+    // TERAMATI log batch40 case_batch2_alc: orig memanggil
+    // pthread_mutex_init(ListLock, attr) sesudah key_create,
+    // sebelum calloc ThunkInit; rev lama shortcut statis.
+    {
+        pthread_mutexattr_t attr;
+        pthread_mutexattr_init(&attr);
+        pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+        pthread_mutex_init(&ListLock, &attr);
+        pthread_mutexattr_destroy(&attr);
+    }
     // Thunk state: ThunkLock is a 0x14 RWLock, not a pthread_mutex;
     // pthread_mutex_init(&ThunkLock) here overflowed the global
     // (TERAMATI wave15al triage). ThunkInit zeroes the lock and

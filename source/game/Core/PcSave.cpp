@@ -182,7 +182,13 @@ void C_PcSave::PopulateSlotInfo() {
             }
             CFileMgr::CloseFile(file);
         }
-        if (CGenericGameStorage::ms_Slots[i] != 0 &&
+        // TERAMATI disasm orig 0x5D4674: cbnz ms_Slots[i]
+        // melewati CheckDataNotCorrupt -- hanya slot valid
+        // (ms_Slots[i]==0, header terbaca) yang dicek
+        // korupsinya. Kondisi lama !=0 terbalik: slot
+        // kosong ikut dicek dan ms_LoadFileName tertulis
+        // (fail A/B save_wave15 @95424 orig=00 rev='G').
+        if (CGenericGameStorage::ms_Slots[i] == 0 &&
             !CGenericGameStorage::CheckDataNotCorrupt(i, filename)) {
             uint16* gxt = TheText.Get("FEC_SLC");
             CMessages::InsertNumberInString(

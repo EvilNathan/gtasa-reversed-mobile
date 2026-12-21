@@ -2482,8 +2482,10 @@ static RpAtomic* ClumpAtomicCloneAndAttach(RpAtomic* atomic,
     return atomic;
 }
 
-// 0x556840. Float argument order is literal from the registers
-// (TERAMATI); field names are INFERENSI.
+// 0x556840. Urutan argumen = urutan field sscanf.
+// Batch40 A/B: swap pasangan lama (mis. LoadGarage
+// f1,f0,f3,f2) terbukti salah -- orig lurus 1..8;
+// loader IPL lain dengan pola swap sama diluruskan.
 void CFileLoader::LoadCullZone(const char* line) {
     float f[13];
     int32 flags;
@@ -2494,15 +2496,15 @@ void CFileLoader::LoadCullZone(const char* line) {
                     &f[7], &f[8], &flags, &f[9], &f[10], &f[11],
                     &f[12]) == 14) {
         CCullZones_AddMirrorAttributeZone(
-            CVector(f[0], f[1], f[2]), f[4], f[3], f[6], f[5],
-            f[7], f[8], static_cast<uint16>(flags), f[12], f[9],
-            f[10], f[11]);
+            CVector(f[0], f[1], f[2]), f[3], f[4], f[5], f[6],
+            f[7], f[8], static_cast<uint16>(flags), f[9], f[10],
+            f[11], f[12]);
     } else {
         std::sscanf(line, "%f %f %f %f %f %f %f %f %f %d %d",
                     &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6],
                     &f[7], &f[8], &flags, &extra);
-        CCullZones_AddCullZone(CVector(f[0], f[1], f[2]), f[4],
-                               f[3], f[6], f[5], f[7], f[8],
+        CCullZones_AddCullZone(CVector(f[0], f[1], f[2]), f[3],
+                               f[4], f[5], f[6], f[7], f[8],
                                static_cast<uint16>(flags),
                                static_cast<int16>(extra));
     }
@@ -2521,12 +2523,12 @@ void CFileLoader::LoadOcclusionVolume(const char* line,
     bool interior = filename[len - 3] == 'i' &&
                     filename[len - 2] == 'n' &&
                     filename[len - 1] == 't';
-    COcclusion_AddOne(f[0], f[1], centreZ, f[3], f[4], f[5], f[7],
-                      f[6], f[8], static_cast<uint32>(flags),
+    COcclusion_AddOne(f[0], f[1], centreZ, f[3], f[4], f[5], f[6],
+                      f[7], f[8], static_cast<uint32>(flags),
                       interior);
 }
 
-// 0x556A84. Float argument order literal (TERAMATI).
+// 0x556A84. Urutan lurus (lihat LoadCullZone).
 void CFileLoader::LoadAudioZone(const char* line) {
     char name[0x20];
     int32 id;
@@ -2536,16 +2538,16 @@ void CFileLoader::LoadAudioZone(const char* line) {
                     &active, &f[0], &f[1], &f[2], &f[3], &f[4],
                     &f[5]) == 9) {
         CAudioZones_RegisterAudioBox(name, id, active != 0, f[0],
-                                     f[2], f[1], f[4], f[3], f[5]);
+                                     f[1], f[2], f[3], f[4], f[5]);
     } else {
         std::sscanf(line, "%s %d %d %f %f %f %f", name, &id,
                     &active, &f[0], &f[1], &f[2], &f[3]);
         CAudioZones_RegisterAudioSphere(name, id, active != 0,
-                                        f[0], f[2], f[1], f[3]);
+                                        f[0], f[1], f[2], f[3]);
     }
 }
 
-// 0x556B80. Float/int argument order literal (TERAMATI). A null
+// 0x556B80. Urutan lurus (lihat LoadCullZone). A null
 // pool entry still receives the flag writes (quirk).
 void CFileLoader::LoadEntryExit(const char* line) {
     float f[11];
@@ -2566,9 +2568,9 @@ void CFileLoader::LoadEntryExit(const char* line) {
         nameArg = name + 1;
     }
     int32 index = CEntryExitManager_AddOne(
-        f[1], f[0], f[3], f[2], f[5], f[4], f[7], f[6], f[9],
-        f[8], f[10], flags, unknown, values[2], values[0],
-        values[1], values[3], nameArg);
+        f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+        f[9], f[10], flags, unknown, values[0], values[1],
+        values[2], values[3], nameArg);
     char* pool = static_cast<char*>(CEntryExitManager_mp_poolEntryExits);
     char* objects = *reinterpret_cast<char**>(pool);
     int8* poolFlags = *reinterpret_cast<int8**>(pool + 8);
@@ -2582,7 +2584,8 @@ void CFileLoader::LoadEntryExit(const char* line) {
     }
 }
 
-// 0x556D64. Float argument order literal (TERAMATI).
+// 0x556D64. Urutan lurus TERAMATI A/B batch40
+// (orig 1,2,3,4,5,6,7,8; rev lama 2,1,4,3,...).
 void CFileLoader::LoadGarage(const char* line) {
     float f[8];
     int32 type;
@@ -2591,12 +2594,13 @@ void CFileLoader::LoadGarage(const char* line) {
     if (std::sscanf(line, "%f %f %f %f %f %f %f %f %d %d %s",
                     &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6],
                     &f[7], &type, &flags, name) == 11)
-        CGarages_AddOne(f[1], f[0], f[3], f[2], f[4], f[5], f[6],
+        CGarages_AddOne(f[0], f[1], f[2], f[3], f[4], f[5], f[6],
                         f[7], static_cast<uint8>(flags), 0, name,
                         static_cast<uint32>(type));
 }
 
-// 0x556E14. Note the y/z swap in the CVector (TERAMATI).
+// 0x556E14. CVector urutan field lurus (A/B batch40:
+// swap lama terbukti salah di LoadGarage; pola sama).
 void CFileLoader::LoadPickup(const char* line) {
     static const uint32 kModelIds[52] = {
         331, 334, 335, 371, 371, 333, 336, 337, 338, 339, 341,
@@ -2614,7 +2618,7 @@ void CFileLoader::LoadPickup(const char* line) {
         return;
     if (!((0x0FFFBFFFFBFFE7ULL >> index) & 1))
         return;
-    CPickups_GenerateNewOne(CVector(x, z, y), kModelIds[index], 2,
+    CPickups_GenerateNewOne(CVector(x, y, z), kModelIds[index], 2,
                             0, 0, false, nullptr);
 }
 
@@ -2650,7 +2654,7 @@ void CFileLoader::LoadStuntJump(const char* line) {
                              CVector(f[12], f[13], f[14]), reward);
 }
 
-// 0x557000. Argument order literal (TERAMATI).
+// 0x557000. Urutan lurus (lihat LoadCullZone).
 void CFileLoader::LoadTimeCyclesModifier(const char* line) {
     float f[6];
     int32 type;
@@ -2665,7 +2669,7 @@ void CFileLoader::LoadTimeCyclesModifier(const char* line) {
         f9 = f8;
     CBox box;
     box.Set(CVector(f[0], f[1], f[2]), CVector(f[3], f[4], f[5]));
-    CTimeCycle_AddOne(box, static_cast<int16>(extra), type, f7, f6,
+    CTimeCycle_AddOne(box, static_cast<int16>(extra), type, f6, f7,
                       f9);
 }
 

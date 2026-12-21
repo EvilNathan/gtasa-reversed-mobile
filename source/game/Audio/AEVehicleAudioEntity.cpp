@@ -2440,8 +2440,10 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(
     float brake = 0.0f;
     if (Field<uint8>(vehicle, 0x5A) < 8 &&
         std::fabs(speed) >= 0.001f) {
-        brake = static_cast<float>(speed > 0.0f ? pad->GetBrake()
-                                                : pad->GetAccelerate());
+        // TERAMATI batch40 A/B: speed>0 orig memanggil
+        // GetAccelerate (log @3), bukan GetBrake.
+        brake = static_cast<float>(speed > 0.0f ? pad->GetAccelerate()
+                                                : pad->GetBrake());
     }
     static float fTrainBrakeVolume[4][2] = {
         {0.0f, 0.0f}, {0.001f, 0.0f}, {0.1f, 1.0f}, {1.0001f, 1.0f}};

@@ -424,20 +424,81 @@ std::string ptrTag(const void* p) {
         static_cast<const unsigned char*>(p);
     for (int i = 0; i < kFabCount; ++i) {
         const unsigned char* base = g_fab[g_side][i];
-        if (q >= base && q < base + kFabSize)
+        if (q >= base && q < base + kFabSize) {
+            // Offset 0 tanpa sufiks: model-check menulis
+            // "FAB1,ret=FAB2" / "G:ThePaths,7,3"; sufiks
+            // +0x0 lama membuat log yang sama persis dua
+            // sisi tetap "model hilang" (batch40 path/
+            // stream).
+            if (q == base) return "FAB" + num(i);
             return "FAB" + num(i) + "+0x" +
                    num((long long)(q - base));
+        }
     }
     for (int i = 0; i < kNumGlobals; ++i) {
         const unsigned char* base = static_cast<
             const unsigned char*>(g_globals[i].storage[g_side]);
-        if (base && q >= base && q < base + g_globals[i].size)
+        if (base && q >= base && q < base + g_globals[i].size) {
+            if (q == base)
+                return std::string("G:") + g_globals[i].name;
             return std::string("G:") + g_globals[i].name +
                    "+0x" + num((long long)(q - base));
+        }
     }
     for (int i = 0; i < 3; ++i)
         if (p == g_callbackFn[i][g_side]) return kCallbackTag[i];
     return "asing";
+}
+extern void* g_vtbl[2][32];
+// Hash ternormalisasi pointer (batch40): fabrikasi berisi
+// pointer per sisi (vptr g_vtbl[side], ptr ke FAB lain,
+// ptr global) yang alamat mentahnya selalu beda orig/rev,
+// jadi hashBytes mentah membuat state beda di semua script
+// yang men-seed vptr/pool (modeldef/world/misc/stream)
+// meski log sink identik. Kata 8-byte sejajar yang menunjuk
+// FAB/vtable/global/callback sisi ini diganti kode tag
+// (indeks+offset) sebelum di-hash; divergensi tulis pointer
+// (FAB6 vs FAB7, offset beda) tetap terdeteksi.
+std::string hashNorm(const unsigned char* p, size_t n) {
+    std::vector<unsigned char> buf(p, p + n);
+    uintptr_t lo = reinterpret_cast<uintptr_t>(p);
+    uintptr_t hi = lo + n;
+    for (uintptr_t a = (lo + 7) & ~(uintptr_t)7; a + 8 <= hi;
+         a += 8) {
+        uint64_t w;
+        std::memcpy(&w, reinterpret_cast<const void*>(a), 8);
+        const unsigned char* q =
+            reinterpret_cast<const unsigned char*>((uintptr_t)w);
+        uint64_t code = 0;
+        for (int i = 0; i < kFabCount && !code; ++i) {
+            const unsigned char* base = g_fab[g_side][i];
+            if (q >= base && q < base + kFabSize)
+                code = 0xFAB1000000000000ull |
+                       ((uint64_t)i << 32) |
+                       (uint64_t)(q - base);
+        }
+        if (!code) {
+            const unsigned char* vt = reinterpret_cast<
+                const unsigned char*>(g_vtbl[g_side]);
+            if (q >= vt && q < vt + 32 * 8)
+                code = 0xFAB2000000000000ull |
+                       (uint64_t)(q - vt);
+        }
+        for (int i = 0; i < kNumGlobals && !code; ++i) {
+            const unsigned char* base = static_cast<
+                const unsigned char*>(g_globals[i].storage[g_side]);
+            if (base && q >= base && q < base + g_globals[i].size)
+                code = 0xFAB3000000000000ull |
+                       ((uint64_t)i << 32) |
+                       (uint64_t)(q - base);
+        }
+        for (int i = 0; i < 3 && !code; ++i)
+            if ((const void*)q == g_callbackFn[i][g_side])
+                code = 0xFAB4000000000000ull | (uint64_t)i;
+        if (code)
+            std::memcpy(buf.data() + (a - lo), &code, 8);
+    }
+    return hashBytes(buf.data(), buf.size());
 }
 std::string strTag(const char* s) {
     if (!s) return "NULL";
@@ -467,23 +528,23 @@ struct Sink {
 constexpr int kNumSinks = 86;
 Sink g_sinks[kNumSinks] = {
     {"CreateZone", {"_ZN9CTheZones10CreateZoneEPc9eZoneTypeffffff10eLevelNameS0_", nullptr}, "s,i,f,f,f,f,f,f,i,s", kRetVoid},
-    {"GaragesAddOne", {"_ZN8CGarages6AddOneEffffffffhjPcj", nullptr}, "f,f,f,f,f,f,f,f,i,i,s,i", kRetVoid},
-    {"GenerateNewOne", {"_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc", nullptr}, "V,i,i,i,i,i,p", kRetVoid},
+    {"GaragesAddOne", {"_ZN8CGarages6AddOneEffffffffhjPcj", nullptr}, "f,f,f,f,f,f,f,f,y,j,s,j", kRetVoid},
+    {"GenerateNewOne", {"_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc", nullptr}, "V,j,y,j,j,o,p", kRetVoid},
     {"StuntJumpAddOne", {"_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori", nullptr}, "B24,B24,B12,i", kRetVoid},
-    {"AddMirrorZone", {"_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff", nullptr}, "B12,f,f,f,f,f,f,i,f,f,f,f", kRetVoid},
-    {"AddCullZone", {"_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", nullptr}, "B12,f,f,f,f,f,f,i,i", kRetVoid},
-    {"RegisterAudioBox", {"_ZN11CAudioZones16RegisterAudioBoxEPcibffffff", nullptr}, "s,i,i,f,f,f,f,f,f", kRetVoid},
-    {"RegisterAudioSphere", {"_ZN11CAudioZones19RegisterAudioSphereEPcibffff", nullptr}, "s,i,i,f,f,f,f", kRetVoid},
-    {"OcclusionAddOne", {"_ZN10COcclusion6AddOneEfffffffffjb", nullptr}, "f,f,f,f,f,f,f,f,f,i,i", kRetVoid},
-    {"TimeCycleAddOne", {"_ZN10CTimeCycle6AddOneER4CBoxsifff", nullptr}, "B24,i,i,f,f,f", kRetVoid},
+    {"AddMirrorZone", {"_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff", nullptr}, "B12,f,f,f,f,f,f,W,f,f,f,f", kRetVoid},
+    {"AddCullZone", {"_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", nullptr}, "B12,f,f,f,f,f,f,W,w", kRetVoid},
+    {"RegisterAudioBox", {"_ZN11CAudioZones16RegisterAudioBoxEPcibffffff", nullptr}, "s,i,o,f,f,f,f,f,f", kRetVoid},
+    {"RegisterAudioSphere", {"_ZN11CAudioZones19RegisterAudioSphereEPcibffff", nullptr}, "s,i,o,f,f,f,f", kRetVoid},
+    {"OcclusionAddOne", {"_ZN10COcclusion6AddOneEfffffffffjb", nullptr}, "f,f,f,f,f,f,f,f,f,j,o", kRetVoid},
+    {"TimeCycleAddOne", {"_ZN10CTimeCycle6AddOneER4CBoxsifff", nullptr}, "B24,w,i,f,f,f", kRetVoid},
     {"CBoxSet", {"_ZN4CBox3SetERK7CVectorS2_", nullptr}, "p,B12,B12", kRetVoid},
     {"FindTxdSlot", {"_ZN9CTxdStore11FindTxdSlotEPKc", nullptr}, "s", kRetInt},
-    {"AddTxdSlot", {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", nullptr}, "s,s,i", kRetInt},
+    {"AddTxdSlot", {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", nullptr}, "s,s,o", kRetInt},
     {"EntryExitAddOne", {"_ZN17CEntryExitManager6AddOneEfffffffffffiiiiiiPKc", nullptr}, "f,f,f,f,f,f,f,f,f,f,f,i,i,i,i,i,i,s", kRetInt},
-    {"StoreNodePed", {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", nullptr}, "p,i,i,i,i,i,i,i,f,i,i,i,i", kRetVoid},
-    {"StoreDetachedPed", {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", nullptr}, "p,i,i,i,f,f,f,f,i,i,i,i,i,i,i", kRetVoid},
-    {"StoreNodeCar", {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", nullptr}, "p,i,i,i,i,i,i,i,f,i,i,i,i,i,i,i,i", kRetVoid},
-    {"StoreDetachedCar", {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", nullptr}, "p,i,i,i,f,f,f,f,i,i,i,i,i,i,i,i,i", kRetVoid},
+    {"StoreNodePed", {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", nullptr}, "p,w,w,z,z,w,w,w,f,o,y,o,y", kRetVoid},
+    {"StoreDetachedPed", {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", nullptr}, "p,i,z,i,f,f,f,f,o,o,o,y,o,y,o", kRetVoid},
+    {"StoreNodeCar", {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", nullptr}, "p,w,w,z,z,w,w,w,f,z,z,o,o,y,o,o,y,y", kRetVoid},
+    {"StoreDetachedCar", {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", nullptr}, "p,i,z,i,f,f,f,f,z,z,o,o,y,o,o,y,o,y", kRetVoid},
     {"AddClumpModel", {"_ZN10CModelInfo13AddClumpModelEi", nullptr}, "i", kRetPtr},
     {"AddWeaponModel", {"_ZN10CModelInfo14AddWeaponModelEi", nullptr}, "i", kRetPtr},
     {"AddPedModel", {"_ZN10CModelInfo11AddPedModelEi", nullptr}, "i", kRetPtr},
@@ -496,12 +557,12 @@ Sink g_sinks[kNumSinks] = {
     {"GetPedStatType", {"_ZN9CPedStats14GetPedStatTypeEPc", nullptr}, "s", kRetInt},
     {"GetAnimGroupName", {"_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId", nullptr}, "i", kRetStr},
     {"GetAudioPedType", {"_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc", "_ZN24CAEPedSpeechAudioEntity15GetAudioPedTypeEPc"}, "s", kRetInt},
-    {"GetVoice", {"_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs", "_ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs"}, "s,i", kRetInt},
+    {"GetVoice", {"_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs", "_ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs"}, "s,w", kRetInt},
     {"GetHandlingId", {"_ZN16cHandlingDataMgr13GetHandlingIdEPKc", nullptr}, "p,s", kRetInt},
     {"ReadLine", {"_ZN8CFileMgr8ReadLineEyPci", nullptr}, "l,p,i", kRetInt},
     {"CheckForPump", {"_Z12CheckForPumpv", nullptr}, "", kRetVoid},
     {"RwStreamOpen", {"_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv", nullptr}, "i,i,s", kRetPtr},
-    {"RwStreamFindChunk", {"_Z17RwStreamFindChunkP8RwStreamjPjS1_", nullptr}, "p,i,p,p", kRetInt},
+    {"RwStreamFindChunk", {"_Z17RwStreamFindChunkP8RwStreamjPjS1_", nullptr}, "p,j,p,p", kRetInt},
     {"RpClumpStreamRead", {"_Z17RpClumpStreamReadP8RwStream", nullptr}, "p", kRetPtr},
     {"RwStreamClose", {"_Z13RwStreamCloseP8RwStreamPv", nullptr}, "p,p", kRetVoid},
     {"TexDictGtaStreamRead", {"_Z28RwTexDictionaryGtaStreamReadP8RwStream", nullptr}, "p", kRetPtr},
@@ -533,7 +594,7 @@ Sink g_sinks[kNumSinks] = {
     {"StoreCarGarage", {"_ZN8CGarages33StoreCarInNearestImpoundingGarageEP8CVehicle", nullptr}, "p", kRetVoid},
     {"RemoveInterestingVehicle", {"_ZN8CCarCtrl32RemoveFromInterestingVehicleListEP8CVehicle", nullptr}, "p", kRetVoid},
     {"RemoveFromMovingList", {"_ZN9CPhysical20RemoveFromMovingListEv", nullptr}, "p", kRetVoid},
-    {"StartFireEnt", {"_ZN12CFireManager9StartFireEP7CEntityS1_fhja", nullptr}, "p,p,p,f,i,i,i", kRetVoid},
+    {"StartFireEnt", {"_ZN12CFireManager9StartFireEP7CEntityS1_fhja", nullptr}, "p,p,p,f,y,j,z", kRetVoid},
     {"GetLocalDirection", {"_ZN4CPed17GetLocalDirectionERK9CVector2D", nullptr}, "p,B8", kRetInt},
     {"GenerateDamageEvent", {"_ZN7CWeapon19GenerateDamageEventEP4CPedP7CEntity11eWeaponTypei14ePedPieceTypesi", nullptr}, "p,p,i,i,i,i", kRetVoid},
     {"InsertSortedList", {"_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf", nullptr}, "p,f", kRetInt},
@@ -544,7 +605,7 @@ Sink g_sinks[kNumSinks] = {
     {"GetPedAttractorManager", {"_Z22GetPedAttractorManagerv", nullptr}, "", kRetPtr},
     {"HasEmptySlot", {"_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity", nullptr}, "p,p,p", kRetInt},
     {"Rand", {"rand", nullptr}, "", kRetInt},
-    {"CreateCarGenerator", {"_ZN17CTheCarGenerators18CreateCarGeneratorEffffisshhhtthh", nullptr}, "f,f,f,f,i,i,i,i,i,i,i,i,i,i", kRetInt},
+    {"CreateCarGenerator", {"_ZN17CTheCarGenerators18CreateCarGeneratorEffffisshhhtthh", nullptr}, "f,f,f,f,i,w,w,y,y,y,W,W,y,y", kRetInt},
     {"CarGeneratorSwitchOn", {"_ZN13CCarGenerator8SwitchOnEv", nullptr}, "p", kRetVoid},
     {"WorldRemove", {"_ZN6CWorld6RemoveEP7CEntity", nullptr}, "p", kRetVoid},
     {"WorldAdd", {"_ZN6CWorld3AddEP7CEntity", nullptr}, "p", kRetVoid},
@@ -705,6 +766,16 @@ extern "C" void batch_coremath_handler(int sinkId, void* capPtr) {
         first = false;
         if (tok == "i") {
             line += num((int32_t)nextInt());
+        } else if (tok == "j") {
+            line += num((long long)(uint32_t)nextInt());
+        } else if (tok == "w") {
+            line += num((int16_t)nextInt());
+        } else if (tok == "W") {
+            line += num((uint16_t)nextInt());
+        } else if (tok == "z") {
+            line += num((int8_t)nextInt());
+        } else if (tok == "y" || tok == "o") {
+            line += num((uint8_t)nextInt());
         } else if (tok == "l") {
             line += num(nextInt());
         } else if (tok == "f") {
@@ -734,7 +805,7 @@ extern "C" void batch_coremath_handler(int sinkId, void* capPtr) {
                 line += "NULL";
             } else {
                 line += "B" + num(n) + ":" +
-                        hashBytes(bp, (size_t)n) + "[";
+                        hashNorm(bp, (size_t)n) + "[";
                 for (int i = 0; i + 4 <= n && i < 64; i += 4) {
                     uint32_t w;
                     std::memcpy(&w, bp + i, 4);
@@ -1216,7 +1287,7 @@ std::string snapState() {
     std::string s = "state(";
     for (int i = 0; i < kFabCount; ++i)
         s += "fab" + num(i) + "=" +
-             hashBytes(g_fab[g_side][i], kFabSize) + ",";
+             hashNorm(g_fab[g_side][i], kFabSize) + ",";
     s += "msLine=" + hashBytes(
              static_cast<unsigned char*>(gstorage(kMsLine)), 512);
     s += ",animNum=" + num(gref<int32_t>(kAnimNum));

@@ -140,6 +140,7 @@ int g_side = 0;
 int g_claimId = -1;
 void* g_claimFn[2] = {nullptr, nullptr};
 uintptr_t g_base[2] = {0, 0};
+uintptr_t g_dsoEnd[2] = {0, 0}; // extent PT_LOAD nyata (batch41)
 bool g_inClaim = false;
 bool g_inRecorder = false;
 // Batch36 (pola batch35 crash-lapis2 cluster A): selama
@@ -1204,7 +1205,8 @@ std::string ptrTag(const void* ptr) {
     if (p == (const unsigned char*)g_fakeVtable) return "VT";
     for (int side = 0; side < 2; ++side)
         if (g_base[side] && (uintptr_t)p >= g_base[side] &&
-            (uintptr_t)p < g_base[side] + 0x1000000)
+            (uintptr_t)p < (g_dsoEnd[side] ? g_dsoEnd[side]
+                                       : g_base[side] + 0x1000000))
             return "DSO";
     return "asing";
 }
@@ -1982,8 +1984,13 @@ template <int ID> void* stubFor() {
         return (void*)&sscanfStub;
     if (nameEq(kSinks[ID].name, "snprintf"))
         return (void*)&snprintfStub;
+    // Batch41: nameEq bool; "== 0" lama terbalik sehingga
+    // SEMUA sink kecuali sscanf/snprintf/RenderAddTri
+    // mendapat renderAddTriStub (memcpy/malloc no-op,
+    // container adapter korup) = crash 29/29 case b4_*
+    // rerun batch40. Pola benar = test_batch3_audioweap.
     if (nameEq(kSinks[ID].name,
-                    "_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii") == 0)
+                    "_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii"))
         return (void*)&renderAddTriStub;
     if (nameEq(kSinks[ID].name, "_ZN6CDebug8DebugLogEPKcz"))
         return (void*)&debugLogStub;
@@ -2144,6 +2151,29 @@ uintptr_t dsoBase(void* fnPtr) {
     if (!fnPtr || !dladdr(fnPtr, &info)) return 0;
     return reinterpret_cast<uintptr_t>(info.dli_fbase);
 }
+// Batch41: extent DSO dari PT_LOAD (p_vaddr+p_memsz
+// maksimum). Batas lama base+16MB memotong vtable rev
+// libdtrev (>16MB) jadi tag "asing" -> hashRegion
+// meng-hash byte pointer mentah (ASLR) sedangkan orig
+// "DSO": state hash beda sejak sink pertama walau log
+// identik (OALBuffer ctor/dtor, StopRadio batch40).
+uintptr_t dsoEnd(void* fnPtr) {
+    Dl_info info{};
+    if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase) return 0;
+    uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0) return 0;
+    uintptr_t end = base;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_LOAD) {
+            uintptr_t e = base + ph->p_vaddr + ph->p_memsz;
+            if (e > end) end = e;
+        }
+    }
+    return end;
+}
 struct GotPatch {
     void** slot = nullptr; void* old = nullptr; bool ok = false;
     bool apply(void** s, void* value) {
@@ -2205,6 +2235,8 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
     if (!ok) return false;
     g_base[0] = dsoBase(g_claimFn[0]);
     g_base[1] = dsoBase(g_claimFn[1]);
+    g_dsoEnd[0] = dsoEnd(g_claimFn[0]);
+    g_dsoEnd[1] = dsoEnd(g_claimFn[1]);
     ok = g_base[0] && g_base[1] &&
          reinterpret_cast<uintptr_t>(g_claimFn[0]) ==
              g_base[0] + claim.addr;
@@ -2216,6 +2248,11 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
             reinterpret_cast<void*>(g_base[0] + kGlobals[i].addr);
         std::string revName = std::string("rev_") + kGlobals[i].name;
         g_globals[i].storage[1] = c.revNamedFn(revName.c_str());
+        // Batch41: global tanpa rev_<nama> = storage bersama
+        // orig (slot plain rev menunjuk orig); tanpa ini
+        // seed/setV sisi rev menulis nullptr.
+        if (!g_globals[i].storage[1])
+            g_globals[i].storage[1] = g_globals[i].storage[0];
         g_globals[i].active = true;
         for (int s = 0; s < 2; ++s) {
             g_globals[i].saved[s].clear();

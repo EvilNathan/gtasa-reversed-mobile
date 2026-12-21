@@ -1256,7 +1256,9 @@ real tfcos36[9];
 real tfcos12[3];
 real cos9[3], cos18[3];
 real tan1_1[16], tan2_1[16], tan1_2[16], tan2_2[16];
-real pow1_1[2][16], pow2_1[2][16], pow1_2[2][16], pow2_2[2][16];
+// TERAMATI batch40: tabel orig 0x200 byte (64 double) =
+// [2][32], bukan [2][16] (sum snapshot orig 39.36).
+real pow1_1[2][32], pow2_1[2][32], pow1_2[2][32], pow2_2[2][32];
 int mapbuf0[9][152];
 int mapbuf1[9][156];
 int mapbuf2[9][44];
@@ -1636,12 +1638,14 @@ extern "C" void INT123_init_layer3(void) {
     for (i = 0; i < 12; i++)
         win[2][i] = 0.5 * std::sin(M_PI_ / 24.0 * (2 * i + 1)) /
                     std::cos(M_PI_ * (2 * i + 7) / 24.0);
-    for (i = 0; i < 16; i++) {
-        double t = std::tan((double)i * M_PI_ / 12.0);
-        tan1_1[i] = t / (1.0 + t);
-        tan2_1[i] = 1.0 / (1.0 + t);
-        tan1_2[i] = M_SQRT2_ * t / (1.0 + t);
-        tan2_2[i] = M_SQRT2_ / (1.0 + t);
+    for (i = 0; i < 32; i++) {
+        if (i < 16) {
+            double t = std::tan((double)i * M_PI_ / 12.0);
+            tan1_1[i] = t / (1.0 + t);
+            tan2_1[i] = 1.0 / (1.0 + t);
+            tan1_2[i] = M_SQRT2_ * t / (1.0 + t);
+            tan2_2[i] = M_SQRT2_ / (1.0 + t);
+        }
         for (j = 0; j < 2; j++) {
             double base = std::pow(2.0, -0.25 * (j + 1.0));
             double p1 = 1.0, p2 = 1.0;

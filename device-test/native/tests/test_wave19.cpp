@@ -65,6 +65,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <string>
 #include <type_traits>
@@ -1913,6 +1914,7 @@ namespace wave19_openal_alc {
 extern "C" {
 // Global bersama: terikat ke libGTASA.so orig (lihat header).
 extern int LogLevel;
+extern void* LogFile;
 extern unsigned char TrapALError;
 extern void* g_mob_configGlobals;
 extern float ConeScale, ZScale;
@@ -1962,6 +1964,58 @@ void expectDevList(dt::Ctx& c, const char* o, const char* r, const char* what) {
     }
     c.expectEq((long long)n, (long long)m, what);
     if (n == m) c.expectMem(o, r, n + 2, what);
+}
+
+// Batch40: al_print orig/rev menulis ke LogFile yang masih
+// null (alc_init belum jalan di parent) -> fputs(buf,NULL)
+// abort signal 6 di jalur error (alc1_pause_opensles
+// failGet/failSet; alc1_config_parse baris malformed).
+// LogLevel plain = global orig (dibaca L32/L36 rev juga),
+// tapi salinan namespace L35 rev (rev__ZN5gtasa3lib6openal
+// 8LogLevelE/7LogFileE, dipakai al_print rev) terpisah.
+// Matikan gate + arahkan kedua LogFile ke stderr.
+void quietLog(dt::Ctx& c) {
+    LogLevel = 0;
+    LogFile = stderr;
+    if (int* r = c.revNamed<int*>(
+            "rev__ZN5gtasa3lib6openal8LogLevelE"))
+        *r = 0;
+    if (void** r = c.revNamed<void**>(
+            "rev__ZN5gtasa3lib6openal7LogFileE"))
+        *r = stderr;
+}
+// Daftar device: state awal dua sisi beda sah (orig sudah
+// ter-probe di parent: "OpenSL"; rev kosong) sehingga
+// perbandingan daftar utuh selalu gagal (batch39 append:
+// orig=6 rev=19, terminator orig=6 rev=15, null_probe
+// orig=6 rev=9 -- rev justru yang benar isinya). Oracle
+// yang sah = delta entri sesudah operasi, dari snapshot
+// awal masing-masing sisi (snapshot pertama juga memicu
+// probe orig bila belum jalan, sesudah itu append terlihat).
+std::vector<std::string> devEntries(const char* list) {
+    std::vector<std::string> out;
+    if (!list) return out;
+    const size_t kMax = 65536;
+    size_t n = 0;
+    while (n < kMax && (list[n] || list[n + 1])) ++n;
+    if (n >= kMax) {
+        out.push_back("<tanpa-terminator>");
+        return out;
+    }
+    for (size_t i = 0; i < n;) {
+        out.emplace_back(list + i);
+        i += out.back().size() + 1;
+    }
+    return out;
+}
+void expectDevDelta(dt::Ctx& c,
+                    const std::vector<std::string>& before,
+                    const char* after,
+                    std::initializer_list<const char*> added,
+                    const char* what) {
+    std::vector<std::string> want = before;
+    for (const char* a : added) want.emplace_back(a);
+    c.check(devEntries(after) == want, what);
 }
 
 unsigned char* fakeDevice() {
@@ -2068,7 +2122,7 @@ DT_TEST(libalc, alc1_config_parse,
     // sesudah. LogLevel plain mengikat orig dan dibaca kedua
     // sisi (rev L36/L32 extern plain).
     const int savedLogLevel = LogLevel;
-    LogLevel = 0;
+    quietLog(c);
     oRead();
     rRead();
 
@@ -2118,7 +2172,10 @@ DT_TEST(libalc, alc1_config_parse,
         {"blok_baru", "key"}, {"blok_tanpa_tutup", "key2"},
         {nullptr, "drivers"}, {nullptr, "empty"},
         {nullptr, "spaced_key"}, {nullptr, "tidak_ada"},
-        {"tidak_ada", "frequency"}, {nullptr, nullptr},
+        {"tidak_ada", "frequency"},
+        // {nullptr,nullptr} dibuang batch40: key null adalah
+        // input UB (orig boleh abort), bukan perilaku yang
+        // diklaim; block null + key kosong tetap diuji.
         {"general", ""}, {"", "frequency"},
     };
     for (auto q : queries) {
@@ -2268,15 +2325,19 @@ DT_TEST(libalc, alc1_mob_config,
         }
     };
 
-    oSet(tableA); // setter orig terlihat dua sisi (global bersama)
-    sweep("mob tableA via orig setter");
-    rSet(tableB); // setter rev juga
-    sweep("mob tableB via rev setter");
+    // Batch39: "mob tableA via orig setter (orig=1 rev=0)" --
+    // g_mob_configGlobals rev adalah salinan sendiri
+    // (rev_g_mob_configGlobals), bukan global bersama.
+    // Pasang tabel yang sama lewat setter masing-masing sisi.
+    oSet(tableA); rSet(tableA);
+    sweep("mob tableA via both setters");
+    oSet(tableB); rSet(tableB);
+    sweep("mob tableB via both setters");
     oRead(); rRead(); oFree(); rFree(); // bare ret: tabel tak berubah
     sweep("mob after MOB_Read/FreeALConfig");
-    rSet(nullptr);
+    oSet(nullptr); rSet(nullptr);
     sweep("mob null table");
-    oSet(saved);
+    oSet(saved); rSet(nullptr);
 }
 
 // MOB_ConfigGetEnumByName / MOB_ConfigValueStr_KeyStr: tabel
@@ -2483,31 +2544,59 @@ DT_TEST(libalc, alc1_append_device_lists,
     if (!c.pair("alc_loopback_probe", oLbProbe, rLbProbe)) return;
     if (!c.pair("alcGetString", oStr, rStr)) return;
 
+    // Snapshot awal per sisi (state awal beda sah, lihat
+    // devEntries): oracle = delta entri.
+    auto allO = devEntries(oStr(nullptr, 0x1013));
+    auto allR = devEntries(rStr(nullptr, 0x1013));
+    auto capO = devEntries(oStr(nullptr, 0x310));
+    auto capR = devEntries(rStr(nullptr, 0x310));
     oAppAll("DtDeviceA"); rAppAll("DtDeviceA");
     oAppAll("DtDeviceB"); rAppAll("DtDeviceB");
     oAppCap("DtCaptureA"); rAppCap("DtCaptureA");
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "ALC_ALL_DEVICES_SPECIFIER after append");
-    expectDevList(c, oStr(nullptr, 0x310), rStr(nullptr, 0x310),
-                  "ALC_CAPTURE_DEVICE_SPECIFIER after append");
-    expectStr(c, oStr(nullptr, 0x1012), rStr(nullptr, 0x1012),
-              "ALC_DEFAULT_ALL_DEVICES_SPECIFIER after append");
-    expectStr(c, oStr(nullptr, 0x311), rStr(nullptr, 0x311),
-              "ALC_CAPTURE_DEFAULT_DEVICE_SPECIFIER after append");
+    expectDevDelta(c, allO, oStr(nullptr, 0x1013),
+                   {"DtDeviceA", "DtDeviceB"},
+                   "ALC_ALL_DEVICES_SPECIFIER after append orig");
+    expectDevDelta(c, allR, rStr(nullptr, 0x1013),
+                   {"DtDeviceA", "DtDeviceB"},
+                   "ALC_ALL_DEVICES_SPECIFIER after append rev");
+    expectDevDelta(c, capO, oStr(nullptr, 0x310), {"DtCaptureA"},
+                   "ALC_CAPTURE_DEVICE_SPECIFIER after append orig");
+    expectDevDelta(c, capR, rStr(nullptr, 0x310), {"DtCaptureA"},
+                   "ALC_CAPTURE_DEVICE_SPECIFIER after append rev");
+    // Default specifier = entri pertama daftar masing-masing
+    // (state awal beda, jadi tidak dibandingkan antar sisi).
+    auto defO = devEntries(oStr(nullptr, 0x1013));
+    auto defR = devEntries(rStr(nullptr, 0x1013));
+    expectStr(c, oStr(nullptr, 0x1012),
+              defO.empty() ? nullptr : defO[0].c_str(),
+              "ALC_DEFAULT_ALL_DEVICES_SPECIFIER orig first entry");
+    expectStr(c, rStr(nullptr, 0x1012),
+              defR.empty() ? nullptr : defR[0].c_str(),
+              "ALC_DEFAULT_ALL_DEVICES_SPECIFIER rev first entry");
 
-    // probe(1)/probe(-1): bukan playback -> tak menambah apa pun.
+    // probe(1): bukan playback -> tak menambah apa pun.
+    auto preO = devEntries(oStr(nullptr, 0x1013));
+    auto preR = devEntries(rStr(nullptr, 0x1013));
     oSlProbe(1); rSlProbe(1);
     oAtProbe(0); rAtProbe(0);   // bare ret
     oLbProbe(0); rLbProbe(0);   // bare ret
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "device list after no-op probes");
+    expectDevDelta(c, preO, oStr(nullptr, 0x1013), {},
+                   "device list after no-op probes orig");
+    expectDevDelta(c, preR, rStr(nullptr, 0x1013), {},
+                   "device list after no-op probes rev");
     // probe(0) opensl: menambah "OpenSL" dua sisi.
     oSlProbe(0); rSlProbe(0);
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "device list after opensl_probe(0)");
+    expectDevDelta(c, preO, oStr(nullptr, 0x1013), {"OpenSL"},
+                   "device list after opensl_probe(0) orig");
+    expectDevDelta(c, preR, rStr(nullptr, 0x1013), {"OpenSL"},
+                   "device list after opensl_probe(0) rev");
     oSlProbe(0); rSlProbe(0); // kedua: menambah lagi
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "device list after opensl_probe(0) twice");
+    expectDevDelta(c, preO, oStr(nullptr, 0x1013),
+                   {"OpenSL", "OpenSL"},
+                   "device list after opensl_probe(0) twice orig");
+    expectDevDelta(c, preR, rStr(nullptr, 0x1013),
+                   {"OpenSL", "OpenSL"},
+                   "device list after opensl_probe(0) twice rev");
 }
 
 // Batch36: AppendList orig menulis byte terminator kosong di
@@ -2524,13 +2613,25 @@ DT_TEST(libalc, alc1_append_terminator,
     if (!c.pair("AppendAllDevicesList", oAppAll, rAppAll)) return;
     if (!c.pair("AppendCaptureDeviceList", oAppCap, rAppCap)) return;
     if (!c.pair("alcGetString", oStr, rStr)) return;
+    auto allO = devEntries(oStr(nullptr, 0x1013));
+    auto allR = devEntries(rStr(nullptr, 0x1013));
+    auto capO = devEntries(oStr(nullptr, 0x310));
+    auto capR = devEntries(rStr(nullptr, 0x310));
     oAppAll("DtTermA"); rAppAll("DtTermA");
     oAppAll("DtTermB"); rAppAll("DtTermB");
     oAppCap("DtTermC"); rAppCap("DtTermC");
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "ALC_ALL_DEVICES_SPECIFIER terminator");
-    expectDevList(c, oStr(nullptr, 0x310), rStr(nullptr, 0x310),
-                  "ALC_CAPTURE_DEVICE_SPECIFIER terminator");
+    // devEntries gagal eksplisit ("<tanpa-terminator>") bila
+    // daftar tidak berakhir string kosong dalam scan terbatas.
+    expectDevDelta(c, allO, oStr(nullptr, 0x1013),
+                   {"DtTermA", "DtTermB"},
+                   "ALC_ALL_DEVICES_SPECIFIER terminator orig");
+    expectDevDelta(c, allR, rStr(nullptr, 0x1013),
+                   {"DtTermA", "DtTermB"},
+                   "ALC_ALL_DEVICES_SPECIFIER terminator rev");
+    expectDevDelta(c, capO, oStr(nullptr, 0x310), {"DtTermC"},
+                   "ALC_CAPTURE_DEVICE_SPECIFIER terminator orig");
+    expectDevDelta(c, capR, rStr(nullptr, 0x310), {"DtTermC"},
+                   "ALC_CAPTURE_DEVICE_SPECIFIER terminator rev");
 }
 
 // Batch39: alc_null_probe rev kini menambah ke alcAllDevicesList
@@ -2542,10 +2643,18 @@ DT_TEST(libalc, alc1_null_probe_list,
     AlcGetStringFn oStr, rStr;
     if (!c.pair("alc_null_probe", oProbe, rProbe)) return;
     if (!c.pair("alcGetString", oStr, rStr)) return;
+    auto preO = devEntries(oStr(nullptr, 0x1013));
+    auto preR = devEntries(rStr(nullptr, 0x1013));
     oProbe(1); rProbe(1); // bukan playback: no-op
+    expectDevDelta(c, preO, oStr(nullptr, 0x1013), {},
+                   "device list after alc_null_probe(1) orig");
+    expectDevDelta(c, preR, rStr(nullptr, 0x1013), {},
+                   "device list after alc_null_probe(1) rev");
     oProbe(0); rProbe(0); // playback: "No Output"
-    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
-                  "device list after alc_null_probe(0)");
+    expectDevDelta(c, preO, oStr(nullptr, 0x1013), {"No Output"},
+                   "device list after alc_null_probe(0) orig");
+    expectDevDelta(c, preR, rStr(nullptr, 0x1013), {"No Output"},
+                   "device list after alc_null_probe(0) rev");
 }
 
 // =====================================================================
@@ -2847,6 +2956,7 @@ DT_TEST(libalc, alc1_pause_opensles,
     using PauseFn = void (*)(void*, u8);
     PauseFn oPause, rPause;
     if (!c.pair("PauseOpenSLES", oPause, rPause)) return;
+    quietLog(c); // jalur error al_print: LogFile null = abort
     // ExtraData: player +0x18, buffer +0x20, bufSize +0x28.
     auto run = [&](u8 pause, int failGet, int failSet, const char* what) {
         SlRec recO, recR;
@@ -3107,12 +3217,23 @@ void maskReverbPtrs(unsigned char* s) {
     for (size_t o : offs) at<void*>(s, o) = nullptr;
 }
 void expectReverbEq(dt::Ctx& c, void* o, void* r, const char* what) {
-    std::vector<unsigned char> a(kReverbSize), b(kReverbSize);
-    std::memcpy(a.data(), o, kReverbSize);
-    std::memcpy(b.data(), r, kReverbSize);
+    // Hanya header terdefinisi 0x2a0 yang dibandingkan:
+    // sesudahnya temp buffer VerbProcess (tak terinisialisasi
+    // di orig, memset nol di rev). Di dalam header, gain
+    // echo 0x240/0x268/0x26c/0x270 baru ditulis ReverbUpdate
+    // (tidak diklaim case ini); di orig isinya sisa heap
+    // (batch39 diff @580 orig=7f rev=00), bukan state create.
+    constexpr size_t kHeader = 0x2a0;
+    std::vector<unsigned char> a(kHeader), b(kHeader);
+    std::memcpy(a.data(), o, kHeader);
+    std::memcpy(b.data(), r, kHeader);
     maskReverbPtrs(a.data());
     maskReverbPtrs(b.data());
-    c.expectMem(a.data(), b.data(), kReverbSize, what);
+    for (size_t off : {0x240, 0x268, 0x26c, 0x270}) {
+        std::memset(a.data() + off, 0, 4);
+        std::memset(b.data() + off, 0, 4);
+    }
+    c.expectMem(a.data(), b.data(), kHeader, what);
 }
 } // namespace
 

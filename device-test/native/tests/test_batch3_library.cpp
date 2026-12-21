@@ -3167,11 +3167,11 @@ void case_batch3_nvos(dt::Ctx& c) {
                         what);
     };
     patch({"_Z17AND_KeyboardEventbiib"}, (void*)rec_keyboardEvent,
-          true, true, "got AND_KeyboardEvent");
-    patch({"_Z14AND_TouchEventiiii"}, (void*)rec_touchEvent, true,
-          true, "got AND_TouchEvent");
+          false, false, "got AND_KeyboardEvent");
+    patch({"_Z14AND_TouchEventiiii"}, (void*)rec_touchEvent, false,
+          false, "got AND_TouchEvent");
     patch({"_Z19OS_ApplicationEvent11OSEventTypePv"},
-          (void*)rec_appEvent, true, true, "got OS_ApplicationEvent");
+          (void*)rec_appEvent, false, false, "got OS_ApplicationEvent");
     patch({"_Z7NvFOpenPKcS0_bb"}, (void*)rec_nvFOpen, true, true,
           "got NvFOpen");
     patch({"_ZN7ZIPFile15FindFromStorageEPKcPPS_"},

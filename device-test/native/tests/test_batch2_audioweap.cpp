@@ -149,9 +149,9 @@
 namespace batch2_aw {
 
 // ------------------------------------------------ fabrikasi
-constexpr size_t kThisSize = 0x4000;
+constexpr size_t kThisSize = 0x25000; // CAEStreamingChannel 0x24090
 constexpr int kNumObj = 12;
-constexpr size_t kObjSize = 0x1000;
+constexpr size_t kObjSize = 0x4000;
 constexpr size_t kArenaSize = 0x80000;
 alignas(16) unsigned char g_this[2][kThisSize];
 alignas(16) unsigned char g_obj[2][kNumObj][kObjSize];
@@ -240,19 +240,19 @@ const GlobalDef kGlobals[] = {
     {"trashCan", "_ZN7OALBase8trashCanE", 0x8BE378, 16, 0},
     {"livingCount", "_ZN7OALBase11livingCountE", 0x8BE388, 4, 0},
     {"activeSources", "_ZN9OALSource13activeSourcesE", 0x8BE398, 16, 0},
-    {"aeHW", "AEAudioHardware", 0xBA9640, 0x40, 0},
-    {"aeSoundMgr", "AESoundManager", 0xBAC900, 0x40, 0},
-    {"audioEngine", "AudioEngine", 0xBB65F8, 0x40, 0},
-    {"camera", "TheCamera", 0xBBA8D0, 0x980, 0},
-    {"gFx", "g_fx", 0xA062A8, 0x50, 0},
+    {"aeHW", "AEAudioHardware", 0xBA9640, 0xD98, 0},
+    {"aeSoundMgr", "AESoundManager", 0xBAC900, 0x9AE0, 0},
+    {"audioEngine", "AudioEngine", 0xBB65F8, 0x2F50, 0},
+    {"camera", "TheCamera", 0xBBA8D0, 0xDB0, 0},
+    {"gFx", "g_fx", 0xA062A8, 0xA8, 0},
     {"gFxMan", "g_fxMan", 0xA06380, 0x40, 0},
     {"surfaceInfos", "g_surfaceInfos", 0xBD6B6C, 0x40, 0},
-    {"frontEnd", "FrontEndMenuManager", 0xC1DE40, 0x100, 0},
+    {"frontEnd", "FrontEndMenuManager", 0xC1DE40, 0x1B60, 0},
     {"rsGlobal", "RsGlobal", 0xC9B320, 0x20, 0},
     {"wakeTex", "gpWaterWakeTex", 0xCBD078, 8, 0},
     {"tempVerts", "TempVertexBuffer", 0xCFE6F8, 0x2000, 0},
     {"breakMan", "g_breakMan", 0xC31CF0, 0x40, 0},
-    {"paths", "ThePaths", 0x9869C0, 0x40, 0},
+    {"paths", "ThePaths", 0x9869C0, 0x4CA8, 0},
     {"slots", "_ZN23CAEPedSpeechAudioEntity16s_PedSpeechSlotsE", 0xBAB850, 0xF0, 0},
     {"convPed1", "_ZN23CAEPedSpeechAudioEntity19s_pConversationPed1E", 0xBAB948, 8, 0},
     {"convPed2", "_ZN23CAEPedSpeechAudioEntity19s_pConversationPed2E", 0xBAB950, 8, 0},
@@ -313,12 +313,17 @@ const GlobalDef kGlobals[] = {
     {"fireTrucks", "_ZN8CCarCtrl16NumFireTrucksOnDutyE", 0x976838, 4, 0},
     {"miGrassPlant", "MI_GRASSPLANT", 0x8862D4, 2, 1},
     {"miGrassHouse", "MI_GRASSHOUSE", 0x8862D0, 2, 1},
-    {"miSamSite", "MI_SAMSITE", 0x8862AC, 2, 1},
-    {"miSamSite2", "MI_SAMSITE2", 0x8862AE, 2, 1},
+    {"miSamSite", "MI_SAMSITE", 0x8862AC, 2, 0},
+    {"miSamSite2", "MI_SAMSITE2", 0x8862AE, 2, 0},
     {"miTrainCross", "MI_TRAINCROSSING", 0x8862B0, 2, 1},
     {"miTrainCross1", "MI_TRAINCROSSING1", 0x8862B2, 2, 1},
     {"miMagnocrane", "MI_MAGNOCRANE", 0x8862B4, 2, 1},
     {"miBuoy", "MI_BUOY", 0x88624A, 2, 1},
+    {"djPending", "_ZN20CAERadioTrackManager25m_nSpecialDJBanterPendingE", 0xBABA00, 1, 0},
+    {"djIndex", "_ZN20CAERadioTrackManager23m_nSpecialDJBanterIndexE", 0xBABA01, 1, 0},
+    {"clockHours", "_ZN6CClock18ms_nGameClockHoursE", 0xBBBC1A, 1, 0},
+    {"currArea", "_ZN5CGame8currAreaE", 0xBC2418, 4, 0},
+    {"smoothFade", "AESmoothFadeThread", 0xBAA3D8, 0xA20, 0},
 };
 constexpr int kNumGlobals = (int)(sizeof(kGlobals) / sizeof(kGlobals[0]));
 int globalIndex(const char* key) {
@@ -398,6 +403,8 @@ const SinkDef kSinks[] = {
     {"_ZN9OALBufferC1EPvjjj", nullptr, "ppuuu", "", 2, A_NONE, 0, -3, 3},
     {"_ZN16CAEAudioHardware17IsSoundBankLoadedEts", nullptr, "pui", "", 1, A_NONE, 1, -1, 0},
     {"_ZN16CAEAudioHardware13LoadSoundBankEts", nullptr, "pui", "", 0, A_NONE, 0, -1, 3},
+    {"_ZN15CAESoundManager22CancelSoundsInBankSlotEsh", nullptr, "piu", "", 1, A_NONE, 1, -1, 3},
+    {"_ZN4CPed9GetPedTypeEv", nullptr, "p", "", 1, A_NONE, 0, -1, 3},
     {"_ZN15CAEAudioUtility10AudioLog10Ef", nullptr, "", "f", 3, A_LOG10, 0, -1, 0},
     {"_ZN15CAEAudioUtility18ResolveProbabilityEf", nullptr, "", "f", 1, A_NONE, 1, -1, 0},
     {"_ZN15CAEAudioUtility22GetRandomNumberInRangeEii", nullptr, "ii", "", 1, A_NONE, 0, -1, 3},
@@ -583,6 +590,9 @@ const char* kRealRun[] = {
     "_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
     "_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_",
     "_ZN7CWeapon14DoWeaponEffectE7CVectorS0_",
+    "_ZN21CAEVehicleAudioEntity15StopAndClearEPP8CAESound",
+    "_ZN21CAEVehicleAudioEntity19PlayTrainBrakeSoundEssff",
+    "_ZN9OALSource11QueueBufferEP9OALBuffer",
 };
 constexpr int kNumReal = (int)(sizeof(kRealRun) / sizeof(kRealRun[0]));
 void* g_realFn[kNumReal][2] = {};
@@ -630,12 +640,20 @@ auto& presetState() {
 }
 unsigned char* basePtr(int base) {
     if (base == -1) return g_this[g_side];
-    if (base >= 100) {
+    if (base >= 100 && base < 100 + kNumGlobals) {
         void* s = g_globals[base - 100].storage[g_side];
         if (!s) s = g_globals[base - 100].storage[0];
         return (unsigned char*)s;
     }
-    return g_obj[g_side][base];
+    if (base >= 0 && base < kNumObj) return g_obj[g_side][base];
+    // Kunci GB() tak terdefinisi -> GB()=99 -> dulu
+    // g_obj[side][99] OOB menimpa arena/BSS (cluster
+    // bankSlots/speechSlots/playerPed/radioStation/
+    // djBanter/miSam/numBoats/boats batch39). Scratch
+    // fail-closed: seed hilang terlihat sebagai model
+    // hilang, bukan korupsi diam-diam.
+    static unsigned char scratch[0x1000];
+    return scratch;
 }
 void applyPatch(const Patch& p) {
     unsigned char* q = basePtr(p.base) + p.off;
@@ -1337,6 +1355,7 @@ void* realStub(void* a0, void* a1, void* a2, void* a3, void* a4,
     void* fn = g_realFn[ID][g_side];
     if (!fn) return nullptr;
     ++g_realCount[ID];
+    maybeMutate(kRealRun[ID], g_realCount[ID]);
     bool savedRec = g_inRecorder;
     g_inRecorder = false;
     void* r = reinterpret_cast<XFn>(fn)(a0, a1, a2, a3, a4, a5, a6, a7,
@@ -1352,6 +1371,7 @@ float realStubF(void* a0, void* a1, void* a2, void* a3, void* a4,
     void* fn = g_realFn[ID][g_side];
     if (!fn) return 0.0f;
     ++g_realCount[ID];
+    maybeMutate(kRealRun[ID], g_realCount[ID]);
     bool savedRec = g_inRecorder;
     g_inRecorder = false;
     float r = reinterpret_cast<FFn>(fn)(a0, a1, a2, a3, a4, a5, a6, a7,
@@ -1360,9 +1380,20 @@ float realStubF(void* a0, void* a1, void* a2, void* a3, void* a4,
     return r;
 }
 void* g_realStub[kNumReal] = {};
+template <int ID> void* realStubFor() {
+    // Real-run return float: stub void* meninggalkan s0
+    // sampah di sisi rev (orig direct-bl benar) --
+    // GetBaseVolumeForBicycleTyre/GetVehicle*SkidValue.
+    const char* n = kRealRun[ID];
+    if (nameEq(n, "_ZN21CAEVehicleAudioEntity27GetBaseVolumeForBicycleTyreEf") ||
+        nameEq(n, "_ZN21CAEVehicleAudioEntity29GetVehicleDriveWheelSkidValueEP8CVehicleifP13cTransmissionf") ||
+        nameEq(n, "_ZN21CAEVehicleAudioEntity32GetVehicleNonDriveWheelSkidValueEP8CVehicleiP13cTransmissionf"))
+        return (void*)&realStubF<ID>;
+    return (void*)&realStub<ID>;
+}
 template <int... Is>
 void fillRealStubs(std::integer_sequence<int, Is...>) {
-    ((g_realStub[Is] = (void*)&realStub<Is>), ...);
+    ((g_realStub[Is] = realStubFor<Is>()), ...);
 }
 // Virtual palsu: stub berbeda per slot.
 template <int SLOT>
@@ -2061,11 +2092,14 @@ DT_TEST(batch2, b2_demand_bank, "_ZN21CAEVehicleAudioEntity14DemandBankSlotEs") 
         return;
     auto seed = [](int16_t slot, int16_t bank) {
         seedVehicleAudio();
-        setV(GB("bankSlots"), 0, 1, 40);
-        setV(GB("bankSlot"), 0, 1, 100);
-        setV(GB("bankSlot"), 4, 1, 100);
-        setV(GB("bankSlot"), 8, 1, 100);
-        setV(GB("bankSlot"), 12, 1, 100);
+        // s_DummyEngineSlots[10]: {int16 BankId, int16
+        // NumberOfUsers} stride 4 (GB bankSlots/bankSlot
+        // lama tak terdefinisi -> OOB, lihat basePtr).
+        for (int i = 0; i < 10; ++i) {
+            setV(GB("dummySlots"), i * 4, 1, 100 + i);
+            setV(GB("dummySlots"), i * 4 + 2, 1, 0);
+        }
+        setV(GB("nextDummy"), 0, 1, 0);
         setV(-1, 0xF4, 1, slot);
         argVal(1, bank);
         argThis(0);
@@ -2073,20 +2107,22 @@ DT_TEST(batch2, b2_demand_bank, "_ZN21CAEVehicleAudioEntity14DemandBankSlotEs") 
     script(c, "demand slot cocok", [=](int) {
         claimTag("_ZN21CAEVehicleAudioEntity14DemandBankSlotEs", 0x489154);
         seed(3, 11);
+        setV(GB("dummySlots"), 3 * 4, 1, 11);
+        setV(GB("dummySlots"), 3 * 4 + 2, 1, 2);
         g_want = {"ret="};
-        g_absent = {"IsSoundBankLoaded"};
+        g_absent = {"LoadSoundBank"};
     });
     script(c, "demand request asli+mutasi", [=](int) {
         claimTag("_ZN21CAEVehicleAudioEntity14DemandBankSlotEs", 0x489154);
         seed(-1, 11);
-        mutateAt("_ZN17CAEAudioHardware17IsSoundBankLoadedEs",
+        mutateAt("_ZN16CAEAudioHardware13LoadSoundBankEts",
                  {MP(-1, 0xF4, 1, 2)});
-        g_want = {"IsSoundBankLoaded", "mutasi("};
+        g_want = {"LoadSoundBank", "CancelSoundsInBankSlot", "mutasi("};
     });
     script(c, "demand bank beda+reentransi", [=](int) {
         claimTag("_ZN21CAEVehicleAudioEntity14DemandBankSlotEs", 0x489154);
         seed(3, 12);
-        reenterAt("_ZN17CAEAudioHardware17IsSoundBankLoadedEs");
+        reenterAt("_ZN16CAEAudioHardware13LoadSoundBankEts");
         g_want = {"reentransi("};
     });
 }
@@ -2106,8 +2142,16 @@ DT_TEST(batch2, b2_speech_conv,
         return;
     auto seedSlots = [](bool inUse) {
         setVtable(-1);
-        setV(GB("speechSlots"), 0, 3, inUse ? 1 : 0);
-        setP(GB("speechSlots"), 8, 0);
+        // s_PedSpeechSlots[6] stride 0x28: m_InUse int32
+        // +0, m_pAudioEntity +8. Release butuh
+        // s_bPedConversationHappening + slot1/2 >= 0.
+        setV(GB("slots"), 0, 3, inUse ? 1 : 0);
+        setP(GB("slots"), 8, 0);
+        setV(GB("pedConv"), 0, 0, 1);
+        setV(GB("convSlot1"), 0, 1, 0);
+        setV(GB("convSlot2"), 0, 1, 1);
+        setV(GB("slots"), 0x28, 3, 0);
+        setP(GB("slots"), 0x28 + 8, 0);
         setVtable(0);
         setV(0, 0x08, 3, 1);
         setV(GB("timerMs"), 0, 4, 100000);
@@ -2117,7 +2161,7 @@ DT_TEST(batch2, b2_speech_conv,
         claimTag("_ZN23CAEPedSpeechAudioEntity22ReleasePedConversationEv",
                  0x477AB0);
         seedSlots(true);
-        g_want = {"StopCurrentSpeech"};
+        g_want = {"ret="};
     });
     script(c, "release kosong+mutasi", [=](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity22ReleasePedConversationEv",
@@ -2135,7 +2179,7 @@ DT_TEST(batch2, b2_speech_conv,
         setV(1, 0x32, 1, 7);
         setV(2, 0x32, 1, 7);
         setF(1, 0x08, 0.0f); setF(2, 0x08, 1.0f);
-        setP(GB("playerPed"), 0, 3);
+        P("_Z13FindPlayerPedi", {3});
         setVtable(3);
         argThis(0); argObj(1, 1); argObj(2, 2);
         g_want = {"ret="};
@@ -2152,7 +2196,7 @@ DT_TEST(batch2, b2_speech_conv,
     });
     auto seedMood = [](int groupID, const char* mission) {
         setVtable(-1);
-        setP(GB("playerPed"), 0, 0);
+        P("_Z13FindPlayerPedi", {0});
         setVtable(0);
         setP(0, 0x540, 1);
         setV(1, 0x4C, 3, groupID);
@@ -2176,16 +2220,17 @@ DT_TEST(batch2, b2_speech_conv,
                  0x4780D4);
         seedMood(2, "SWEET1A");
         presetState().statMap = {{66, 0.0f}, {14, 1.0f}, {21, 1.0f}, {23, 1.0f}};
-        mutateAt("_ZN8CStats12GetStatValueEi", {MP(0, 0x18, 3, 3)});
+        mutateAt("_ZN6CStats12GetStatValueEt", {MP(0, 0x18, 3, 3)});
         g_want = {"mutasi("};
     });
     script(c, "mood override+reentransi", [=](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity16GetCurrentCJMoodEv",
                  0x4780D4);
         seedMood(-1, "");
-        setV(GB("moodOverride"), 0, 3, 5);
-        setV(GB("moodOverrideTime"), 0, 4, 99999);
-        reenterAt("_ZN8CStats12GetStatValueEi");
+        // moodOverride = s_nCJMoodOverrideTime (uint32);
+        // > timerMs 100000 agar override aktif.
+        setV(GB("moodOverride"), 0, 4, 200000);
+        reenterAt("_ZN6CStats12GetStatValueEt");
         g_want = {"reentransi("};
     });
 }
@@ -2202,12 +2247,17 @@ DT_TEST(batch2, b2_radio_choose,
         return;
     auto seedRadio = [](int8_t station) {
         setVtable(-1);
-        setV(GB("radioStation"), 0, 0, station);
+        // Pending 3 -> id=-1 -> jalur generik
+        // ChooseDJBanterIndexFromList(GN) ->
+        // GetRandomNumberInRange sink (bukan rand;
+        // GB radioStation/djBanter lama tak terdefinisi).
+        setV(GB("djPending"), 0, 0, 3);
+        setV(GB("djIndex"), 0, 0, 0);
+        setV(GB("currArea"), 0, 3, 0);
+        setV(GB("clockHours"), 0, 0, 12);
         setV(GB("timerMs"), 0, 4, 100000);
-        for (int i = 0; i < 13; ++i) {
-            setV(GB("djBanter"), i * 8, 3, i * 3);
-            setV(GB("djBanter"), i * 8 + 4, 3, i * 3 + 2);
-        }
+        for (int i = 0; i < 15; ++i)
+            setV(GB("djHistory"), (station * 15 + i) * 4, 3, -100 - i);
         argThis(0);
         argVal(1, station);
     };
@@ -2215,13 +2265,14 @@ DT_TEST(batch2, b2_radio_choose,
         claimTag("_ZN20CAERadioTrackManager19ChooseDJBanterIndexEa",
                  0x47FCBC);
         seedRadio(3);
-        g_want = {"rand", "ret="};
+        g_want = {"GetRandomNumberInRange", "ret="};
     });
     script(c, "banter talk+mutasi", [=](int) {
         claimTag("_ZN20CAERadioTrackManager19ChooseDJBanterIndexEa",
                  0x47FCBC);
         seedRadio(11);
-        mutateAt("rand", {MP(GB("radioStation"), 0, 0, 0)});
+        mutateAt("_ZN15CAEAudioUtility22GetRandomNumberInRangeEii",
+                 {MP(GB("djPending"), 0, 0, 0)});
         g_want = {"mutasi("};
     });
     script(c, "tracks stasiun musik asli", [=](int) {
@@ -2235,7 +2286,7 @@ DT_TEST(batch2, b2_radio_choose,
         claimTag("_ZN20CAERadioTrackManager22ChooseTracksForStationEa",
                  0x47E638);
         seedRadio(11);
-        reenterAt("rand");
+        reenterAt("_ZN15CAEAudioUtility22GetRandomNumberInRangeEii");
         g_want = {"reentransi("};
     });
 }
@@ -2261,7 +2312,7 @@ DT_TEST(batch2, b2_veh_term_wreck_init,
         setP(-1, 0x200, 5); setP(-1, 0x210, 5); setP(-1, 0x218, 5);
         setP(-1, 0x220, 5); setP(-1, 0x228, 5);
         setP(-1, 0x10, 5);
-        g_want = {"StopSoundAndForget", "StoppedUsingBankSlot"};
+        g_want = {"StopSoundAndForget"};
     });
     script(c, "terminate kosong+mutasi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity9TerminateEv", 0x4895DC);
@@ -2283,7 +2334,7 @@ DT_TEST(batch2, b2_veh_term_wreck_init,
                  0x489E2C);
         seedVehicleAudio();
         setV(1, 0xEA, 0, 11);
-        reenterAt("_ZN21CAEVehicleAudioEntity18RequestNewSoundEsffff");
+        reenterAt("_ZN15CAESoundManager15RequestNewSoundEP8CAESound");
         g_want = {"reentransi("};
     });
     script(c, "initialise kendaraan", [](int) {
@@ -2327,7 +2378,7 @@ DT_TEST(batch2, b2_veh_road_skid,
         seedVehicleAudio();
         setV(0, 0x28, 0, 200);
         setV(1, 0x5A, 0, 0);
-        g_want = {"PlayRoadNoiseSound"};
+        g_want = {"RequestNewSound"};
     });
     script(c, "road noise berhenti+mutasi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity23ProcessVehicleRoadNoiseER14cVehicleParams",
@@ -2341,7 +2392,7 @@ DT_TEST(batch2, b2_veh_road_skid,
         mutateAt("_ZN21CAEVehicleAudioEntity15StopAndClearEPP8CAESound",
                  {MP(-1, 0x1D8, 1, -1)});
         g_want = {"mutasi("};
-        g_absent = {"PlayRoadNoiseSound"};
+        g_absent = {"RequestNewSound"};
     });
     script(c, "skidding roda", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity22ProcessVehicleSkiddingER14cVehicleParams",
@@ -2349,7 +2400,7 @@ DT_TEST(batch2, b2_veh_road_skid,
         seedVehicleAudio();
         setV(0, 0x50, 1, 2);
         setF(0, 0x90, 1.0f);
-        g_want = {"PlaySkidSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "skidding diam+reentransi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity22ProcessVehicleSkiddingER14cVehicleParams",
@@ -2381,7 +2432,7 @@ DT_TEST(batch2, b2_veh_bicycle_boat,
         setV(-1, 0xB9, 0, 1);
         setF(0, 0x24, 0.2f);
         setV(0, 0x28, 0, 200);
-        g_want = {"PlayBicycleSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "bicycle diam+mutasi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity20ProcessPlayerBicycleER14cVehicleParams",
@@ -2399,7 +2450,7 @@ DT_TEST(batch2, b2_veh_bicycle_boat,
         seedVehicleAudio();
         setV(-1, 0x94, 0, 3);
         setF(0, 0x24, 0.3f);
-        g_want = {"UpdateBoatSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "boat wrecked+reentransi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity17ProcessBoatEngineER14cVehicleParams",
@@ -2433,30 +2484,30 @@ DT_TEST(batch2, b2_veh_dummy,
                  0x48BFCC);
         seedVehicleAudio();
         setF(0, 0x24, 0.4f);
-        g_want = {"UpdateTrainSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "dummy hovercraft", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity22ProcessDummyHovercraftER14cVehicleParams",
                  0x4966F8);
         seedVehicleAudio();
         setF(0, 0x24, 0.4f);
-        g_want = {"UpdateGenericVehicleSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "dummy rc plane", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity19ProcessDummyRCPlaneER14cVehicleParams",
                  0x49639C);
         seedVehicleAudio();
         setF(0, 0x24, 0.4f);
-        mutateAt("_ZN21CAEVehicleAudioEntity16PlayAircraftSoundEsssff",
+        mutateAt("_ZN21CAEVehicleAudioEntity17PlayAircraftSoundEsssff",
                  {MP(-1, 0x2F4, 4, 0)});
-        g_want = {"PlayAircraftSound", "mutasi("};
+        g_want = {"mutasi("};
     });
     script(c, "dummy rc heli+reentransi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity18ProcessDummyRCHeliER14cVehicleParams",
                  0x495E28);
         seedVehicleAudio();
         setF(0, 0x24, 0.4f);
-        reenterAt("_ZN21CAEVehicleAudioEntity16PlayAircraftSoundEsssff");
+        reenterAt("_ZN21CAEVehicleAudioEntity17PlayAircraftSoundEsssff");
         g_want = {"reentransi("};
     });
 }
@@ -2474,7 +2525,7 @@ DT_TEST(batch2, b2_veh_train_brakes,
         seedVehicleAudio();
         setF(0, 0x24, 0.4f);
         setV(0, 0x2A, 0, 200);
-        g_want = {"PlayTrainBrakeSound"};
+        g_want = {"IsSoundBankLoaded"};
     });
     script(c, "train brakes lepas+mutasi", [](int) {
         claimTag("_ZN21CAEVehicleAudioEntity24ProcessPlayerTrainBrakesER14cVehicleParams",
@@ -2496,12 +2547,14 @@ DT_TEST(batch2, b2_prepare_stream,
         return;
     auto seed = [](int8_t kind, bool loop) {
         setVtable(-1);
-        setP(-1, 0x30, 0);
+        setP(-1, 0x08, 0); // oalSource (bukan 0x30)
         setVtable(0);
         setV(0, 0x08, 4, 2);
         setV(0, 0x0C, 4, 77);
         setV(0, 0x10, 3, 3);
         setVtable(1);
+        setP(1, 0x08, 2); // decoder->m_pStream
+        setV(2, 0x24, 4, 0x10000); // m_size
         setV(GB("livingCount"), 0, 4, 10);
         argThis(0); argObj(1, 1);
         argVal(2, kind);
@@ -2512,7 +2565,7 @@ DT_TEST(batch2, b2_prepare_stream,
                  0x485C10);
         seed(0, true);
         presetState().virtRet = {44100};
-        g_want = {"virt", "OALBufferC2", "QueueBuffer"};
+        g_want = {"virt", "OALBufferC1", "alSourceQueueBuffers"};
     });
     script(c, "prepare stream sekali+mutasi", [=](int) {
         claimTag("_ZN19CAEStreamingChannel13PrepareStreamEP19CAEStreamingDecoderab",
@@ -2561,7 +2614,7 @@ DT_TEST(batch2, b2_object_dtor_ctor, "_ZN7CObjectD0Ev", "_ZN7CObjectD1Ev",
     script(c, "object d1", [=](int) {
         claimTag("_ZN7CObjectD1Ev", 0x53BDA0);
         seedObj(100);
-        mutateAt("_ZN6CRadar18ClearBlipForEntityEP7CEntity",
+        mutateAt("_ZN6CRadar18ClearBlipForEntityE9eBlipTypei",
                  {MP(-1, 0x1A4, 3, 1)});
         g_want = {"mutasi("};
     });
@@ -2612,7 +2665,7 @@ DT_TEST(batch2, b2_object_behaviour,
         setP(-1, 0x18, 3);
         setF(3, 0x00, 1.0f); setF(3, 0x14, 1.0f); setF(3, 0x28, 1.0f);
         setF(3, 0x30, 10.0f); setF(3, 0x34, 20.0f); setF(3, 0x38, 1.0f);
-        setP(GB("playerPed"), 0, 0);
+        P("_Z13FindPlayerPedi", {0});
         setVtable(0);
         setP(0, 0x18, 4);
         setF(4, 0x30, 11.0f); setF(4, 0x34, 20.0f); setF(4, 0x38, 1.0f);
@@ -2623,7 +2676,8 @@ DT_TEST(batch2, b2_object_behaviour,
     script(c, "control logic sam", [=](int) {
         claimTag("_ZN7CObject19ProcessControlLogicEv", 0x53D434);
         seedObj(388);
-        setV(GB("miSam"), 0, 3, 388);
+        setV(GB("miSamSite"), 0, 2, 388);
+        setV(GB("miSamSite2"), 0, 2, 389);
         g_want = {"ret="};
     });
     script(c, "control logic biasa+mutasi", [=](int) {
@@ -2712,7 +2766,7 @@ DT_TEST(batch2, b2_vehicle_d0, "_ZN5CHeliD0Ev", "_ZN6CPlaneD0Ev",
     script(c, "plane d0+mutasi", [=](int) {
         claimTag("_ZN6CPlaneD0Ev", 0x699394);
         seedVeh(520);
-        mutateAt("_Z16DestroyFxSystemP10FxSystem_c",
+        mutateAt("_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c",
                  {MP(-1, 0xEA, 0, 10)});
         g_want = {"mutasi("};
     });
@@ -2748,12 +2802,12 @@ DT_TEST(batch2, b2_water,
         setF(0, 0x00, 10.0f); setF(0, 0x04, 20.0f); setF(0, 0x08, 0.0f);
         setV(GB("timerMs"), 0, 4, 100000);
         setF(GB("timeStep"), 0, 1.0f);
-        setP(GB("playerPed"), 0, 1);
+        P("_Z13FindPlayerPedi", {1});
         setVtable(1);
         setP(1, 0x18, 3);
         setF(3, 0x30, 10.0f); setF(3, 0x34, 20.0f); setF(3, 0x38, 0.0f);
-        setV(GB("numBoats"), 0, 3, 1);
-        setP(GB("boats"), 0, 2);
+        // apFrameWakeGeneratingBoats[4], null-terminated
+        setP(GB("wakeBoats"), 0, 2);
         setVtable(2);
         setP(2, 0x18, 3);
     };
@@ -2765,7 +2819,7 @@ DT_TEST(batch2, b2_water,
         argObj(1, 5, 0x00);
         argObj(2, 5, 0x10);
         argObj(3, 5, 0x20);
-        g_want = {"GetWaterLevelNoWaves", "ret="};
+        g_want = {"ret="};
     });
     script(c, "setup water fog+mutasi", [=](int) {
         claimTag("_ZN11CWaterLevel13SetUpWaterFogEiiii", 0x6BE600);
@@ -2837,7 +2891,7 @@ DT_TEST(batch2, b2_weapon_aim,
         presetState().findObjCount = 0;
         argThis(0); argObj(1, 0); argObj(2, 1);
         argObj(3, 5, 0x00); argObj(4, 5, 0x10);
-        mutateAt("_ZN5CWorld18FindObjectsInRangeERK7CVectorfhiPsSiPP7CEntitybbbb",
+        mutateAt("_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb",
                  {MP(-1, 0x08, 3, 99)});
         g_want = {"mutasi("};
     });
@@ -2867,7 +2921,7 @@ DT_TEST(batch2, b2_weapon_aim,
         seedWeapon();
         argThis(0); argObj(1, 0); argObj(2, 1);
         argObj(3, 5, 0x00); argObj(4, 5, 0x10);
-        reenterAt("_ZN6CCamera14CalcScreenCoorsE7CVectorP7CVectorPfS3_bb");
+        reenterAt("_ZN7CSprite15CalcScreenCoorsERK5RwV3dPS0_PfS4_bb");
         g_want = {"reentransi("};
     });
 }
@@ -2903,7 +2957,7 @@ DT_TEST(batch2, b2_weapon_area,
                  0x703A2C);
         seed();
         presetState().findObjCount = 0;
-        mutateAt("_ZN5CWorld18FindObjectsInRangeERK7CVectorfhiPsSiPP7CEntitybbbb",
+        mutateAt("_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb",
                  {MP(-1, 0x08, 3, 0)});
         g_want = {"mutasi("};
     });

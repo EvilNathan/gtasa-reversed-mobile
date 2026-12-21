@@ -241,11 +241,24 @@ void poisonStackHeap() {
         if (q) { std::memset(q, 0xA5, n); std::free(q); }
     }
 }
-void seedPathFind(unsigned char* pf, unsigned char* scratch) {
+void seedPathFind(unsigned char* pf, unsigned char* scratch,
+                  bool adjSentinel = false) {
     unsigned char* nodes = scratch + 0x4000;
-    unsigned char* adj = scratch + 0x4200;
-    unsigned char* adjFlags = scratch + 0x4240;
-    unsigned char* adjDist = scratch + 0x4260;
+    // Targeted (batch40 triage): AddDynamicLinkBetween2Nodes_
+    // For1Node scans pAdjacentNodes[region] in steps of 12 for
+    // a Region==0xFFFF sentinel; the 8-entry table above has
+    // none, so the scan ran off the scratch buffer (crash in
+    // every mode). Relocate the tables and FF-fill 64 entries.
+    unsigned char* adj = scratch + (adjSentinel ? 0x4400 : 0x4200);
+    unsigned char* adjFlags =
+        scratch + (adjSentinel ? 0x4500 : 0x4240);
+    unsigned char* adjDist =
+        scratch + (adjSentinel ? 0x4540 : 0x4260);
+    if (adjSentinel) {
+        std::memset(adj, 0xFF, 64 * 4);
+        std::memset(adjFlags, 0, 64);
+        std::memset(adjDist, 0, 64);
+    }
     for (int i = 0; i < 8; ++i) {
         unsigned char* nd = nodes + i * 0x28;
         put<int16_t>(nd, 0x10, static_cast<int16_t>(80 + i * 8));
@@ -269,6 +282,22 @@ void seedPathFind(unsigned char* pf, unsigned char* scratch) {
     put<int32_t>(pf, 0x20E8 + 36 * 4, 4);
     put<int32_t>(pf, 0x2208 + 36 * 4, 4);
     put<int32_t>(pf, 0x2448 + 36 * 4, 8);
+    if (adjSentinel) {
+        // Interior region 64 shares the tables:
+        // SetOneAdjacentNodeForThisNode writes
+        // pAdjacentNodes[64 + interiorSlot][count] (null in
+        // the old seeding, crash in every mode).
+        put<void*>(pf, 0x1008 + 64 * 8, nodes);
+        put<void*>(pf, 0x1488 + 64 * 8, adj);
+        put<void*>(pf, 0x16C8 + 64 * 8, adjDist);
+        put<void*>(pf, 0x1908 + 64 * 8, adjFlags);
+        put<int32_t>(pf, 0x1FC8 + 64 * 4, 8);
+        put<int32_t>(pf, 0x2448 + 64 * 4, 8);
+        // OldAdjNodeIndex[36][*] = -1 so For1Node records the
+        // relocation in slot 0 instead of scanning zeroed slots.
+        for (int i = 0; i < 16; ++i)
+            put<int32_t>(pf, 0x2568 + 36 * 64 + i * 4, -1);
+    }
 }
 void recordCallback(const void* a, void* b) {
     if (g_cb.n < 16) {
@@ -806,6 +835,135 @@ const ZeroGlob kMode2Globs[] = {
     {"_ZN7CDarkel21InterruptedWeaponTypeE", 4},
 };
 
+// Batch40 triage (platform15 rerun 277/451 pass; 308 unique
+// symbols, 263 pass in >=1 mode, 45 never pass). Targeted
+// seeding below applies ONLY to those 45 in variant modes, so
+// passing cases cannot regress. Roots TERAMATI from the
+// reversed bodies: CStreaming list heads / ms_aInfoForModel
+// status unseeded (RequestModel AddToList on a null head,
+// LoadAllRequestedModels on null list ends), MessageIDString
+// is a null char* until init (strcmp in TriggerMessage),
+// adjacency sentinel missing (seedPathFind), CPedPath::
+// AddBlockade's aNodes arg passed as the 'C' callback
+// pointer, CConversationForPed::Clear entered as static
+// (hasThis=0) though it is a member, playback slot 16 quirk
+// (no bPlaybackGoingOn slot bound to the vehicle), and
+// manager globals (sectors/stats/population/entry-exit)
+// live in orig but BSS-zero in rev. Sizes TERAMATI via
+// nm -D -S on the locked libGTASA.so.
+const char* const kTargetSyms[] = {
+    "_ZN9CPathFind27AddDynamicLinkBetween2NodesE12CNodeAddressS0_",
+    "_ZN9CPathFind25FindNthNodeClosestToCoorsE7CVectorhfbbibbP12CNodeAddress",
+    "_ZN9CPathFind24GeneratePedCreationCoorsEffffffP7CVectorP12CNodeAddressS3_PfbP7CMatrix",
+    "_ZN9CPathFind21LoadSceneForPathNodesE7CVector",
+    "_ZN9CPathFind29MakeRequestForNodesToBeLoadedEffff",
+    "_ZN9CPathFind15UpdateStreamingEb",
+    "_ZN8CPedPath11AddBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector",
+    "_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc",
+    "_ZN8CPickups17PickedUpHorseShoeEv",
+    "_ZN8CPickups14PickedUpOysterEv",
+    "_ZN8CPickups41PlayerCanPickUpThisWeaponTypeAtThisMomentE11eWeaponType",
+    "_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti",
+    "_ZN9CShopping4InitEv",
+    "_ZN9CShopping19RestoreClothesStateEv",
+    "_ZN9CShopping18RestoreVehicleModsEv",
+    "_ZN7CGarage17CenterCarInGarageEP8CVehicle",
+    "_ZN7CGarage18IsEntityTouching3DEP7CEntity",
+    "_ZN8CGarages19GivePlayerDetonatorEv",
+    "_ZN14CConversations25DoneSettingUpConversationEb",
+    "_ZN19CConversationForPed5ClearEb",
+    "_ZN9CGangWars20CreateDefendingGroupEi",
+    "_ZN10CEntryExit23RequestObjectsInFrustumEv",
+    "_ZN10CEntryExit18TransitionFinishedEP4CPed",
+    "_ZN17CEntryExitManager17GotoNextEntryExitEv",
+    "_ZN17CEntryExitManager21GotoPreviousEntryExitEv",
+    "_ZN17CEntryExitManager6UpdateEv",
+    "_ZN10CGameLogic26ResetStuffUponResurrectionEv",
+    "_ZN10CGameLogic18RestorePedsWeaponsEP4CPed",
+    "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf",
+    "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf",
+    "_ZN10CGameLogic29StopPlayerMovingFromDirectionEi7CVector",
+    "_ZN11CRoadBlocks29CreateRoadBlockBetween2PointsE7CVectorS0_j",
+    "_ZN11CRoadBlocks18GenerateRoadBlocksEv",
+    "_ZN11CRoadBlocks4InitEv",
+    "_ZN9CSetPiece19TryToGenerateCopPedE9CVector2D",
+    "_ZN17CVehicleRecording20RequestRecordingFileEi",
+    "_ZN17CVehicleRecording22SkipForwardInRecordingEP8CVehiclef",
+    "_ZN17CVehicleRecording15SmoothRecordingEi",
+    "_ZN6CCarAI21AddAmbulanceOccupantsEP8CVehicle",
+    "_ZN6CCarAI21AddFiretruckOccupantsEP8CVehicle",
+    "_ZN7CRemote29GivePlayerRemoteControlledCarEfffft",
+    "_ZN7CRemote22TakeRemoteControlOfCarEP8CVehicle",
+    "_ZN14CStuckCarCheck20AttemptToWarpVehicleEP8CVehicleR7CVectorf",
+    "_Z13PhonePickUpCBP21CAnimBlendAssociationPv",
+    "_Z29SetOneAdjacentNodeForThisNodeiaiiiRi",
+};
+bool isTargeted(const char* sym) {
+    for (const char* s : kTargetSyms)
+        if (std::strcmp(s, sym) == 0) return true;
+    return false;
+}
+// Zeroed before each side (saved/restored) for targeted
+// entries only; seedTargeted() then writes the live values.
+const ZeroGlob kTargetGlobs[] = {
+    {"_ZN10CStreaming16ms_aInfoForModelE", 26316 * 0x14},
+    {"_ZN14CStreamingInfo13ms_pArrayBaseE", 8},
+    {"_ZN10CStreaming19ms_pStartLoadedListE", 8},
+    {"_ZN10CStreaming17ms_pEndLoadedListE", 8},
+    {"_ZN10CStreaming22ms_pStartRequestedListE", 8},
+    {"_ZN10CStreaming20ms_pEndRequestedListE", 8},
+    {"_ZN10CStreaming21ms_numModelsRequestedE", 4},
+    {"_ZN10CStreaming22ms_numPriorityRequestsE", 4},
+    {"_ZN10CStreaming13ms_memoryUsedE", 4},
+    {"_ZN10CStreaming10ms_channelE", 0x130},
+    {"_ZN10CStreaming19ms_bLoadingBigModelE", 1},
+    {"_ZN10CStreaming13ms_pedsLoadedE", 8 * 4},
+    {"_ZN10CStreaming16ms_numPedsLoadedE", 4},
+    {"_ZN6CWorld11ms_aSectorsE", 0x38400},
+    {"_ZN6CStats12StatTypesIntE", 0x37C},
+    {"_ZN6CStats14StatTypesFloatE", 0x148},
+    {"_ZN6CStats20TotalNumStatMessagesE", 4},
+    {"_ZN8CGarages15MessageIDStringE", 8},
+    {"_ZN8CGarages16MessageStartTimeE", 4},
+    {"_ZN8CGarages14MessageEndTimeE", 4},
+    {"_ZN8CGarages21MessageNumberInStringE", 4},
+    {"_ZN8CGarages22MessageNumberInString2E", 4},
+    {"_ZN12CCutsceneMgr21ms_cutsceneLoadStatusE", 4},
+    {"_ZN11CPopulation18m_TranslationArrayE", 0x18C},
+    {"_ZN11CPopulation11m_PedGroupsE", 0x95A},
+    {"_ZN11CPopulation17m_nNumPedsInGroupE", 0x72},
+    {"_ZN10CGameLogic16SavedWeaponSlotsE", 13 * 0x20},
+    {"_ZN10CEntryExit13ms_spawnPointE", 8},
+    {"_ZN10CEntryExit8ms_pDoorE", 8},
+    {"_ZN10CEntryExit11ms_bWarpingE", 1},
+    {"_ZN5CGame8currAreaE", 4},
+    {"_ZN17CEntryExitManager11mp_QuadTreeE", 8},
+    {"_ZN17CEntryExitManager12ms_bDisabledE", 1},
+    {"_ZN17CEntryExitManager17ms_exitEnterStateE", 4},
+    {"_ZN17CEntryExitManager17ms_entryExitStackE", 4 * 8},
+    {"_ZN17CEntryExitManager21ms_entryExitStackPosnE", 4},
+    {"_ZN17CEntryExitManager21ms_numVisibleEntitiesE", 4},
+    {"_ZN17CEntryExitManager14ms_oldAreaCodeE", 4},
+    {"_ZN17CEntryExitManager20ms_visibleEntityListE", 0x100},
+    {"_ZN14CConversations24m_bSettingUpConversationE", 1},
+    {"_ZN14CConversations27m_pSettingUpConversationPedE", 8},
+    {"_ZN14CConversations31m_SettingUpConversationNumNodesE", 4},
+    {"_ZN17CVehicleRecording19pVehicleForPlaybackE", 16 * 8},
+    {"_ZN17CVehicleRecording15pPlaybackBufferE", 16 * 8},
+    {"_ZN17CVehicleRecording13PlaybackIndexE", 16 * 4},
+    {"_ZN17CVehicleRecording18PlaybackBufferSizeE", 16 * 4},
+    {"_ZN17CVehicleRecording19PlaybackRunningTimeE", 16 * 4},
+    {"_ZN17CVehicleRecording13PlaybackSpeedE", 16 * 4},
+    {"_ZN17CVehicleRecording16bPlaybackGoingOnE", 16},
+    {"_ZN17CVehicleRecording15bPlaybackLoopedE", 16},
+    {"_ZN17CVehicleRecording15bPlaybackPausedE", 16},
+    {"_ZN17CVehicleRecording9bUseCarAIE", 16},
+    {"_ZN17CVehicleRecording11DisplayModeE", 16},
+    {"_ZN17CVehicleRecording22PlayBackStreamingIndexE", 16 * 4},
+    {"_ZN17CVehicleRecording14StreamingArrayE", 475 * 0x18},
+    {"_ZN17CVehicleRecording16NumPlayBackFilesE", 4},
+};
+
 void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     g_mode = mode;
     g_variant = mode >= 1;
@@ -814,6 +972,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                        size_t n; };
     SavedGlob savedGlobs[sizeof kZeroGlobs / sizeof kZeroGlobs[0]] = {};
     SavedGlob savedMode2[sizeof kMode2Globs / sizeof kMode2Globs[0]] = {};
+    SavedGlob savedTarget[sizeof kTargetGlobs /
+                          sizeof kTargetGlobs[0]] = {};
+    const bool targeted = variant && isTargeted(e.sym);
     void** svcMutex[2] = {};
     void* savedSvcMutex[2] = {};
     void** pEmpty[2] = {};
@@ -860,6 +1021,24 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 }
             }
         }
+        if (targeted) {
+            for (size_t i = 0;
+                 i < sizeof kTargetGlobs / sizeof kTargetGlobs[0];
+                 ++i) {
+                SavedGlob& g = savedTarget[i];
+                g.n = kTargetGlobs[i].n;
+                g.p[0] = c.orig<unsigned char*>(kTargetGlobs[i].sym);
+                g.p[1] = c.rev<unsigned char*>(kTargetGlobs[i].sym);
+                if (!g.p[0]) g.p[0] = g.p[1];
+                if (!g.p[1]) g.p[1] = g.p[0];
+                for (int side = 0; side < 2; ++side) {
+                    if (!g.p[side]) continue;
+                    g.saved[side] =
+                        static_cast<unsigned char*>(std::malloc(g.n));
+                    std::memcpy(g.saved[side], g.p[side], g.n);
+                }
+            }
+        }
         svcMutex[0] = c.orig<void**>("gameServiceMutex");
         svcMutex[1] = c.rev<void**>("gameServiceMutex");
         if (!svcMutex[0]) svcMutex[0] = svcMutex[1];
@@ -894,6 +1073,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (g_mode >= 2)
             for (auto& g : savedMode2)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        if (targeted)
+            for (auto& g : savedTarget)
+                if (g.p[side]) std::memset(g.p[side], 0, g.n);
         // AND_OnSignIn* lock gameServiceMutex (null until JNI
         // init): point both copies at a zeroed pthread mutex.
         std::memset(svcMutexStorage, 0, sizeof svcMutexStorage);
@@ -920,7 +1102,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         // null check (quirk TERAMATI rev); null widget crashed
         // all ten r19. Fake CWidgetList, m_nSelectedItem=-1
         // @0x120D8: empty-selection early-return lane.
-        if (g_mode >= 2) {
+        if (g_mode >= 2 || targeted) {
             // Model-info colModel + one sphere (garage /
             // clear-space sphere walks).
             unsigned char* cm = scratch + 0x3600;
@@ -947,6 +1129,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              i < sizeof kMode2Globs / sizeof kMode2Globs[0]; ++i)
             if (std::strcmp(kMode2Globs[i].sym, sym) == 0)
                 return savedMode2[i].p[side];
+        for (size_t i = 0;
+             i < sizeof kTargetGlobs / sizeof kTargetGlobs[0]; ++i)
+            if (std::strcmp(kTargetGlobs[i].sym, sym) == 0)
+                return savedTarget[i].p[side];
         return nullptr;
     };
     // _w seeding after Globals::install (which reseeds the
@@ -962,10 +1148,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (has("CPathFind") || has("SetOneAdjacentNode")) {
             if (e.hasThis) {
                 std::memset(self, 0, 0x5000);
-                seedPathFind(self, scratch);
+                seedPathFind(self, scratch, targeted);
             }
             if (unsigned char* tp = globPtr("_Z8ThePaths", side))
-                seedPathFind(tp, scratch);
+                seedPathFind(tp, scratch, targeted);
         }
         if (has("AddDynamicLinkBetween2Nodes")) {
             iargs[1] = 36;
@@ -1131,6 +1317,351 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                              0x57A + i * 2, -1);
         }
     };
+    // Batch40 targeted seeding (see kTargetSyms). Runs after
+    // seedMode2 in variant modes for the 45 never-pass
+    // symbols only; every global touched is in kTargetGlobs
+    // (saved/restored) or already saved by the variant path.
+    auto seedTargeted = [&](int side, uint64_t* iargs,
+                            float* fargs) {
+        if (!targeted) return;
+        unsigned char* scratch = g_scratch[side];
+        unsigned char* self = g_this[side];
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        // CStreaming: every model REQUESTED (RequestModel
+        // early-returns, RemoveModel just clears status),
+        // list heads are sentinels inside the array with
+        // end->prev == start so LoadAllRequestedModels sees
+        // an empty requested list; channels zeroed = idle.
+        if (unsigned char* info =
+                glob("_ZN10CStreaming16ms_aInfoForModelE")) {
+            for (int i = 0; i < 26316; ++i) {
+                unsigned char* en = info + i * 0x14;
+                put<int16_t>(en, 0, -1);
+                put<int16_t>(en, 2, -1);
+                put<int16_t>(en, 4, -1);
+                en[0x10] = 2; // STREAMING_STATUS_REQUESTED
+            }
+            put<int16_t>(info + 26314 * 0x14, 0, 26315);
+            put<int16_t>(info + 26315 * 0x14, 2, 26314);
+            put<int16_t>(info + 26312 * 0x14, 0, 26313);
+            put<int16_t>(info + 26313 * 0x14, 2, 26312);
+            if (unsigned char* pp =
+                    glob("_ZN14CStreamingInfo13ms_pArrayBaseE"))
+                put<void*>(pp, 0, info);
+            struct Head { const char* sym; int idx; };
+            for (Head h : {Head{"_ZN10CStreaming19ms_pStartLoadedListE", 26312},
+                           Head{"_ZN10CStreaming17ms_pEndLoadedListE", 26313},
+                           Head{"_ZN10CStreaming22ms_pStartRequestedListE", 26314},
+                           Head{"_ZN10CStreaming20ms_pEndRequestedListE", 26315}})
+                if (unsigned char* pp = glob(h.sym))
+                    put<void*>(pp, 0, info + h.idx * 0x14);
+        }
+        // Weapon-info table (zeroed by kZeroGlobs): model 400
+        // for types 0/1, slot 0 for detonator type 40, and
+        // the can-pick-up flag bit for PlayerCanPickUp.
+        if (unsigned char* wi = glob("_Z11aWeaponInfo")) {
+            for (int t : {0, 1}) {
+                put<int32_t>(wi, t * 0x70 + 0x0C, 400);
+                put<int32_t>(wi, t * 0x70 + 0x10, -1);
+                wi[t * 0x70 + 0x18] |= 0x02;
+            }
+            put<int32_t>(wi, 40 * 0x70 + 0x14, 0);
+        }
+        // Model-info pointers for cop/barrier/remote models.
+        if (modelPtrs[side]) {
+            unsigned char* mi = scratch + 0x3400;
+            for (int i = 256; i < 1024; ++i)
+                modelPtrs[side][i] = mi;
+            // Col-model box lanes all 2.0 (bound-box reads).
+            unsigned char* cm = scratch + 0x3600;
+            for (int off = 0; off < 0x30; off += 4)
+                if (off != 0x24)
+                    put<float>(cm, off, 2.0f);
+            put<float>(cm, 0x24, 1.0f);
+        }
+        // Player ped: standing, wanted + clothes bound.
+        unsigned char* ped = g_glob.playerPed[side];
+        ped[0x584] |= 0x01; // bIsStanding
+        ped[0x5EF] = 0xFF;  // no special col model
+        std::memset(scratch + 0x5800, 0, 0x400); // wanted
+        std::memset(scratch + 0x5C00, 0, 0x400); // clothes
+        if (unsigned char* pd = get<unsigned char*>(ped, 0x540)) {
+            put<void*>(pd, 0, scratch + 0x5800);
+            put<void*>(pd, 8, scratch + 0x5C00);
+        }
+        // MessageIDString: null char* in BSS; point at "".
+        scratch[0x6000] = 0;
+        if (unsigned char* pp =
+                glob("_ZN8CGarages15MessageIDStringE"))
+            put<void*>(pp, 0, scratch + 0x6000);
+        // Collectable totals so luck/message lanes are finite.
+        if (unsigned char* st = glob("_ZN6CStats12StatTypesIntE")) {
+            put<int32_t>(st, (242 - 120) * 4, 50);
+            put<int32_t>(st, (244 - 120) * 4, 50);
+        }
+        // PathFind family in variant mode (no _w case for
+        // several): identical seeded region in this+ThePaths.
+        if (has("CPathFind") || has("SetOneAdjacentNode") ||
+            has("CreateDefendingGroup") ||
+            has("GivePlayerRemoteControlledCar")) {
+            if (e.hasThis) {
+                std::memset(self, 0, 0x5000);
+                seedPathFind(self, scratch, true);
+            }
+            if (unsigned char* tp = glob("_Z8ThePaths"))
+                seedPathFind(tp, scratch, true);
+        }
+        if (has("AddDynamicLinkBetween2Nodes")) {
+            iargs[1] = 36;
+            iargs[2] = 36 | (1 << 16);
+        }
+        if (has("SetOneAdjacentNodeForThisNode")) {
+            iargs[0] = 36; iargs[1] = 0; iargs[2] = 36;
+            iargs[3] = 1; iargs[4] = 0;
+            put<int32_t>(g_args[side][5], 0, 0);
+        }
+        if (has("FindNthNodeClosestToCoors")) {
+            iargs[1] = 1; // ped nodes
+            iargs[2] = 0; iargs[3] = 0;
+            iargs[4] = 2; // nth
+            iargs[5] = 0; iargs[6] = 0;
+            fargs[3] = 1000.0f; // maxDist over seeded nodes
+            // pResult is pat index 8: past g_args[8] (above).
+            std::memset(scratch + 0x6B00, 0, 0x10);
+            iargs[7] = reinterpret_cast<uint64_t>(
+                scratch + 0x6B00);
+        }
+        if (has("GeneratePedCreationCoorsE")) {
+            // x,y at the seeded nodes, dist covering them;
+            // identity matrix so the visibility lane runs.
+            fargs[0] = 10.0f; fargs[1] = 20.0f;
+            fargs[2] = 0.0f; fargs[3] = 100.0f;
+            fargs[4] = 0.0f; fargs[5] = 200.0f;
+            // g_args has only 8 buffers; pointer args at
+            // pat indices 8/9/11 overflowed into the other
+            // side's buffers (TERAMATI -Warray-bounds).
+            // Rebind pTo/pDist/pMatrix to scratch lanes.
+            std::memset(scratch + 0x6A80, 0, 0x80);
+            seedMatrix(scratch + 0x6A00);
+            iargs[3] = reinterpret_cast<uint64_t>(
+                scratch + 0x6A80); // pTo
+            iargs[4] = reinterpret_cast<uint64_t>(
+                scratch + 0x6A90); // pDist
+            iargs[6] = reinterpret_cast<uint64_t>(
+                scratch + 0x6A00); // pMatrix
+        }
+        if (has("MakeRequestForNodesToBeLoaded")) {
+            fargs[0] = -100.0f; fargs[1] = 100.0f;
+            fargs[2] = -100.0f; fargs[3] = 100.0f;
+        }
+        if (has("CPathFind15UpdateStreaming"))
+            iargs[1] = 1; // bForce
+        if (has("AddBlockade")) {
+            // 'C' kind passed &recordCallback as aNodes;
+            // bind the real node-grid buffer instead.
+            std::memset(g_args[side][1], 0, 0x1000);
+            iargs[1] = reinterpret_cast<uint64_t>(
+                g_args[side][1]);
+            put<float>(g_args[side][2], 0, 0.0f);
+            put<float>(g_args[side][2], 4, 0.0f);
+            put<float>(g_args[side][2], 8, 3.0f);
+            g_args[side][0][0x5EF] = 0xFF;
+        }
+        if (has("GenerateNewOne_WeaponType")) {
+            // Far from the zeroed camera: no pickup object
+            // is created, slot allocation still runs.
+            fargs[0] = 1000.0f; fargs[1] = 1000.0f;
+            fargs[2] = 3.0f;
+            iargs[2] = 2; // pickup type != PICKUP_NONE
+        }
+        if (has("GiveUsAPickUpObject")) {
+            // Cutscene lane: storeObject(nullptr) + return.
+            if (unsigned char* pp = glob(
+                    "_ZN12CCutsceneMgr21ms_cutsceneLoadStatusE"))
+                put<int32_t>(pp, 0, 2);
+            std::memset(self, 0, 0x100);
+            put<int16_t>(self, 0x1C, 400);
+        }
+        if (has("RestoreVehicleMods")) {
+            for (int i = 0; i < 15; ++i)
+                put<int16_t>(ped, 0x57A + i * 2, -1);
+            put<void*>(ped, 0x708, ped); // player vehicle
+        }
+        if (has("CenterCarInGarage") ||
+            has("IsEntityTouching3D")) {
+            // Empty pools: no other car/ped touches.
+            for (int i = 0; i < 4; ++i)
+                g_glob.poolFlags[side][0] = 0x80;
+            g_args[side][0][0x5EF] = 0xFF;
+        }
+        if (has("DoneSettingUpConversation")) {
+            if (unsigned char* pp = glob(
+                    "_ZN14CConversations27m_pSettingUpConversationPedE"))
+                put<void*>(pp, 0, ped);
+            if (unsigned char* pp = glob(
+                    "_ZN14CConversations31m_SettingUpConversationNumNodesE"))
+                put<int32_t>(pp, 0, 1);
+            if (unsigned char* tn = glob(
+                    "_ZN14CConversations12m_aTempNodesE")) {
+                std::strcpy(reinterpret_cast<char*>(tn), "test");
+                tn[8] = 0;  // m_NameNodeYes ""
+                tn[16] = 0; // m_NameNodeNo ""
+            }
+        }
+        if (has("CConversationForPed5Clear")) {
+            std::memset(self, 0, 0x100);
+            put<int32_t>(self, 0, 0);  // m_FirstNode
+            put<int32_t>(self, 4, 0);  // m_CurrentNode
+            put<void*>(self, 8, ped);  // m_pPed
+            if (unsigned char* nodes = glob(
+                    "_ZN14CConversations8m_aNodesE")) {
+                std::strcpy(reinterpret_cast<char*>(nodes),
+                            "test");
+                put<int16_t>(nodes, 8, -1);
+                put<int16_t>(nodes, 0xA, -1);
+            }
+        }
+        // Entry-exit spawn point + this layout.
+        if (has("CEntryExit")) {
+            unsigned char* sp = scratch + 0x6E00;
+            std::memset(sp, 0, 0x40);
+            std::strcpy(reinterpret_cast<char*>(sp), "test");
+            put<float>(sp, 0x20, 10.0f);
+            put<float>(sp, 0x24, 20.0f);
+            put<float>(sp, 0x28, 3.0f);
+            put<uint16_t>(sp, 0x30, 0x4000);
+            if (unsigned char* pp =
+                    glob("_ZN10CEntryExit13ms_spawnPointE"))
+                put<void*>(pp, 0, sp);
+            if (e.hasThis && !has("CEntryExitManager")) {
+                std::memset(self, 0, 0x100);
+                std::memcpy(self, sp, 0x40);
+            }
+            if (has("TransitionFinished")) {
+                // 0x2000 flag: commonTail returns true
+                // before the camera/streaming tail.
+                put<uint16_t>(self, 0x30, 0x6000);
+                put<uint16_t>(sp, 0x30, 0x6000);
+                put<void*>(g_args[side][0], 0x708, nullptr);
+                if (unsigned char* pd = get<unsigned char*>(
+                        g_args[side][0], 0x540)) {
+                    put<void*>(pd, 0, scratch + 0x5800);
+                    put<void*>(pd, 8, scratch + 0x5C00);
+                }
+            }
+        }
+        if (has("GotoNextEntryExit") ||
+            has("GotoPreviousEntryExit") ||
+            has("CEntryExitManager6Update")) {
+            // Pool: 4 slots, 1..3 occupied + linked to slot
+            // 0; quadtree node zeroed (depth 0, no items).
+            unsigned char* pool = scratch + 0x6200;
+            unsigned char* flags = scratch + 0x6240;
+            unsigned char* objs = scratch + 0x6280;
+            std::memset(pool, 0, 0x20);
+            std::memset(objs, 0, 4 * 0x40);
+            flags[0] = 0x80;
+            flags[1] = flags[2] = flags[3] = 0;
+            put<void*>(pool, 0, objs);
+            put<void*>(pool, 8, flags);
+            put<int32_t>(pool, 0x10, 4);
+            for (int i = 1; i < 4; ++i) {
+                unsigned char* ee = objs + i * 0x40;
+                std::strcpy(reinterpret_cast<char*>(ee),
+                            "test");
+                put<uint16_t>(ee, 0x30, 0x4004); // enabled|link
+                put<void*>(ee, 0x38, objs);
+            }
+            std::strcpy(reinterpret_cast<char*>(objs), "test");
+            put<uint16_t>(objs, 0x30, 0x4000);
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager17mp_poolEntryExitsE"))
+                put<void*>(pp, 0, pool);
+            std::memset(scratch + 0x6040, 0, 0x100);
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager11mp_QuadTreeE"))
+                put<void*>(pp, 0, scratch + 0x6040);
+        }
+        if (has("CreateRoadBlockBetween2Points")) {
+            // 0.1 apart: barrier lane, zero barriers fit.
+            fargs[0] = 0.0f; fargs[1] = 0.0f; fargs[2] = 3.0f;
+            fargs[3] = 0.1f; fargs[4] = 0.0f; fargs[5] = 3.0f;
+            iargs[0] = 0;
+        }
+        if (has("CVehicleRecording")) {
+            // Playback state bound to the vehicle arg so
+            // FindPlaybackSlot returns 0, not the slot-16
+            // out-of-bounds quirk lane.
+            unsigned char* frame = scratch + 0x4800;
+            seedMatrix(frame);
+            auto setPtrs = [&](const char* sym, void* v) {
+                if (unsigned char* pp = glob(sym))
+                    for (int i = 0; i < 16; ++i)
+                        put<void*>(pp, i * 8, v);
+            };
+            auto setInts = [&](const char* sym, int32_t v) {
+                if (unsigned char* pp = glob(sym))
+                    for (int i = 0; i < 16; ++i)
+                        put<int32_t>(pp, i * 4, v);
+            };
+            setPtrs("_ZN17CVehicleRecording15pPlaybackBufferE",
+                    frame);
+            setPtrs("_ZN17CVehicleRecording19pVehicleForPlaybackE",
+                    g_args[side][0]);
+            setInts("_ZN17CVehicleRecording18PlaybackBufferSizeE",
+                    0x100);
+            if (unsigned char* pp = glob(
+                    "_ZN17CVehicleRecording16bPlaybackGoingOnE"))
+                pp[0] = 1;
+            if (unsigned char* sa = glob(
+                    "_ZN17CVehicleRecording14StreamingArrayE")) {
+                put<void*>(sa, 8, frame);
+                put<int32_t>(sa, 0x10, 0x100);
+            }
+            if (has("SmoothRecording") ||
+                has("RequestRecordingFile"))
+                iargs[0] = 0;
+        }
+        if (has("AddAmbulanceOccupants") ||
+            has("AddFiretruckOccupants")) {
+            // Driver + passenger already seated: SetUpDriver
+            // / SetupPassenger return them without pool
+            // allocation.
+            unsigned char* drv = scratch + 0x6400;
+            unsigned char* pas = scratch + 0x6800;
+            for (unsigned char* p : {drv, pas}) {
+                std::memset(p, 0, 0x400);
+                put<void*>(p, 0, g_vtable);
+                put<void*>(p, 0x18, scratch + 0x1000);
+                put<int16_t>(p, 0x32, 400);
+                p[0x5A] = 3;
+                p[0x5EF] = 0xFF;
+                std::memset(scratch + 0x6C00, 0, 0x200);
+                put<void*>(p, 0x538, scratch + 0x6C00);
+                put<void*>(p, 0x540, scratch + 0x5C00);
+            }
+            put<void*>(g_args[side][0], 0x5A0, drv);
+            for (int i = 0; i < 8; ++i)
+                put<void*>(g_args[side][0], 0x5A8 + i * 8, pas);
+        }
+        if (has("GivePlayerRemoteControlledCar"))
+            iargs[4] = 400; // automobile model
+        if (has("TakeRemoteControlOfCar") ||
+            has("AttemptToWarpVehicle"))
+            g_args[side][0][0x5EF] = 0xFF;
+        if (has("PhonePickUpCB")) {
+            // Phone arg: no messages, quiet state. (The
+            // pCallBackPed local is not seedable via dlsym;
+            // see triage report.)
+            std::memset(g_args[side][1], 0, 0x100);
+            put<float>(g_args[side][0], 0x10, 0.0f);
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -1197,6 +1728,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             seedVariantGlobals(side);
             g_glob.install(c, side, iter);
             seedMode2(side, iargs, fargs);
+            seedTargeted(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -1306,6 +1838,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         }
     }
     if (variant) {
+        for (auto& g : savedTarget) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
         for (auto& g : savedMode2) {
             for (int side = 0; side < 2; ++side) {
                 if (g.p[side] && g.saved[side])
@@ -1465,7 +2004,7 @@ const Entry kEntries[] = {
     {"_ZN14CConversations21SetUpConversationNodeEPcS0_S0_iii", "SSSIII", 0, 0, 0, 4}, // CConversations::SetUpConversationNode(char*, char*, char*, int, int, int)
     {"_ZN14CConversations26StartSettingUpConversationEP4CPed", "E", 0, 0, 0, 4}, // CConversations::StartSettingUpConversation(CPed*)
     {"_ZN14CConversations6UpdateEv", "", 0, 0, 0, 4}, // CConversations::Update()
-    {"_ZN19CConversationForPed5ClearEb", "i", 0, 0, 0, 4}, // CConversationForPed::Clear(bool)
+    {"_ZN19CConversationForPed5ClearEb", "i", 1, 0, 0, 4}, // CConversationForPed::Clear(bool) (member, not static: batch40)
     {"_ZN19CConversationForPed33IsPlayerInPositionForConversationEb", "i", 1, 1, 0, 4}, // CConversationForPed::IsPlayerInPositionForConversation(bool)
     {"_ZN19CConversationForPed6UpdateEv", "", 1, 0, 0, 4}, // CConversationForPed::Update()
     {"_ZN17CConversationNode5ClearEv", "", 1, 0, 0, 4}, // CConversationNode::Clear()

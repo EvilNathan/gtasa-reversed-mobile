@@ -712,10 +712,10 @@ bool CWeapon::Fire(CEntity* owner, CVector* origin, CVector* muzzle,
                    CVector* altPos) {
     CPed* pedOwner = IsPed(owner) ? reinterpret_cast<CPed*>(owner)
                                   : nullptr;
-    CWeaponInfoLayout* info =
-        Info(m_eWeaponType,
-             pedOwner ? ext_PedGetWeaponSkill(pedOwner, m_eWeaponType)
-                      : int8(1));
+    // TERAMATI batch40 A/B: orig Fire memanggil
+    // GetWeaponInfo(type, 1) tanpa GetWeaponSkill PLT
+    // (log @1 Info(22,1), rev lama Skill dulu).
+    CWeaponInfoLayout* info = Info(m_eWeaponType, int8(1));
     CVector localOrigin;
     if (!origin) {
         // Quirk: origin and muzzle both become matrix*(0,0,0.6).

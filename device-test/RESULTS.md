@@ -547,3 +547,26 @@ batch4 0/34 crash 32, batch_coremath 1 pass/6 fail crash 0
 1 baris gabung di tengah (0 pass, dibuang dari apply).
 Apply veto 6 file: raised=13, verified 14.401 -> 14.414/18.265
 (78,92%). Hasil ~/workspace/gtasa-results/2026-12-21-batch40/.
+
+## 2026-12-21 batch42 fix + rerun
+
+6 worker slice paralel (batch2/3, batch4/audio, save, platform15,
+coremath/libalc, inventaris) + opencode muse-ember-1.1-free timeout
+600s tanpa output (bridge tetap belum terbukti). Fix besar: stubFor
+batch4 terbalik (akar crash massal), seed audioweap batch2 korup,
+invokeRaw batch_audio geser, swap argumen IPL FileLoader diluruskan,
+PcSave PopulateSlotInfo terbalik, pensiun 103 varian save superseded,
+seeding targeted platform15 45 simbol never-pass, ptrTag/hashNorm
+coremath, delta device-list libalc. APK cases=16259 signer 4027eaca.
+Rerun SM-A5560 8 grup: batch_coremath 1/7, libalc 9/13,
+batch_audio 24/37, batch4 0 pass/25 fail/9 crash (crash 32->9),
+batch2 1 pass/26 fail/2 crash, batch3 0/32/20/1 timeout,
+platform15 303 pass/142 crash/6 fail, save_wave15 309/151/35.
+Apply veto 8 file: raised=82, verified 14.414 -> 14.496/18.265
+(79,37%); game 12.880, library 1.616. Vetoed 62.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch42/.
+Ledger regen dari lib samptest saat ini (ab39a4ce); docs/TARGET.md
+tidak diubah. Host ctest penuh tidak selesai (build lambat,
+dihentikan demi jendela ADB); TU slice lulus syntax/compile NDK.
+Inventaris: sisa 3.851, 99,2% terklaim, plafon 18.236;
+device-test/proposals/batch42-inventory/INVENTORY.md.

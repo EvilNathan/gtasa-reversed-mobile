@@ -411,10 +411,10 @@ static void LoadTextureFromDDSData(unsigned int target, int faceIndex,
                          static_cast<unsigned int>(image->componentFormat),
                          image->data[index]);
         }
-        // TERAMATI quirk: mip dims are (dim>>1)+1, not max(1,dim>>1)
-        // (256->129, 2->2 stuck).
-        width = (width != 1) ? (width >> 1) + 1 : 1;
-        height = (height != 1) ? (height >> 1) + 1 : 1;
+        // TERAMATI log batch40 trio tex mips: level1 orig
+        // w=32 h=16 dari 64x32 = plain >>1, bukan (dim>>1)+1.
+        width = (width > 1) ? (width >> 1) : 1;
+        height = (height > 1) ? (height >> 1) : 1;
     }
     // 9985 = GL_LINEAR_MIPMAP_NEAREST, 9729 = GL_LINEAR,
     // 33071 = GL_CLAMP_TO_EDGE (float constants in .rodata)

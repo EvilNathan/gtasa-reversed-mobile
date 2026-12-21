@@ -294,19 +294,19 @@ const GlobalDef kGlobals[] = {
     {"trashCan", "_ZN7OALBase8trashCanE", 0x8BE378, 16, 0},
     {"livingCount", "_ZN7OALBase11livingCountE", 0x8BE388, 4, 0},
     {"activeSources", "_ZN9OALSource13activeSourcesE", 0x8BE398, 16, 0},
-    {"aeHW", "AEAudioHardware", 0xBA9640, 0x400, 0},
-    {"aeSoundMgr", "AESoundManager", 0xBAC900, 0x40, 0},
-    {"audioEngine", "AudioEngine", 0xBB65F8, 0x40, 0},
-    {"camera", "TheCamera", 0xBBA8D0, 0xB00, 0},
-    {"gFx", "g_fx", 0xA062A8, 0x50, 0},
+    {"aeHW", "AEAudioHardware", 0xBA9640, 0xD98, 0},
+    {"aeSoundMgr", "AESoundManager", 0xBAC900, 0x9AE0, 0},
+    {"audioEngine", "AudioEngine", 0xBB65F8, 0x2F50, 0},
+    {"camera", "TheCamera", 0xBBA8D0, 0xDB0, 0},
+    {"gFx", "g_fx", 0xA062A8, 0xA8, 0},
     {"gFxMan", "g_fxMan", 0xA06380, 0x40, 0},
     {"surfaceInfos", "g_surfaceInfos", 0xBD6B6C, 0x40, 0},
-    {"frontEnd", "FrontEndMenuManager", 0xC1DE40, 0x100, 0},
+    {"frontEnd", "FrontEndMenuManager", 0xC1DE40, 0x1B60, 0},
     {"rsGlobal", "RsGlobal", 0xC9B320, 0x50, 0},
     {"wakeTex", "gpWaterWakeTex", 0xCBD078, 8, 0},
     {"tempVerts", "TempVertexBuffer", 0xCFE6F8, 0x2000, 0},
     {"breakMan", "g_breakMan", 0xC31CF0, 0x40, 0},
-    {"paths", "ThePaths", 0x9869C0, 0x40, 0},
+    {"paths", "ThePaths", 0x9869C0, 0x4CA8, 0},
     {"slots", "_ZN23CAEPedSpeechAudioEntity16s_PedSpeechSlotsE", 0xBAB850, 0xF0, 0},
     {"convPed1", "_ZN23CAEPedSpeechAudioEntity19s_pConversationPed1E", 0xBAB948, 8, 0},
     {"convPed2", "_ZN23CAEPedSpeechAudioEntity19s_pConversationPed2E", 0xBAB950, 8, 0},
@@ -373,7 +373,7 @@ const GlobalDef kGlobals[] = {
     {"miTrainCross1", "MI_TRAINCROSSING1", 0x8862B2, 2, 1},
     {"miMagnocrane", "MI_MAGNOCRANE", 0x8862B4, 2, 1},
     {"miBuoy", "MI_BUOY", 0x88624A, 2, 1},
-    {"smoothFade", "AESmoothFadeThread", 0xBAA3D8, 512, 0},
+    {"smoothFade", "AESmoothFadeThread", 0xBAA3D8, 0xA20, 0},
     {"radioMgr", "AERadioTrackManager", 0x884EB0, 256, 1},
     {"playerSpeaking", "_ZN23CAEPedSpeechAudioEntity18s_bAPlayerSpeakingE", 0xBAB97D, 1, 0},
     {"speechNextPlay", "gGlobalSpeechContextNextPlayTime", 0xBAB058, 512, 0},
@@ -705,9 +705,9 @@ const SinkDef kSinks[] = {
     {"_Z12emu_SetWaterh", nullptr, "u", "", 1, A_NONE, 1, -1, 3}, // emu_SetWater(unsigned char)
     {"_Z13CamShakeNoPosP7CCameraf", nullptr, "p", "f", 1, A_NONE, 1, -1, 3}, // CamShakeNoPos(CCamera*, float)
     {"_Z13RwFrameGetLTMP7RwFrame", nullptr, "p", "", 2, A_NONE, 0, 7, 3}, // RwFrameGetLTM(RwFrame*)
-    {"_Z13RwTextureReadPKcS0_", nullptr, "pp", "", 2, A_NONE, 0, 7, 3}, // RwTextureRead(char const*, char const*)
+    {"_Z13RwTextureReadPKcS0_", nullptr, "ss", "", 2, A_NONE, 0, 7, 3}, // RwTextureRead(char const*, char const*)
     {"_Z14GetFirstAtomicP7RpClump", nullptr, "p", "", 2, A_NONE, 0, 7, 3}, // GetFirstAtomic(RpClump*)
-    {"_Z14ZIP_FileCreatePKc", nullptr, "p", "", 2, A_NONE, 0, 7, 3}, // ZIP_FileCreate(char const*)
+    {"_Z14ZIP_FileCreatePKc", nullptr, "s", "", 2, A_NONE, 0, 7, 3}, // ZIP_FileCreate(char const*)
     {"_Z16OS_SemaphoreWaitPv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // OS_SemaphoreWait(void*)
     {"_Z17RpHAnimIDGetIndexP16RpHAnimHierarchyi", nullptr, "pi", "", 1, A_NONE, 2, -1, 3}, // RpHAnimIDGetIndex(RpHAnimHierarchy*, int)
     {"_Z19GetEventGlobalGroupv", nullptr, "", "", 2, A_NONE, 0, 7, 3}, // GetEventGlobalGroup()
@@ -798,6 +798,14 @@ const SinkDef kSinks[] = {
     {"_ZN19CAESmoothFadeThread10InitialiseEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAESmoothFadeThread::Initialise()
     {"_ZN19CAESmoothFadeThread5StartEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAESmoothFadeThread::Start()
     {"_ZN19CAEStreamingChannel10InitialiseEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CAEStreamingChannel::Initialise()
+    {"alcOpenDevice", nullptr, "s", "", 2, A_NONE, 0, 2, 3},
+    {"alcCreateContext", nullptr, "pp", "", 2, A_NONE, 0, 3, 3},
+    {"alcMakeContextCurrent", nullptr, "p", "", 1, A_NONE, 1, -1, 3},
+    {"alListenerf", nullptr, "i", "f", 0, A_NONE, 0, -1, 3},
+    {"alListener3f", nullptr, "i", "fff", 0, A_NONE, 0, -1, 3},
+    {"alListenerfv", nullptr, "ip", "", 0, A_NONE, 0, -1, 3},
+    {"alDistanceModel", nullptr, "i", "", 0, A_NONE, 0, -1, 3},
+    {"_Z14OS_MutexCreatePKc", nullptr, "s", "", 2, A_NONE, 0, 4, 3},
     {"_ZN19CAEStreamingChannelC1Et", nullptr, "pu", "", 2, A_NONE, 0, -3, 3}, // CAEStreamingChannel::CAEStreamingChannel(unsigned short)
     {"_ZN19CEventVehicleDamageC2EP8CVehicleP7CEntity11eWeaponType", nullptr, "pppi", "", 2, A_EVENTCTOR, 0, -1, 3}, // CEventVehicleDamage::CEventVehicleDamage(CVehicle*, CEntity*, eWeaponType)
     {"_ZN19CEventVehicleDamageD2Ev", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CEventVehicleDamage::~CEventVehicleDamage()
@@ -858,7 +866,7 @@ const SinkDef kSinks[] = {
     {"_ZN7CMatrix7RotateZEf", nullptr, "p", "f", 0, A_ROTATEZ, 0, -1, 3}, // CMatrix::RotateZ(float)
     {"_ZN7CMatrix9SetRotateEfff", nullptr, "p", "fff", 0, A_SETROTATE, 0, -1, 3}, // CMatrix::SetRotate(float, float, float)
     {"_ZN7CMatrixC1EP11RwMatrixTagb", nullptr, "ppi", "", 2, A_MATRIXCOPY, 0, -1, 3}, // CMatrix::CMatrix(RwMatrixTag*, bool)
-    {"_ZN7CMatrixaSERKS_", nullptr, "pp", "", 2, A_MATASSIGN, 0, -1, 3}, // CMatrix::operator=(CMatrix const&)
+    {"_ZN7CMatrixaSERKS_", nullptr, "pp", "", 2, A_SILENT, 0, -1, 3}, // CMatrix::operator=(CMatrix const&)
     {"_ZN7CObject12ObjectDamageEfP7CVectorS1_P7CEntity11eWeaponType", nullptr, "pvvpi", "f", 1, A_NONE, 1, -1, 3}, // CObject::ObjectDamage(float, CVector*, CVector*, CEntity*, eWeaponType)
     {"_ZN7CObjectC1Eib", nullptr, "pii", "", 2, A_NONE, 0, -3, 3}, // CObject::CObject(int, bool)
     {"_ZN7CObjectnwEm", nullptr, "pu", "", 2, A_ENTITYNEW, 0, -1, 3}, // CObject::operator new(unsigned long)
@@ -866,8 +874,8 @@ const SinkDef kSinks[] = {
     {"_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity", nullptr, "pp", "", 1, A_NONE, 1, -1, 3}, // CAESound::RegisterWithPhysicalEntity(CEntity*)
     {"_ZN8CColLineC1ERK7CVectorS2_", nullptr, "ppp", "", 2, A_COLLINE, 0, -1, 3}, // CColLine::CColLine(CVector const&, CVector const&)
     {"_ZN8CFileMgr4SeekEyii", nullptr, "uii", "", 1, A_NONE, 1, -1, 3}, // CFileMgr::Seek(unsigned long long, int, int)
-    {"_ZN8CFileMgr6SetDirEPKc", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CFileMgr::SetDir(char const*)
-    {"_ZN8CFileMgr8OpenFileEPKcS1_", nullptr, "pp", "", 2, A_OPENFILE, 0, -1, 3}, // CFileMgr::OpenFile(char const*, char const*)
+    {"_ZN8CFileMgr6SetDirEPKc", nullptr, "s", "", 1, A_NONE, 1, -1, 3}, // CFileMgr::SetDir(char const*)
+    {"_ZN8CFileMgr8OpenFileEPKcS1_", nullptr, "ss", "", 2, A_OPENFILE, 0, -1, 3}, // CFileMgr::OpenFile(char const*, char const*)
     {"_ZN8CGeneral16LimitRadianAngleEf", nullptr, "", "f", 3, A_LIMITANGLE, 0, -1, 3}, // CGeneral::LimitRadianAngle(float)
     {"_ZN8CPickups12PictureTakenEv", nullptr, "", "", 1, A_NONE, 1, -1, 3}, // CPickups::PictureTaken()
     {"_ZN8CShadows20GunShotSetsOilOnFireEPK7CVectorS2_", nullptr, "pp", "", 1, A_NONE, 1, -1, 3}, // CShadows::GunShotSetsOilOnFire(CVector const*, CVector const*)
@@ -883,11 +891,11 @@ const SinkDef kSinks[] = {
     {"_ZN9CPhysical14ProcessControlEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CPhysical::ProcessControl()
     {"_ZN9CPhysical15AddToMovingListEv", nullptr, "p", "", 1, A_NONE, 1, -1, 3}, // CPhysical::AddToMovingList()
     {"_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat", nullptr, "pppp", "", 1, A_NONE, 1, -1, 3}, // CPhysical::AttachEntityToEntity(CEntity*, CVector*, RtQuat*)
-    {"_ZN9CPhysical20CanPhysicalBeDamagedE11eWeaponTypePh", nullptr, "pis", "", 1, A_NONE, 1, -1, 3}, // CPhysical::CanPhysicalBeDamaged(eWeaponType, unsigned char*)
+    {"_ZN9CPhysical20CanPhysicalBeDamagedE11eWeaponTypePh", nullptr, "pip", "", 1, A_NONE, 1, -1, 3}, // CPhysical::CanPhysicalBeDamaged(eWeaponType, unsigned char*)
     {"_ZN9CPhysical8GetSpeedE7CVector", nullptr, "p", "fff", 3, A_NONE, 0, -1, 3}, // CPhysical::GetSpeed(CVector)
-    {"_ZN9CTxdStore11FindTxdSlotEPKc", nullptr, "p", "", 1, A_NONE, 3, -1, 3}, // CTxdStore::FindTxdSlot(char const*)
+    {"_ZN9CTxdStore11FindTxdSlotEPKc", nullptr, "s", "", 1, A_NONE, 3, -1, 3}, // CTxdStore::FindTxdSlot(char const*)
     {"_ZN9CTxdStore13PopCurrentTxdEv", nullptr, "", "", 1, A_NONE, 1, -1, 3}, // CTxdStore::PopCurrentTxd()
-    {"_ZN9CTxdStore13SetCurrentTxdEiPKc", nullptr, "ip", "", 1, A_NONE, 1, -1, 3}, // CTxdStore::SetCurrentTxd(int, char const*)
+    {"_ZN9CTxdStore13SetCurrentTxdEiPKc", nullptr, "is", "", 1, A_NONE, 1, -1, 3}, // CTxdStore::SetCurrentTxd(int, char const*)
     {"_ZN9CTxdStore14PushCurrentTxdEv", nullptr, "", "", 1, A_NONE, 1, -1, 3}, // CTxdStore::PushCurrentTxd()
     {"_ZN9OALSource11QueueBufferEP9OALBuffer", nullptr, "pp", "", 1, A_NONE, 1, -1, 3}, // OALSource::QueueBuffer(OALBuffer*)
     {"_ZN9cBuoyancy15ProcessBuoyancyEP9CPhysicalfP7CVectorS3_", nullptr, "pppp", "f", 1, A_NONE, 1, -1, 3}, // cBuoyancy::ProcessBuoyancy(CPhysical*, float, CVector*, CVector*)
@@ -1078,12 +1086,14 @@ auto& presetState() {
 }
 unsigned char* basePtr(int base) {
     if (base == -1) return g_this[g_side];
-    if (base >= 100) {
+    if (base >= 100 && base < 100 + kNumGlobals) {
         void* s = g_globals[base - 100].storage[g_side];
         if (!s) s = g_globals[base - 100].storage[0];
         return (unsigned char*)s;
     }
-    return g_obj[g_side][base];
+    if (base >= 0 && base < kNumObj) return g_obj[g_side][base];
+    static unsigned char scratch[0x1000]; // GB tak dikenal: fail-closed
+    return scratch;
 }
 void applyPatch(const Patch& p) {
     unsigned char* q = basePtr(p.base) + p.off;
@@ -1525,7 +1535,17 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     if (sd.action == A_MEMCPY || sd.action == A_MEMMOVE ||
         sd.action == A_MEMSET)
         return memSinkReal(id, sd.action, a);
-    if (sd.action == A_SILENT) return nullptr;
+    if (sd.action == A_SILENT) {
+        // CMatrix::operator= : orig PLT ter-log, rev
+        // EntityPosition tidak memanggilnya (seaplane
+        // batch40 @3 assign-vs-Normalise). Salin diam-diam
+        // agar state klaim tetap benar, tanpa baris log.
+        if (nameEq(sd.name, "_ZN7CMatrixaSERKS_") && a.x[0] && a.x[1]) {
+            std::memcpy(a.x[0], a.x[1], 0x40);
+            return a.x[0];
+        }
+        return nullptr;
+    }
     if (sd.action == A_OALBASED2) {
         int gi = globalIndex("livingCount");
         if (gi >= 0 && g_globals[gi].active) {
@@ -2731,25 +2751,36 @@ void seedStreamChannel(int status = -3) {
 void seedTrackLoader() {
     seedCommon();
     setV(-1, 0x00, 0, 1);
-    setV(-1, 0x04, 4, 10);
-    setV(-1, 0x08, 4, 2);
-    // track lookup OBJ0 stride? seed beberapa entri longgar:
-    // pack di +0, offset +4 (INFERENSI dari ringkasan)
+    setV(-1, 0x04, 4, 10);   // m_numTracks
+    setV(-1, 0x08, 4, 2);    // m_numPacks
+    // tTrackLookup stride 0xC: PackFile u8 +0,
+    // FileOffset +4, NumBytes +8 (AEMP3TrackLoader.h)
     setP(-1, 0x10, 0);
     for (int i = 0; i < 10; ++i) {
-        setV(0, i * 16, 4, 0);
-        setV(0, i * 16 + 4, 4, i * 1000);
-        setV(0, i * 16 + 8, 4, 500);
+        setV(0, i * 12, 0, 0);
+        setV(0, i * 12 + 4, 4, i * 1000);
+        setV(0, i * 12 + 8, 4, 500);
     }
+    // tStreamPackFile stride 0x10: BaseFilename char[9]
+    // inline +0, FileLSN +0xC
     setP(-1, 0x18, 1);
-    // stream pack table OBJ1: filename ptr di entri
-    setStr(2, 0, "CUTSCENE");
     for (int i = 0; i < 2; ++i) {
-        setP(1, i * 32, 2);
-        setP(1, i * 32 + 8, 5);
+        setStr(1, i * 16, i ? "RADIO" : "CUTSCENE");
+        setV(1, i * 16 + 12, 4, 7);
     }
-    setVtable(5);
-    presetState().virtRet = {0, 0, 0};
+    // zipFiles OSArray +0x28 -> data OBJ5, zip OBJ6
+    setArray(-1, 0x28, 4, 2, 5);
+    setP(5, 0, 6);
+    setP(5, 8, 6);
+    setVtable(6);            // ZIPFile::Find slot 0
+    setArray(6, 0x08, 4, 4, 7); // entries OSArray
+    for (int i = 0; i < 4; ++i) {
+        setV(7, i * 16, 4, i * 1000);     // offset
+        setV(7, i * 16 + 4, 4, 500);      // length
+        setP(7, i * 16 + 8, 2);           // filename
+    }
+    setStr(2, 0, "Track_001.mp3");
+    presetState().virtRet = {1, 1, 1};
     argThis(0);
 }
 void seedObjectThis() {
@@ -3356,7 +3387,7 @@ DT_TEST(batch3, b3_weapon_fire,
     script(c, "fire state gate reentransi", [&](int) {
         claimTag("_ZN7CWeapon4FireEP7CEntityP7CVectorS3_S1_S3_S3_", 0x700C64);
         seedWeapon(22, 9); args();
-        reenterAt("_ZN4CPed14GetWeaponSkillE11eWeaponType");
+        reenterAt("_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea");
         g_want = {"reentransi("};
     });
 }

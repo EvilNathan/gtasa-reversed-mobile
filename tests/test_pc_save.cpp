@@ -404,14 +404,16 @@ int main() {
         CGenericGameStorage::ms_SlotSaveDate[i][0] = 'y';
     }
     AddSaveFile("GTASAsf1.b", 1004, "HELLO"); // slot 0: valid
-    // slot 1: missing + corrupt check fails -> FEC_SLC insert
-    g_checkCorrupt[1] = false;
-    // slot 2: top line is the empty marker -> stays empty, but
-    // CheckDataNotCorrupt passes so no insert
+    // Orig 0x5D4674: CheckDataNotCorrupt hanya untuk slot
+    // valid (ms_Slots[i]==0); slot 0 korup -> FEC_SLC insert
+    // menimpa nama slot 0. Slot kosong/invalid tidak dicek.
+    g_checkCorrupt[0] = false;
+    g_checkCorrupt[1] = false; // slot 1 missing: tidak dicek
+    // slot 2: top line is the empty marker -> stays empty
     AddSaveFile("GTASAsf3.b", 1004, "");
     std::memcpy(g_files["GTASAsf3.b"].data.data() + 5 + 4,
                 "THIS FILE IS NOT VALID YET", 26);
-    // slot 3: version 1 -> stays empty, corrupt check fails
+    // slot 3: version 1 -> stays empty, tidak dicek korup
     AddSaveFile("GTASAsf4.b", 1001, "OLD");
     g_checkCorrupt[3] = false;
     helper.PopulateSlotInfo();
@@ -420,23 +422,22 @@ int main() {
     CHECK(g_lastSetDir.empty());
     CHECK(g_seekOffset == 5 && g_seekWhence == 0);
     CHECK(CGenericGameStorage::ms_Slots[0] == 0);
-    CHECK(std::memcmp(CGenericGameStorage::ms_SlotFileName[0],
-                      g_textGetBuffer, 0x30) == 0);
-    CHECK(CGenericGameStorage::ms_SlotFileName[0][24] == 0);
+    // Nama valid tertimpa FEC_SLC insert (slot 0 korup).
+    CHECK(CGenericGameStorage::ms_SlotFileName[0][0] == 'E');
+    CHECK(CGenericGameStorage::ms_SlotFileName[0][1] == '1');
     CHECK(CGenericGameStorage::ms_Slots[1] == 1);
-    CHECK(CGenericGameStorage::ms_SlotFileName[1][0] == 'E');
-    CHECK(CGenericGameStorage::ms_SlotFileName[1][1] == '2');
+    CHECK(CGenericGameStorage::ms_SlotFileName[1][0] == 0);
     CHECK(CGenericGameStorage::ms_Slots[2] == 1);
     CHECK(CGenericGameStorage::ms_SlotFileName[2][0] == 0);
     CHECK(CGenericGameStorage::ms_Slots[3] == 1);
-    CHECK(CGenericGameStorage::ms_SlotFileName[3][1] == '4');
+    CHECK(CGenericGameStorage::ms_SlotFileName[3][0] == 0);
     for (int i = 4; i < 9; ++i) {
         CHECK(CGenericGameStorage::ms_Slots[i] == 1);
         CHECK(CGenericGameStorage::ms_SlotFileName[i][0] == 0);
     }
     for (int i = 0; i < 9; ++i)
         CHECK(CGenericGameStorage::ms_SlotSaveDate[i][0] == 0);
-    CHECK(g_insertNumber == 4); // last insert was slot 3
+    CHECK(g_insertNumber == 1); // only slot 0 inserted
     for (int v : g_insertRest)
         CHECK(v == -1);
     CHECK(g_textGetKey == "FEC_SLC");
