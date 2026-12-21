@@ -648,8 +648,12 @@ int32 StatsFindCriminalRatingNumber()
 // ---- misc game/platform ----
 int32 GetRandomNumberInRange(int32, int32)
     asm("_ZN15CAEAudioUtility22GetRandomNumberInRangeEii");
-void FxSetQuality(int32) asm("_ZN4Fx_c12SetFxQualityE11FxQuality_e");
-int32 FxGetQuality() asm("_ZN4Fx_c12GetFxQualityEv");
+// Fx_c members: implicit this=g_fx (batch55 _al ctor
+// log orig SetFxQuality(2) vs rev SetFxQuality(0):
+// the quality landed in the this register).
+void FxSetQuality(void*, int32)
+    asm("_ZN4Fx_c12SetFxQualityE11FxQuality_e");
+int32 FxGetQuality(void*) asm("_ZN4Fx_c12GetFxQualityEv");
 void* MemoryCalloc(unsigned long, unsigned long)
     asm("_ZN10CMemoryMgr6CallocEmm");
 void MemoryFree(void*) asm("_ZN10CMemoryMgr4FreeEPv");
@@ -740,7 +744,7 @@ CMenuManager::CMenuManager() {
     m_DeleteAllBoundControls = 0;
     m_DeleteAllNextDefine = 0;
     m_PrefsSubSystem = 0;
-    FxSetQuality(2);
+    FxSetQuality(gFxRaw, 2);
     m_PrefsLOD = 1.25f;
     msLodDistScaleRaw = 1.25f;
     m_PrefsResolutionDisp = m_PrefsResolution;
@@ -792,7 +796,7 @@ CMenuManager::CMenuManager() {
     AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
     AudioEngine.SetRadioAutoRetuneOnOff(
         FrontEndMenuManager.m_PrefsAutoRetune);
-    FxSetQuality(2);
+    FxSetQuality(gFxRaw, 2);
     m_PrefsLOD = 1.25f;
     msLodDistScaleRaw = 1.25f;
     m_PrefsResolutionDisp = m_PrefsResolution;
@@ -844,7 +848,7 @@ void CMenuManager::SetDefaultPreferences(int8 screen) {
         break;
     case 4:
     case 27:
-        FxSetQuality(2);
+        FxSetQuality(gFxRaw, 2);
         m_PrefsLOD = 1.25f;
         msLodDistScaleRaw = 1.25f;
         m_PrefsAntiAliasing = 1;
@@ -1379,7 +1383,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
             case 45: {
                 static const char* const kFx[4] = {"FED_FXL", "FED_FXM",
                                                    "FED_FXH", "FED_FXV"};
-                int32 quality = FxGetQuality();
+                int32 quality = FxGetQuality(gFxRaw);
                 if (quality >= 0 && quality <= 3)
                     rightText = TextGet(kFx[quality]);
                 break;
@@ -3491,15 +3495,15 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 dir, uint8) {
         return 1;
     }
     case 45: {
-        int32 quality = FxGetQuality();
+        int32 quality = FxGetQuality(gFxRaw);
         if (quality == 3)
-            FxSetQuality(0);
+            FxSetQuality(gFxRaw, 0);
         else if (quality == 2)
-            FxSetQuality(3);
+            FxSetQuality(gFxRaw, 3);
         else if (quality == 1)
-            FxSetQuality(2);
+            FxSetQuality(gFxRaw, 2);
         else if (quality == 0)
-            FxSetQuality(1);
+            FxSetQuality(gFxRaw, 1);
         MenuSaveSettings();
         return 1;
     }

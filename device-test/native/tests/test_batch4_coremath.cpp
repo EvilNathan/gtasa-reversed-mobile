@@ -4784,6 +4784,11 @@ void commonSeed() {
         g_virtSpec[i] = "p";
         Preset q; q.fab = 22; g_virtPreset[i] = {q};
     }
+    // batch56: Get2dEffectStore preset area nol fab22+0x1000
+    // (m_count@0=0, m_items@8): tanpa preset effect =
+    // &items[count vptr] asing -> Add2dEffect(F5,asing)
+    // crash kedua sisi (batch55 loaders).
+    pFab("CModelInfo::Get2dEffectStore", {{22, 0x1000}});
     pFab("_Z13FindPlayerPedi", {{15, 0}});
     // batch48: Add*Model ret pointer; tanpa preset
     // mi null -> crash Add2dEffect/InitModelInfo.
@@ -4850,75 +4855,367 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // (inline, m_nPedType fab15=0 -> true) lalu cabang
     // + titik crash beda. Badan asli membaca Players
     // fab19->pPed fab15 / pedType yang sama kedua sisi.
-    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,338,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,580,581,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
+    // batch56: sink 338 CPad::GetPad tidak dipatch: batch55
+    // logdiff@5 orig GetPad(0,F14) vs rev GetTaskClimb(null)
+    // -- rev meng-inline GetPad (array Pads), orig PLT.
+    // Badan asli mengembalikan &Pads[0] yang sama kedua sisi.
+    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,580,581,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 110, "cam")) return;
-    std::vector<Script> scripts0 = {{"cam utama", [] { commonSeed(); },
+                   sinkIds, 109, "cam")) return;
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"cam utama #0 CCam::Process", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #1 CCam::Process_FollowCar_SA", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowCar_SA", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowCar_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #2 CCam::Process_FollowPedWithMouse", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPedWithMouse", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPedWithMouse"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #3 CCam::Process_FollowPed_SA", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPed_SA", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPed_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #4 CCam::Process_M16_1stPerson", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_M16_1stPerson", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_M16_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #5 CCam::Process_Rocket", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Rocket", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Rocket"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #6 CCam::Process_AimWeapon", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_AimWeapon", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_AimWeapon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #7 CCam::Process_WheelCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float, float, float)>("CCam::Process_WheelCam", f[7], (void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_WheelCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #8 CCam::Process_1stPerson", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1stPerson", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #9 CCam::ProcessPedsDeadBaby", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::ProcessPedsDeadBaby", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessPedsDeadBaby"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #10 CCam::Process_Editor", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Editor", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Editor"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #11 CCam::Process_1rstPersonPedOnPC", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1rstPersonPedOnPC", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1rstPersonPedOnPC"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #12 CCam::ProcessArrestCamOne", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::ProcessArrestCamOne", f[12], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessArrestCamOne"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam utama #13 CCam::Process_FlyBy", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FlyBy", f[13], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process", "CALL CCam::Process_FollowCar_SA", "CALL CCam::Process_FollowPedWithMouse", "CALL CCam::Process_FollowPed_SA", "CALL CCam::Process_M16_1stPerson", "CALL CCam::Process_Rocket", "CALL CCam::Process_AimWeapon", "CALL CCam::Process_WheelCam", "CALL CCam::Process_1stPerson", "CALL CCam::ProcessPedsDeadBaby", "CALL CCam::Process_Editor", "CALL CCam::Process_1rstPersonPedOnPC", "CALL CCam::ProcessArrestCamOne", "CALL CCam::Process_FlyBy"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FlyBy"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 14, scripts0, "cam");
-    std::vector<Script> scripts1 = {{"cam varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"cam varian #0 CCam::Process", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #1 CCam::Process_FollowCar_SA", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowCar_SA", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f, false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowCar_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #2 CCam::Process_FollowPedWithMouse", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPedWithMouse", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPedWithMouse"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #3 CCam::Process_FollowPed_SA", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPed_SA", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f, false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPed_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #4 CCam::Process_M16_1stPerson", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_M16_1stPerson", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_M16_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #5 CCam::Process_Rocket", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Rocket", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f, false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Rocket"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #6 CCam::Process_AimWeapon", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_AimWeapon", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_AimWeapon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #7 CCam::Process_WheelCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float, float, float)>("CCam::Process_WheelCam", f[7], (void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_WheelCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #8 CCam::Process_1stPerson", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1stPerson", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #9 CCam::ProcessPedsDeadBaby", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::ProcessPedsDeadBaby", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessPedsDeadBaby"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #10 CCam::Process_Editor", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Editor", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Editor"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #11 CCam::Process_1rstPersonPedOnPC", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1rstPersonPedOnPC", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1rstPersonPedOnPC"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #12 CCam::ProcessArrestCamOne", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::ProcessArrestCamOne", f[12], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessArrestCamOne"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam varian #13 CCam::Process_FlyBy", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FlyBy", f[13], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, -0.25f, 1.5f, 10.0f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process", "CALL CCam::Process_FollowCar_SA", "CALL CCam::Process_FollowPedWithMouse", "CALL CCam::Process_FollowPed_SA", "CALL CCam::Process_M16_1stPerson", "CALL CCam::Process_Rocket", "CALL CCam::Process_AimWeapon", "CALL CCam::Process_WheelCam", "CALL CCam::Process_1stPerson", "CALL CCam::ProcessPedsDeadBaby", "CALL CCam::Process_Editor", "CALL CCam::Process_1rstPersonPedOnPC", "CALL CCam::ProcessArrestCamOne", "CALL CCam::Process_FlyBy"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FlyBy"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 14, scripts1, "cam");
-    std::vector<Script> scripts2 = {{"cam mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"cam mutasi+reentransi #0 CCam::Process", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #1 CCam::Process_FollowCar_SA", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowCar_SA", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowCar_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #2 CCam::Process_FollowPedWithMouse", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPedWithMouse", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPedWithMouse"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #3 CCam::Process_FollowPed_SA", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FollowPed_SA", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FollowPed_SA"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #4 CCam::Process_M16_1stPerson", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_M16_1stPerson", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_M16_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #5 CCam::Process_Rocket", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Rocket", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float, bool)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Rocket"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #6 CCam::Process_AimWeapon", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_AimWeapon", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_AimWeapon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #7 CCam::Process_WheelCam", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float, float, float)>("CCam::Process_WheelCam", f[7], (void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_WheelCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #8 CCam::Process_1stPerson", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1stPerson", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1stPerson"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #9 CCam::ProcessPedsDeadBaby", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::ProcessPedsDeadBaby", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessPedsDeadBaby"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #10 CCam::Process_Editor", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Editor", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Editor"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #11 CCam::Process_1rstPersonPedOnPC", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_1rstPersonPedOnPC", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_1rstPersonPedOnPC"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #12 CCam::ProcessArrestCamOne", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::ProcessArrestCamOne", f[12], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::ProcessArrestCamOne"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"cam mutasi+reentransi #13 CCam::Process_FlyBy", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_FlyBy", f[13], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, float, float, float)>(fn)((void*)(fab(0)), tgt, 0.25f, 0.5f, 5.0f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process", "CALL CCam::Process_FollowCar_SA", "CALL CCam::Process_FollowPedWithMouse", "CALL CCam::Process_FollowPed_SA", "CALL CCam::Process_M16_1stPerson", "CALL CCam::Process_Rocket", "CALL CCam::Process_AimWeapon", "CALL CCam::Process_WheelCam", "CALL CCam::Process_1stPerson", "CALL CCam::ProcessPedsDeadBaby", "CALL CCam::Process_Editor", "CALL CCam::Process_1rstPersonPedOnPC", "CALL CCam::ProcessArrestCamOne", "CALL CCam::Process_FlyBy", "mutasi/reentransi@CPad::GetPad"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_FlyBy"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 14, scripts2, "cam");
 }
 
@@ -4953,72 +5250,341 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     };
     // batch55: sink 14 FindPlayerPed + 589 IsPlayer
     // tidak dipatch, alasan sama seperti case cam.
-    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,338,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,580,581,582,583,585,586,587,592,593,594,598,600,602,607};
+    // batch56: sink 338 CPad::GetPad tidak dipatch, alasan
+    // sama case cam (batch55 logdiff@1 orig GetPad vs rev -).
+    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,580,581,582,583,585,586,587,592,593,594,598,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 73, "camdw")) return;
-    std::vector<Script> scripts0 = {{"camdw utama", [] { commonSeed(); },
+                   sinkIds, 72, "camdw")) return;
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"camdw utama #0 CCam::Process_Cam_TwoPlayer", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #1 CCam::Process_Cam_TwoPlayer_InCarAndShooting", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_InCarAndShooting", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #2 CCam::Process_Cam_TwoPlayer_Separate_Cars", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_Separate_Cars", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_Separate_Cars"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #3 CCam::Process_DW_HeliChaseCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_HeliChaseCam", f[3], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_HeliChaseCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #4 CCam::Process_DW_CamManCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_CamManCam", f[4], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_CamManCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #5 CCam::Process_DW_BirdyCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_BirdyCam", f[5], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_BirdyCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #6 CCam::Process_DW_PlaneSpotterCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneSpotterCam", f[6], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneSpotterCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #7 CCam::Process_DW_PlaneCam1", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam1", f[7], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam1"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #8 CCam::Process_DW_PlaneCam2", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam2", f[8], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #9 CCam::Process_DW_PlaneCam3", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam3", f[9], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam3"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #10 CCam::LookBehind", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::LookBehind", f[10], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookBehind"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #11 CCam::LookRight", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::LookRight", f[11], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookRight"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw utama #12 CCam::RotCamIfInFrontCar", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float)>("CCam::RotCamIfInFrontCar", f[12], (void*)(fab(0)), tgt, 0.25f) ? 1 : 0) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process_Cam_TwoPlayer", "CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting", "CALL CCam::Process_Cam_TwoPlayer_Separate_Cars", "CALL CCam::Process_DW_HeliChaseCam", "CALL CCam::Process_DW_CamManCam", "CALL CCam::Process_DW_BirdyCam", "CALL CCam::Process_DW_PlaneSpotterCam", "CALL CCam::Process_DW_PlaneCam1", "CALL CCam::Process_DW_PlaneCam2", "CALL CCam::Process_DW_PlaneCam3", "CALL CCam::LookBehind", "CALL CCam::LookRight", "CALL CCam::RotCamIfInFrontCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::RotCamIfInFrontCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts0, "camdw");
-    std::vector<Script> scripts1 = {{"camdw varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"camdw varian #0 CCam::Process_Cam_TwoPlayer", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #1 CCam::Process_Cam_TwoPlayer_InCarAndShooting", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_InCarAndShooting", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #2 CCam::Process_Cam_TwoPlayer_Separate_Cars", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_Separate_Cars", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_Separate_Cars"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #3 CCam::Process_DW_HeliChaseCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_HeliChaseCam", f[3], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_HeliChaseCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #4 CCam::Process_DW_CamManCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_CamManCam", f[4], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_CamManCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #5 CCam::Process_DW_BirdyCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_BirdyCam", f[5], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_BirdyCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #6 CCam::Process_DW_PlaneSpotterCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneSpotterCam", f[6], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneSpotterCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #7 CCam::Process_DW_PlaneCam1", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam1", f[7], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam1"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #8 CCam::Process_DW_PlaneCam2", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam2", f[8], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #9 CCam::Process_DW_PlaneCam3", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam3", f[9], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam3"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #10 CCam::LookBehind", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::LookBehind", f[10], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookBehind"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #11 CCam::LookRight", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::LookRight", f[11], (void*)(fab(0)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookRight"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw varian #12 CCam::RotCamIfInFrontCar", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float)>("CCam::RotCamIfInFrontCar", f[12], (void*)(fab(0)), tgt, -0.25f) ? 1 : 0) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process_Cam_TwoPlayer", "CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting", "CALL CCam::Process_Cam_TwoPlayer_Separate_Cars", "CALL CCam::Process_DW_HeliChaseCam", "CALL CCam::Process_DW_CamManCam", "CALL CCam::Process_DW_BirdyCam", "CALL CCam::Process_DW_PlaneSpotterCam", "CALL CCam::Process_DW_PlaneCam1", "CALL CCam::Process_DW_PlaneCam2", "CALL CCam::Process_DW_PlaneCam3", "CALL CCam::LookBehind", "CALL CCam::LookRight", "CALL CCam::RotCamIfInFrontCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::RotCamIfInFrontCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts1, "camdw");
-    std::vector<Script> scripts2 = {{"camdw mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"camdw mutasi+reentransi #0 CCam::Process_Cam_TwoPlayer", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #1 CCam::Process_Cam_TwoPlayer_InCarAndShooting", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_InCarAndShooting", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #2 CCam::Process_Cam_TwoPlayer_Separate_Cars", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCam::Process_Cam_TwoPlayer_Separate_Cars", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_Cam_TwoPlayer_Separate_Cars"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #3 CCam::Process_DW_HeliChaseCam", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_HeliChaseCam", f[3], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_HeliChaseCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #4 CCam::Process_DW_CamManCam", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_CamManCam", f[4], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_CamManCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #5 CCam::Process_DW_BirdyCam", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_BirdyCam", f[5], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_BirdyCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #6 CCam::Process_DW_PlaneSpotterCam", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneSpotterCam", f[6], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneSpotterCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #7 CCam::Process_DW_PlaneCam1", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam1", f[7], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam1"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #8 CCam::Process_DW_PlaneCam2", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam2", f[8], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #9 CCam::Process_DW_PlaneCam3", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::Process_DW_PlaneCam3", f[9], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::Process_DW_PlaneCam3"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #10 CCam::LookBehind", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CCam::LookBehind", f[10], (void*)(fab(0))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookBehind"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #11 CCam::LookRight", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CCam::LookRight", f[11], (void*)(fab(0)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::LookRight"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camdw mutasi+reentransi #12 CCam::RotCamIfInFrontCar", [] { commonSeed(); g_hookLabel = "_ZN7CVector9NormaliseEv"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, const Vec3&, float)>("CCam::RotCamIfInFrontCar", f[12], (void*)(fab(0)), tgt, 0.25f) ? 1 : 0) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCam::Process_Cam_TwoPlayer", "CALL CCam::Process_Cam_TwoPlayer_InCarAndShooting", "CALL CCam::Process_Cam_TwoPlayer_Separate_Cars", "CALL CCam::Process_DW_HeliChaseCam", "CALL CCam::Process_DW_CamManCam", "CALL CCam::Process_DW_BirdyCam", "CALL CCam::Process_DW_PlaneSpotterCam", "CALL CCam::Process_DW_PlaneCam1", "CALL CCam::Process_DW_PlaneCam2", "CALL CCam::Process_DW_PlaneCam3", "CALL CCam::LookBehind", "CALL CCam::LookRight", "CALL CCam::RotCamIfInFrontCar", "mutasi/reentransi@CVector::Normalise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCam::RotCamIfInFrontCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts2, "camdw");
 }
 
@@ -5055,68 +5621,335 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
                    sinkIds, 154, "camera")) return;
-    std::vector<Script> scripts0 = {{"camera utama", [] { commonSeed(); },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"camera utama #0 CCamera::CameraColDetAndReact", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCamera::CameraColDetAndReact", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*)>(fn)((void*)(fab(0)), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CameraColDetAndReact"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #1 CCamera::ImproveNearClip", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ImproveNearClip", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*, void*, void*)>(fn)((void*)(fab(0)), (void*)fab(16), (void*)fab(15), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ImproveNearClip"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #2 CCamera::AvoidTheGeometry", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::AvoidTheGeometry", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, const Vec3&, Vec3&, float)>(fn)((void*)(fab(0)), tgt, tgt, outVec, 0.25f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::AvoidTheGeometry"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #3 CCamera::CamControl", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CamControl", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CamControl"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #4 CCamera::ProcessObbeCinemaCameraPlane", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraPlane", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraPlane"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #5 CCamera::ProcessObbeCinemaCameraHeli", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraHeli", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraHeli"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #6 CCamera::ProcessObbeCinemaCameraBoat", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraBoat", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraBoat"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #7 CCamera::ProcessObbeCinemaCameraTrain", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraTrain", f[7], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraTrain"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #8 CCamera::ProcessObbeCinemaCameraCar", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraCar", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #9 CCamera::StartTransition", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::StartTransition", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(0)), 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::StartTransition"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #10 CCamera::Process", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::Process", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #11 CCamera::CopyCameraMatrixToRWCam", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CopyCameraMatrixToRWCam", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CopyCameraMatrixToRWCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera utama #12 CCamera::TryToStartNewCamMode", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::TryToStartNewCamMode", f[12], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(0)), 1); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCamera::CameraColDetAndReact", "CALL CCamera::ImproveNearClip", "CALL CCamera::AvoidTheGeometry", "CALL CCamera::CamControl", "CALL CCamera::ProcessObbeCinemaCameraPlane", "CALL CCamera::ProcessObbeCinemaCameraHeli", "CALL CCamera::ProcessObbeCinemaCameraBoat", "CALL CCamera::ProcessObbeCinemaCameraTrain", "CALL CCamera::ProcessObbeCinemaCameraCar", "CALL CCamera::StartTransition", "CALL CCamera::Process", "CALL CCamera::CopyCameraMatrixToRWCam", "CALL CCamera::TryToStartNewCamMode"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::TryToStartNewCamMode"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts0, "camera");
-    std::vector<Script> scripts1 = {{"camera varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"camera varian #0 CCamera::CameraColDetAndReact", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCamera::CameraColDetAndReact", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*)>(fn)((void*)(fab(0)), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CameraColDetAndReact"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #1 CCamera::ImproveNearClip", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ImproveNearClip", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*, void*, void*)>(fn)((void*)(fab(0)), (void*)fab(16), (void*)fab(15), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ImproveNearClip"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #2 CCamera::AvoidTheGeometry", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::AvoidTheGeometry", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, const Vec3&, Vec3&, float)>(fn)((void*)(fab(0)), tgt, tgt, outVec, -0.25f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::AvoidTheGeometry"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #3 CCamera::CamControl", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CamControl", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CamControl"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #4 CCamera::ProcessObbeCinemaCameraPlane", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraPlane", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraPlane"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #5 CCamera::ProcessObbeCinemaCameraHeli", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraHeli", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraHeli"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #6 CCamera::ProcessObbeCinemaCameraBoat", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraBoat", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraBoat"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #7 CCamera::ProcessObbeCinemaCameraTrain", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraTrain", f[7], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraTrain"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #8 CCamera::ProcessObbeCinemaCameraCar", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraCar", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #9 CCamera::StartTransition", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::StartTransition", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(0)), 3); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::StartTransition"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #10 CCamera::Process", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::Process", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #11 CCamera::CopyCameraMatrixToRWCam", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CopyCameraMatrixToRWCam", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CopyCameraMatrixToRWCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera varian #12 CCamera::TryToStartNewCamMode", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::TryToStartNewCamMode", f[12], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(0)), 3); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCamera::CameraColDetAndReact", "CALL CCamera::ImproveNearClip", "CALL CCamera::AvoidTheGeometry", "CALL CCamera::CamControl", "CALL CCamera::ProcessObbeCinemaCameraPlane", "CALL CCamera::ProcessObbeCinemaCameraHeli", "CALL CCamera::ProcessObbeCinemaCameraBoat", "CALL CCamera::ProcessObbeCinemaCameraTrain", "CALL CCamera::ProcessObbeCinemaCameraCar", "CALL CCamera::StartTransition", "CALL CCamera::Process", "CALL CCamera::CopyCameraMatrixToRWCam", "CALL CCamera::TryToStartNewCamMode"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::TryToStartNewCamMode"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts1, "camera");
-    std::vector<Script> scripts2 = {{"camera mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"camera mutasi+reentransi #0 CCamera::CameraColDetAndReact", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CCamera::CameraColDetAndReact", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*)>(fn)((void*)(fab(0)), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CameraColDetAndReact"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #1 CCamera::ImproveNearClip", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ImproveNearClip", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*, void*, void*)>(fn)((void*)(fab(0)), (void*)fab(16), (void*)fab(15), (void*)(fab(22) + 0x100), (void*)(fab(22) + 0x140)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ImproveNearClip"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #2 CCamera::AvoidTheGeometry", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::AvoidTheGeometry", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, const Vec3&, Vec3&, float)>(fn)((void*)(fab(0)), tgt, tgt, outVec, 0.25f); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::AvoidTheGeometry"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #3 CCamera::CamControl", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CamControl", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CamControl"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #4 CCamera::ProcessObbeCinemaCameraPlane", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraPlane", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraPlane"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #5 CCamera::ProcessObbeCinemaCameraHeli", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraHeli", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraHeli"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #6 CCamera::ProcessObbeCinemaCameraBoat", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraBoat", f[6], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraBoat"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #7 CCamera::ProcessObbeCinemaCameraTrain", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraTrain", f[7], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraTrain"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #8 CCamera::ProcessObbeCinemaCameraCar", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::ProcessObbeCinemaCameraCar", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::ProcessObbeCinemaCameraCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #9 CCamera::StartTransition", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::StartTransition", f[9], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(0)), 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::StartTransition"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #10 CCamera::Process", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::Process", f[10], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(0))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #11 CCamera::CopyCameraMatrixToRWCam", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::CopyCameraMatrixToRWCam", f[11], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::CopyCameraMatrixToRWCam"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"camera mutasi+reentransi #12 CCamera::TryToStartNewCamMode", [] { commonSeed(); g_hookLabel = "_Z24RwCameraSetNearClipPlaneP8RwCameraf"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 10) callClaimVoid("reentransi", g_curFns[10], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(0)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CCamera::TryToStartNewCamMode", f[12], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(0)), 1); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CCamera::CameraColDetAndReact", "CALL CCamera::ImproveNearClip", "CALL CCamera::AvoidTheGeometry", "CALL CCamera::CamControl", "CALL CCamera::ProcessObbeCinemaCameraPlane", "CALL CCamera::ProcessObbeCinemaCameraHeli", "CALL CCamera::ProcessObbeCinemaCameraBoat", "CALL CCamera::ProcessObbeCinemaCameraTrain", "CALL CCamera::ProcessObbeCinemaCameraCar", "CALL CCamera::StartTransition", "CALL CCamera::Process", "CALL CCamera::CopyCameraMatrixToRWCam", "CALL CCamera::TryToStartNewCamMode", "mutasi/reentransi@RwCameraSetNearClipPlane"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CCamera::TryToStartNewCamMode"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 13, scripts2, "camera");
 }
 
@@ -5137,54 +5970,199 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
         {"_ZN9CPhysical13TestCollisionEb", 0x4E532C},
         {"_ZN6CWorld7ProcessEv", 0x50BE40},
     };
-    static const int sinkIds[] = {4,7,14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,591,593,602,607};
+    // batch56: sink 7 CrossProduct tidak dipatch: batch55
+    // logdiff@3 orig CrossProduct(...) vs rev ApplyTurnSpeed
+    // -- rev meng-inline CrossProduct di ProcessCollision.
+    // Badan asli menghitung cross yang sama kedua sisi.
+    static const int sinkIds[] = {4,14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,591,593,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 73, "worldphys")) return;
-    std::vector<Script> scripts0 = {{"worldphys utama", [] { commonSeed(); },
+                   sinkIds, 72, "worldphys")) return;
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"worldphys utama #0 CPhysical::ProcessCollision", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPhysical::ProcessCollision", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #1 CPhysical::CheckCollision", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CPhysical::CheckCollision", f[1], (void*)(fab(1))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::CheckCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #2 CPhysical::ProcessCollisionSectorList", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, int, int)>(fn)((void*)(fab(1)), 60, 60); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #3 CPhysical::ProcessCollisionSectorList_SimpleCar", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList_SimpleCar", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, void*)>(fn)((void*)(fab(1)), (void*)(fab(22) + 0x1000)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList_SimpleCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #4 CPhysical::ProcessShift", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessShift", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessShift"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #5 CPhysical::TestCollision", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CPhysical::TestCollision", f[5], (void*)(fab(1)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::TestCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys utama #6 CWorld::Process", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWorld::Process", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPhysical::ProcessCollision", "CALL CPhysical::CheckCollision", "CALL CPhysical::ProcessCollisionSectorList", "CALL CPhysical::ProcessCollisionSectorList_SimpleCar", "CALL CPhysical::ProcessShift", "CALL CPhysical::TestCollision", "CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 7, scripts0, "worldphys");
-    std::vector<Script> scripts1 = {{"worldphys varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"worldphys varian #0 CPhysical::ProcessCollision", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPhysical::ProcessCollision", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #1 CPhysical::CheckCollision", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CPhysical::CheckCollision", f[1], (void*)(fab(1))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::CheckCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #2 CPhysical::ProcessCollisionSectorList", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, int, int)>(fn)((void*)(fab(1)), 15, 15); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #3 CPhysical::ProcessCollisionSectorList_SimpleCar", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList_SimpleCar", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, void*)>(fn)((void*)(fab(1)), (void*)(fab(22) + 0x1000)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList_SimpleCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #4 CPhysical::ProcessShift", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessShift", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessShift"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #5 CPhysical::TestCollision", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CPhysical::TestCollision", f[5], (void*)(fab(1)), false) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::TestCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys varian #6 CWorld::Process", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWorld::Process", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPhysical::ProcessCollision", "CALL CPhysical::CheckCollision", "CALL CPhysical::ProcessCollisionSectorList", "CALL CPhysical::ProcessCollisionSectorList_SimpleCar", "CALL CPhysical::ProcessShift", "CALL CPhysical::TestCollision", "CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 7, scripts1, "worldphys");
-    std::vector<Script> scripts2 = {{"worldphys mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"worldphys mutasi+reentransi #0 CPhysical::ProcessCollision", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPhysical::ProcessCollision", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #1 CPhysical::CheckCollision", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*)>("CPhysical::CheckCollision", f[1], (void*)(fab(1))) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::CheckCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #2 CPhysical::ProcessCollisionSectorList", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, int, int)>(fn)((void*)(fab(1)), 60, 60); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #3 CPhysical::ProcessCollisionSectorList_SimpleCar", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessCollisionSectorList_SimpleCar", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, void*)>(fn)((void*)(fab(1)), (void*)(fab(22) + 0x1000)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessCollisionSectorList_SimpleCar"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #4 CPhysical::ProcessShift", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPhysical::ProcessShift", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::ProcessShift"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #5 CPhysical::TestCollision", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<bool (*)(void*, bool)>("CPhysical::TestCollision", f[5], (void*)(fab(1)), true) ? 1 : 0) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPhysical::TestCollision"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"worldphys mutasi+reentransi #6 CWorld::Process", [] { commonSeed(); g_hookLabel = "_ZN7CMatrixaSERKS_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWorld::Process", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPhysical::ProcessCollision", "CALL CPhysical::CheckCollision", "CALL CPhysical::ProcessCollisionSectorList", "CALL CPhysical::ProcessCollisionSectorList_SimpleCar", "CALL CPhysical::ProcessShift", "CALL CPhysical::TestCollision", "CALL CWorld::Process", "mutasi/reentransi@CMatrix::operator="}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 7, scripts2, "worldphys");
 }
 
@@ -5203,41 +6181,119 @@ DT_TEST(batch4_coremath, batch4_coremath_player,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 4, patches, grestore,
                    sinkIds, 87, "player")) return;
-    std::vector<Script> scripts0 = {{"player utama", [] { commonSeed(); },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"player utama #0 CPlayerInfo::Process", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPlayerInfo::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(19)), 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player utama #1 CPlayerInfo::WorkOutEnergyFromHunger", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::WorkOutEnergyFromHunger", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(19))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::WorkOutEnergyFromHunger"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player utama #2 CPlayerInfo::FindClosestCarSectorList", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::FindClosestCarSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, void*&, void*, float, float, float, float, float*, void**)>(fn)((void*)(fab(19)), *(void**)fab(7), (void*)fab(15), 0.25f, 0.5f, 5.0f, 1.0f, &fOut, &vOut); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::FindClosestCarSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player utama #3 CPlayerInfo::MakePlayerSafe", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::MakePlayerSafe", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, bool, float)>(fn)((void*)(fab(19)), true, 0.25f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPlayerInfo::Process", "CALL CPlayerInfo::WorkOutEnergyFromHunger", "CALL CPlayerInfo::FindClosestCarSectorList", "CALL CPlayerInfo::MakePlayerSafe"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::MakePlayerSafe"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 4, scripts0, "player");
-    std::vector<Script> scripts1 = {{"player varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"player varian #0 CPlayerInfo::Process", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPlayerInfo::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(19)), 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player varian #1 CPlayerInfo::WorkOutEnergyFromHunger", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::WorkOutEnergyFromHunger", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(19))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::WorkOutEnergyFromHunger"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player varian #2 CPlayerInfo::FindClosestCarSectorList", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::FindClosestCarSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, void*&, void*, float, float, float, float, float*, void**)>(fn)((void*)(fab(19)), *(void**)fab(7), (void*)fab(15), -0.25f, 1.5f, 10.0f, 0.75f, &fOut, &vOut); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::FindClosestCarSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player varian #3 CPlayerInfo::MakePlayerSafe", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::MakePlayerSafe", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, bool, float)>(fn)((void*)(fab(19)), false, -0.25f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPlayerInfo::Process", "CALL CPlayerInfo::WorkOutEnergyFromHunger", "CALL CPlayerInfo::FindClosestCarSectorList", "CALL CPlayerInfo::MakePlayerSafe"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::MakePlayerSafe"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 4, scripts1, "player");
-    std::vector<Script> scripts2 = {{"player mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 1) callClaimVoid("reentransi", g_curFns[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(19)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"player mutasi+reentransi #0 CPlayerInfo::Process", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 1) callClaimVoid("reentransi", g_curFns[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(19)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CPlayerInfo::Process", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, int)>(fn)((void*)(fab(19)), 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player mutasi+reentransi #1 CPlayerInfo::WorkOutEnergyFromHunger", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 1) callClaimVoid("reentransi", g_curFns[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(19)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::WorkOutEnergyFromHunger", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(19))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::WorkOutEnergyFromHunger"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player mutasi+reentransi #2 CPlayerInfo::FindClosestCarSectorList", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 1) callClaimVoid("reentransi", g_curFns[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(19)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::FindClosestCarSectorList", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, void*&, void*, float, float, float, float, float*, void**)>(fn)((void*)(fab(19)), *(void**)fab(7), (void*)fab(15), 0.25f, 0.5f, 5.0f, 1.0f, &fOut, &vOut); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::FindClosestCarSectorList"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"player mutasi+reentransi #3 CPlayerInfo::MakePlayerSafe", [] { commonSeed(); g_hookLabel = "_ZN4CPad6GetPadEi"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 1) callClaimVoid("reentransi", g_curFns[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(19)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPlayerInfo::MakePlayerSafe", f[3], [&](void* fn){ reinterpret_cast<void (*)(void*, bool, float)>(fn)((void*)(fab(19)), true, 0.25f); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CPlayerInfo::Process", "CALL CPlayerInfo::WorkOutEnergyFromHunger", "CALL CPlayerInfo::FindClosestCarSectorList", "CALL CPlayerInfo::MakePlayerSafe", "mutasi/reentransi@CPad::GetPad"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPlayerInfo::MakePlayerSafe"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 4, scripts2, "player");
 }
 
@@ -5256,51 +6312,179 @@ DT_TEST(batch4_coremath, batch4_coremath_firerope,
         {"_ZN4CPad6UpdateEs", 0x4DB63C},
         {"_ZN5CRope6UpdateEv", 0x4F7D1C},
     };
-    static const int sinkIds[] = {2,14,16,23,36,37,38,40,41,58,73,79,107,123,124,128,136,137,141,143,144,145,146,147,164,165,170,173,181,189,199,225,226,227,231,260,286,287,288,297,301,303,314,330,338,344,383,385,400,401,409,410,418,430,444,445,452,453,457,458,459,461,465,466,472,473,501,506,507,523,532,544,547,577,583,586,588,589,601,602,607};
+    // batch56: sink 14 FindPlayerPed + 40 FindPlayerVehicle
+    // tidak dipatch (badan asli): batch55 logdiff@23 orig
+    // FindPlayerVehicle(-1,0,F16) vs rev FindPlayerPed(-1,F15)
+    // -- rev meng-inline salah satu. Badan asli membaca
+    // Players fab19->pPed fab15 yang sama; m_pVehicle fab15
+    // nol -> vehicle null kedua sisi. Seed fab22 di-nol-kan
+    // (vptr/mat commonSeed terbaca sebagai CFire aktif:
+    // statefields F22+0x420/0x978/0xaf8 beda orig/rev).
+    static const int sinkIds[] = {2,16,23,36,37,38,41,58,73,79,107,123,124,128,136,137,141,143,144,145,146,147,164,165,170,173,181,189,199,225,226,227,231,260,286,287,288,297,301,303,314,330,338,344,383,385,400,401,409,410,418,430,444,445,452,453,457,458,459,461,465,466,472,473,501,506,507,523,532,544,547,577,583,586,588,589,601,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 6, patches, grestore,
-                   sinkIds, 81, "firerope")) return;
-    std::vector<Script> scripts0 = {{"firerope utama", [] { commonSeed(); },
+                   sinkIds, 79, "firerope")) return;
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"firerope utama #0 CEntity::Render", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CEntity::Render", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CEntity::Render"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope utama #1 CFireManager::Update", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFireManager::Update", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFireManager::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope utama #2 CFire::ProcessFire", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFire::ProcessFire", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x400)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFire::ProcessFire"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope utama #3 CPad::UpdatePads", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::UpdatePads", f[3], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::UpdatePads"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope utama #4 CPad::Update", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope utama #5 CRope::Update", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CRope::Update", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x800)); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CEntity::Render", "CALL CFireManager::Update", "CALL CFire::ProcessFire", "CALL CPad::UpdatePads", "CALL CPad::Update", "CALL CRope::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CRope::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 6, scripts0, "firerope");
-    std::vector<Script> scripts1 = {{"firerope varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"firerope varian #0 CEntity::Render", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CEntity::Render", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CEntity::Render"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope varian #1 CFireManager::Update", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFireManager::Update", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFireManager::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope varian #2 CFire::ProcessFire", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFire::ProcessFire", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x400)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFire::ProcessFire"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope varian #3 CPad::UpdatePads", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::UpdatePads", f[3], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::UpdatePads"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope varian #4 CPad::Update", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 3); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope varian #5 CRope::Update", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CRope::Update", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x800)); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CEntity::Render", "CALL CFireManager::Update", "CALL CFire::ProcessFire", "CALL CPad::UpdatePads", "CALL CPad::Update", "CALL CRope::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CRope::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 6, scripts1, "firerope");
-    std::vector<Script> scripts2 = {{"firerope mutasi+reentransi", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"firerope mutasi+reentransi #0 CEntity::Render", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CEntity::Render", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(1))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CEntity::Render"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope mutasi+reentransi #1 CFireManager::Update", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFireManager::Update", f[1], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22))); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFireManager::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope mutasi+reentransi #2 CFire::ProcessFire", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFire::ProcessFire", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x400)); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFire::ProcessFire"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope mutasi+reentransi #3 CPad::UpdatePads", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::UpdatePads", f[3], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::UpdatePads"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope mutasi+reentransi #4 CPad::Update", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"firerope mutasi+reentransi #5 CRope::Update", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CRope::Update", f[5], [&](void* fn){ reinterpret_cast<void (*)(void*)>(fn)((void*)(fab(22) + 0x800)); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CEntity::Render", "CALL CFireManager::Update", "CALL CFire::ProcessFire", "CALL CPad::UpdatePads", "CALL CPad::Update", "CALL CRope::Update", "mutasi/reentransi@rand"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CRope::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 6, scripts2, "firerope");
 }
 
@@ -5346,59 +6530,263 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
     // asing -> Add2dEffect(null,asing) crash kedua
     // sisi (batch54 loaders utama). Baris type1
     // particle, id 400/401 = modelSeed fab5.
-    std::vector<Script> scripts0 = {{"loaders utama", [] { commonSeed(); },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"loaders utama #0 CFileLoader::LoadLevel", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadLevel"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #1 CFileLoader::LoadObjectTypes", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadObjectTypes"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #2 CFileLoader::LoadScene", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #3 CFileLoader::Load2dEffect", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #4 CStreaming::Init2", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CStreaming::Init2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #5 CTempColModels::Initialise", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTempColModels::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #6 CTimeCycle::Initialise", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTimeCycle::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #7 CTaskSimpleFight::LoadMeleeData", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTaskSimpleFight::LoadMeleeData", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTaskSimpleFight::LoadMeleeData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #8 cHandlingDataMgr::LoadHandlingData", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("cHandlingDataMgr::LoadHandlingData", f[8], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL cHandlingDataMgr::LoadHandlingData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders utama #9 CWeaponInfo::LoadWeaponData", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWeaponInfo::LoadWeaponData", f[9], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CFileLoader::LoadLevel", "CALL CFileLoader::LoadObjectTypes", "CALL CFileLoader::LoadScene", "CALL CFileLoader::Load2dEffect", "CALL CStreaming::Init2", "CALL CTempColModels::Initialise", "CALL CTimeCycle::Initialise", "CALL CTaskSimpleFight::LoadMeleeData", "CALL cHandlingDataMgr::LoadHandlingData", "CALL CWeaponInfo::LoadWeaponData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWeaponInfo::LoadWeaponData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts0, "loaders");
-    std::vector<Script> scripts1 = {{"loaders varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"loaders varian #0 CFileLoader::LoadLevel", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadLevel"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #1 CFileLoader::LoadObjectTypes", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadObjectTypes"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #2 CFileLoader::LoadScene", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #3 CFileLoader::Load2dEffect", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("401 -1.0 0.5 2.0 1 smoke"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #4 CStreaming::Init2", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CStreaming::Init2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #5 CTempColModels::Initialise", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTempColModels::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #6 CTimeCycle::Initialise", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTimeCycle::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #7 CTaskSimpleFight::LoadMeleeData", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTaskSimpleFight::LoadMeleeData", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTaskSimpleFight::LoadMeleeData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #8 cHandlingDataMgr::LoadHandlingData", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("cHandlingDataMgr::LoadHandlingData", f[8], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL cHandlingDataMgr::LoadHandlingData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders varian #9 CWeaponInfo::LoadWeaponData", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWeaponInfo::LoadWeaponData", f[9], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CFileLoader::LoadLevel", "CALL CFileLoader::LoadObjectTypes", "CALL CFileLoader::LoadScene", "CALL CFileLoader::Load2dEffect", "CALL CStreaming::Init2", "CALL CTempColModels::Initialise", "CALL CTimeCycle::Initialise", "CALL CTaskSimpleFight::LoadMeleeData", "CALL cHandlingDataMgr::LoadHandlingData", "CALL CWeaponInfo::LoadWeaponData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWeaponInfo::LoadWeaponData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts1, "loaders");
-    std::vector<Script> scripts2 = {{"loaders mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"loaders mutasi+reentransi #0 CFileLoader::LoadLevel", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadLevel"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #1 CFileLoader::LoadObjectTypes", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadObjectTypes"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #2 CFileLoader::LoadScene", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::LoadScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #3 CFileLoader::Load2dEffect", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #4 CStreaming::Init2", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CStreaming::Init2"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #5 CTempColModels::Initialise", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTempColModels::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #6 CTimeCycle::Initialise", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTimeCycle::Initialise"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #7 CTaskSimpleFight::LoadMeleeData", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CTaskSimpleFight::LoadMeleeData", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CTaskSimpleFight::LoadMeleeData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #8 cHandlingDataMgr::LoadHandlingData", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("cHandlingDataMgr::LoadHandlingData", f[8], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL cHandlingDataMgr::LoadHandlingData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"loaders mutasi+reentransi #9 CWeaponInfo::LoadWeaponData", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("CWeaponInfo::LoadWeaponData", f[9], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL CFileLoader::LoadLevel", "CALL CFileLoader::LoadObjectTypes", "CALL CFileLoader::LoadScene", "CALL CFileLoader::Load2dEffect", "CALL CStreaming::Init2", "CALL CTempColModels::Initialise", "CALL CTimeCycle::Initialise", "CALL CTaskSimpleFight::LoadMeleeData", "CALL cHandlingDataMgr::LoadHandlingData", "CALL CWeaponInfo::LoadWeaponData", "mutasi/reentransi@CFileMgr::OpenFile"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL CWeaponInfo::LoadWeaponData"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts2, "loaders");
 }
 
@@ -5429,59 +6817,263 @@ DT_TEST(batch4_coremath, batch4_coremath_render,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 10, patches, grestore,
                    sinkIds, 162, "render")) return;
-    std::vector<Script> scripts0 = {{"render utama", [] { commonSeed(); },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts0 = {
+        {"render utama #0 DisplayFPS", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("DisplayFPS", f[0], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DisplayFPS"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #1 DoRWStuffStartOfFrame", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame", f[1], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 640, 480, 0, 0, 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #2 DoRWStuffStartOfFrame_Horizon", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame_Horizon", f[2], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 640, 480, 0, 0, 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame_Horizon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #3 NewTileRendererCB", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += ptrTag(callClaim<void* (*)(void*, int, int, void*)>("NewTileRendererCB", f[3], (void*)fab(4), 1, 1, (void*)fab(22))) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL NewTileRendererCB"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #4 RenderScene", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderScene", f[4], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #5 RenderEffects", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderEffects", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderEffects"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #6 Render2dStuffAfterFade", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Render2dStuffAfterFade", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Render2dStuffAfterFade"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #7 TemporaryFPSVisualization", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("TemporaryFPSVisualization", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL TemporaryFPSVisualization"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #8 Idle", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Idle", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)(nullptr, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Idle"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render utama #9 AppEventHandler", [] { commonSeed(); },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<int (*)(int, void*)>("AppEventHandler", f[9], 0, (void*)fab(22))) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL DisplayFPS", "CALL DoRWStuffStartOfFrame", "CALL DoRWStuffStartOfFrame_Horizon", "CALL NewTileRendererCB", "CALL RenderScene", "CALL RenderEffects", "CALL Render2dStuffAfterFade", "CALL TemporaryFPSVisualization", "CALL Idle", "CALL AppEventHandler"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL AppEventHandler"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts0, "render");
-    std::vector<Script> scripts1 = {{"render varian", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts1 = {
+        {"render varian #0 DisplayFPS", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("DisplayFPS", f[0], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DisplayFPS"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #1 DoRWStuffStartOfFrame", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame", f[1], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 800, 600, 1, 1, 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #2 DoRWStuffStartOfFrame_Horizon", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame_Horizon", f[2], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 800, 600, 1, 1, 1); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame_Horizon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #3 NewTileRendererCB", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += ptrTag(callClaim<void* (*)(void*, int, int, void*)>("NewTileRendererCB", f[3], (void*)fab(4), 3, 3, nullptr)) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL NewTileRendererCB"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #4 RenderScene", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderScene", f[4], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #5 RenderEffects", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderEffects", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderEffects"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #6 Render2dStuffAfterFade", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Render2dStuffAfterFade", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Render2dStuffAfterFade"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #7 TemporaryFPSVisualization", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("TemporaryFPSVisualization", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL TemporaryFPSVisualization"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #8 Idle", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Idle", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)(nullptr, false); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Idle"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render varian #9 AppEventHandler", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<int (*)(int, void*)>("AppEventHandler", f[9], 99, nullptr)) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL DisplayFPS", "CALL DoRWStuffStartOfFrame", "CALL DoRWStuffStartOfFrame_Horizon", "CALL NewTileRendererCB", "CALL RenderScene", "CALL RenderEffects", "CALL Render2dStuffAfterFade", "CALL TemporaryFPSVisualization", "CALL Idle", "CALL AppEventHandler"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL AppEventHandler"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts1, "render");
-    std::vector<Script> scripts2 = {{"render mutasi+reentransi", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+    // batch56: script mega dipecah per klaim (crash/logdiff
+    // satu klaim tak lagi menutupi klaim lain; seed sama,
+    // want hanya CALL klaim itu, absent sama.
+    std::vector<Script> scripts2 = {
+        {"render mutasi+reentransi #0 DisplayFPS", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
              std::string rets;
              callClaimVoid("DisplayFPS", f[0], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DisplayFPS"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #1 DoRWStuffStartOfFrame", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame", f[1], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 640, 480, 0, 0, 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #2 DoRWStuffStartOfFrame_Horizon", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("DoRWStuffStartOfFrame_Horizon", f[2], [&](void* fn){ reinterpret_cast<void (*)(short, short, short, short, short, short, short)>(fn)(0, 0, 640, 480, 0, 0, 0); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL DoRWStuffStartOfFrame_Horizon"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #3 NewTileRendererCB", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += ptrTag(callClaim<void* (*)(void*, int, int, void*)>("NewTileRendererCB", f[3], (void*)fab(4), 1, 1, (void*)fab(22))) + ",";
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL NewTileRendererCB"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #4 RenderScene", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderScene", f[4], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderScene"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #5 RenderEffects", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("RenderEffects", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL RenderEffects"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #6 Render2dStuffAfterFade", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Render2dStuffAfterFade", f[6], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Render2dStuffAfterFade"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #7 TemporaryFPSVisualization", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("TemporaryFPSVisualization", f[7], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL TemporaryFPSVisualization"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #8 Idle", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              callClaimVoid("Idle", f[8], [&](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)(nullptr, true); });
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL Idle"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+        {"render mutasi+reentransi #9 AppEventHandler", [] { commonSeed(); g_hookLabel = "_Z19RsCameraBeginUpdateP8RwCamera"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 5) callClaimVoid("reentransi", g_curFns[5], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+         [](const std::vector<void*>& f) {
+             Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
+             float fOut = 9.0f; void* vOut = nullptr;
+             std::string rets;
              rets += num(callClaim<int (*)(int, void*)>("AppEventHandler", f[9], 0, (void*)fab(22))) + ",";
-             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);
-         }, {"CALL DisplayFPS", "CALL DoRWStuffStartOfFrame", "CALL DoRWStuffStartOfFrame_Horizon", "CALL NewTileRendererCB", "CALL RenderScene", "CALL RenderEffects", "CALL Render2dStuffAfterFade", "CALL TemporaryFPSVisualization", "CALL Idle", "CALL AppEventHandler", "mutasi/reentransi@RsCameraBeginUpdate"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}}};
+             return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
+         {"CALL AppEventHandler"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
+    };
     runScripts(c, claims, 10, scripts2, "render");
 }
 

@@ -1052,7 +1052,16 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
         decayRatio = std::fmin(std::fmax(limit, 0.1f), decayRatio);
     }
     F(s, 0x128) = rate * diffusion * F(props, 0x24);
-    F(s, 0x12c) = std::sqrt(1.0f - cosDiff * cosDiff);
+    // Batch56: 0x12c bukan sqrt(1-cosDiff^2). TERAMATI
+    // disasm 0x3046cc-0x304720 + batch55 dsp verb log @7
+    // powf(0.001, y=3d7f6fd2=0.0623625): powf(0.001,
+    // densityScale*0.041575/decayTime) (konstanta rodata
+    // 0x7338b8), lalu sqrt(1-hasil^2) -> 0x12c. cosDiff
+    // hanya dipanggil (log), hasilnya tak dipakai di sini.
+    (void)cosDiff;
+    float latePow = ::powf(0.001f,
+                           densityScale * 0.041575f / decayTime);
+    F(s, 0x12c) = std::sqrt(1.0f - latePow * latePow);
     F(s, 0x130) = 0.5f * diffusion * diffusion;
     const float allpassSecs[4] = {0.0151f, 0.0167f, 0.0183f, 0.02f};
     const float lateSecs[4] = {0.0211f, 0.0311f, 0.0461f, 0.068f};

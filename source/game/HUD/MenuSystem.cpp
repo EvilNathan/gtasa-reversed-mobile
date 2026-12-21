@@ -379,14 +379,18 @@ void CMenuSystem::FillGridWithCarColours(uint8 menu) // 0x5214DC
             numColours++;
             colour = 0; // quirk: rescan from the start
         } else if (int8(colour + 1) < 0) {
-            // Overflow accept (TERAMATI): colour becomes
-            // int8(colour+1) (negative), so the next scan
-            // indexes the table at colour & 0xFF >= 128.
+            // Overflow accept (TERAMATI disasm 0x521614-
+            // 0x521654 + batch55 _al all-100 table:
+            // orig CarColsNum=[0,127,127,...] vs rev
+            // [0,127,128,...]): the accept block zeroes
+            // the next-colour register (w11 at 0x52162c)
+            // on BOTH accept paths, so colour rescans
+            // from 0 and 127 is accepted again.
             colours[numColours] = col;
             MenuNumber[menu]->CarColsNum[numColours] =
                 uint8(colour);
             numColours++;
-            colour = int8(colour + 1);
+            colour = 0;
         } else {
             colour++;
         }

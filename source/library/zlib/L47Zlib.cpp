@@ -386,44 +386,40 @@ BlockState deflate_fast(DeflateState* s, int flush) {
         if (s->lookahead >= kMinMatch) {
             INSERT_STRING(s, s->strstart, hash_head);
         }
-        unsigned match_length = 0;
+        // Batch56: match_length hidup di state (+0x88),
+        // TANPA cap lookahead (longest_match sudah cap di
+        // return 0x2b0280) dan TANPA reduksi len<=5
+        // filtered/too-far. TERAMATI disasm deflate_fast
+        // 0x2af568-0x2af334: hasil longest_match langsung
+        // tally bila >=3; batch55 deflate3 (random 20000,
+        // level1) pending flush orig 16416 vs rev 16406.
+        // Cabang non-insert: match_length=0 dan ins_h
+        // dihitung tanpa syarat lookahead (0x2af470).
         if (hash_head != 0 &&
             s->strstart - hash_head <= s->w_size - kMinLookahead &&
             s->strategy != Z_HUFFMAN_ONLY) {
-            match_length = longest_match(s, hash_head);
+            s->match_length = longest_match(s, hash_head);
         }
-        if (match_length >= 3) {
+        if (s->match_length >= 3) {
             unsigned dist = s->strstart - s->match_start;
-            if (match_length > s->lookahead)
-                match_length = s->lookahead;
-            if (match_length <= 5 &&
-                (s->strategy == Z_FILTERED || dist > kTooFar)) {
-                if (match_length == kMinMatch) match_length = kMinMatch - 1;
-            }
-            if (match_length >= kMinMatch) {
-                bflush = tally_inline(s, dist,
-                                   match_length - kMinMatch) != 0;
-                s->lookahead -= match_length;
-                if (match_length <= s->max_lazy_match &&
-                    s->lookahead >= kMinMatch) {
-                    match_length--;
-                    do {
-                        s->strstart++;
-                        INSERT_STRING(s, s->strstart, hash_head);
-                    } while (--match_length != 0);
+            unsigned match_length = s->match_length;
+            bflush = tally_inline(s, dist,
+                               match_length - kMinMatch) != 0;
+            s->lookahead -= match_length;
+            if (match_length <= s->max_lazy_match &&
+                s->lookahead >= kMinMatch) {
+                s->match_length--;
+                do {
                     s->strstart++;
-                } else {
-                    s->strstart += match_length;
-                    if (s->lookahead >= kMinMatch - 1) {
-                        s->ins_h = s->window[s->strstart];
-                        s->ins_h = UPDATE_HASH(
-                            s, s->ins_h, s->window[s->strstart + 1]);
-                    }
-                }
-            } else {
-                bflush = tally_inline(s, 0, s->window[s->strstart]) != 0;
-                s->lookahead--;
+                    INSERT_STRING(s, s->strstart, hash_head);
+                } while (--s->match_length != 0);
                 s->strstart++;
+            } else {
+                s->match_length = 0;
+                s->strstart += match_length;
+                s->ins_h = s->window[s->strstart];
+                s->ins_h = UPDATE_HASH(
+                    s, s->ins_h, s->window[s->strstart + 1]);
             }
         } else {
             bflush = tally_inline(s, 0, s->window[s->strstart]) != 0;

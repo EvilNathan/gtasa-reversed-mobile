@@ -1165,8 +1165,13 @@ void finish_input_pass(jpeg_decompress_struct* cinfo) { // 0x56DEFC
 } // namespace
 
 void jinit_input_controller(jpeg_decompress_struct* cinfo) { // 0x56D868
+    // Batch56: pool PERMANENT, bukan IMAGE. TERAMATI
+    // disasm 0x56d87c-0x56d888 alloc_small(cinfo, w1=0,
+    // 0x30) + batch55 jpeg raster0 log @2 orig
+    // src.init_source vs rev malloc(16072) (chunk pool
+    // IMAGE pertama: hdr+48+slop 16000).
     auto* inputctl = static_cast<my_input_controller*>(
-        AllocSmall(cinfo, JPOOL_IMAGE,
+        AllocSmall(cinfo, JPOOL_PERMANENT,
                    sizeof(my_input_controller)));
     cinfo->inputctl = &inputctl->pub;
     inputctl->pub.consume_input = consume_markers;

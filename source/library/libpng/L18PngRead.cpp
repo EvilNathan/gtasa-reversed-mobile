@@ -1238,6 +1238,13 @@ int png_image_read_direct(png_voidp arg) {
     if ((input_format & 4) != 0 && (image->flags & 4) == 0)
         gamma_arg = 100000;
     png_set_alpha_mode_fixed(png_ptr, 0, gamma_arg);
+    // Batch56: ASSOC_ALPHA (0x40) dibersihkan dari change
+    // segera sesudah alpha_mode pertama (ditangani
+    // alpha_mode=2), bukan hanya di cabang linear/add-
+    // alpha. TERAMATI disasm 0x297534 and w22,w28,~0x40
+    // + batch55 direct6 fmt 0x42 orig malloc(90) lanjut
+    // StartRow vs rev error unsupported transformation.
+    change &= ~0x40u;
 
     if (compose != 0) {
         png_fixed_point gamma = 0;

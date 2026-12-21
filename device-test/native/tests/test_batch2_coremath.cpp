@@ -286,7 +286,9 @@ std::string fbits(float f) {
 // crash tetap fail, hanya terlokalisasi.
 sigjmp_buf g_crashJmp;
 sigjmp_buf g_crashJmpCompare; // batch47 armed=2
+sigjmp_buf g_crashJmpOuter;   // batch56 guard luar init
 volatile sig_atomic_t g_crashArmed = 0;
+volatile sig_atomic_t g_crashOuter = 0;
 volatile sig_atomic_t g_crashSig = 0;
 char g_crashLast[192] = {};
 void crashHandler(int sig) {
@@ -299,6 +301,15 @@ void crashHandler(int sig) {
         siglongjmp(g_crashArmed == 2 ? g_crashJmpCompare
                                      : g_crashJmp,
                    sig);
+    }
+    // batch56: abort di region unarmed di dalam
+    // runScripts (antar sisi/skrip) untuk case init
+    // yang crash sig6 utuh batch44-55 tanpa nama:
+    // guard luar per skrip menangkapnya jadi fail
+    // bernama, skrip lain + teardown tetap jalan.
+    if (g_crashOuter) {
+        g_crashSig = sig;
+        siglongjmp(g_crashJmpOuter, sig);
     }
     // batch45: crash di luar armed (snapState/komparasi/
     // teardown sesudah invoke) JANGAN _exit(128+sig):
@@ -2681,7 +2692,7 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
     c.check(true, "init checkpoint sesudah setupCase");
     using VoidFn = void (*)(void*);
     std::vector<Script> scripts = {
-        {"init surface+pedstats",
+        {"init surface+pedstats #0 SurfaceInfos_c::Init",
          [] {
              std::memset(fab(0), 0xAA, 0xC00);
              pInt("CFileMgr::OpenFile", {77, 77, 77, 77});
@@ -2709,17 +2720,40 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                                reinterpret_cast<VoidFn>(fn)(
                                    (void*)fab(0));
                            });
+             return std::string("ok");
+         },
+         {"CALL SurfaceInfos_c::Init"}, {"asing"}},
+        {"init surface+pedstats #1 CPedStats::Initialise",
+         [] {
+             std::memset(fab(0), 0xAA, 0xC00);
+             pInt("CFileMgr::OpenFile", {77, 77, 77, 77});
+             g_lines = {
+                 "; adhesive", "RUBBER 1.0", "HARD - 0.5", "",
+                 nullptr,
+                 "# surface",
+                 "TARMAC ROAD 0.9 1.0 DEFAULT NONE 0 0 0 0 0 0 0 0 "
+                 "0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 SPARKS",
+                 "GRASS_SHORT_LUSH LOOSE 0.5 0.8 MUDDY SPARKS 1 0 "
+                 "1 0 0 1 0 0 0 0 1 1 2 0 1 0 0 0 0 0 0 0 0 WOOD",
+                 nullptr,
+                 "TARMAC 1 0 0 0 0 0 0 0 0",
+                 "GRASS_SHORT_LUSH 0 1 0 0 0 0 0 1 0",
+                 nullptr,
+                 "# pedstats",
+                 "PLAYER 20 15 50 50 50 50 1 1 0 0",
+                 "COP 30 25 60 60 60 60 2 1 0 1",
+                 nullptr,
+             };
+         },
+         [](const std::vector<void*>& f) {
              callClaimVoid("CPedStats::Initialise", f[1],
                            [](void* fn) {
                                reinterpret_cast<void (*)()>(fn)();
                            });
              return std::string("ok");
          },
-         {"CALL SurfaceInfos_c::Init", "OpenFile",
-          "surfinf", "CALL CPedStats::Initialise",
-          "LoadEventIndices"},
-         {"asing"}},
-        {"init userdisplay+hud",
+         {"CALL CPedStats::Initialise"}, {"asing"}},
+        {"init userdisplay+hud #0 CUserDisplay::Process",
          [] {
              entitySeed(1, 3, 7, 0x81, 10, 20, 5, 9);
              at<uint8_t>(fab(1), 0x585) = 1;
@@ -2750,15 +2784,43 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                            [](void* fn) {
                                reinterpret_cast<void (*)()>(fn)();
                            });
+             return std::string("ok");
+         },
+         {"CALL CUserDisplay::Process"}, {}},
+        {"init userdisplay+hud #1 CHud::Initialise",
+         [] {
+             entitySeed(1, 3, 7, 0x81, 10, 20, 5, 9);
+             at<uint8_t>(fab(1), 0x585) = 1;
+             entitySeed(2, 2, 400, 0x81, 10, 20, 5);
+             setPtr(1, 0x708, 2);
+             gptr("_ZN6CWorld7PlayersE", 0, 1);
+             gw<uint8_t>("_ZN6CWorld13PlayerInFocusE", 0, 0);
+             modelSeed(3, 0, 255, 100);
+             std::strcpy(reinterpret_cast<char*>(fab(3) + 0x62),
+                         "admiral");
+             gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 400 * 8, 3);
+             pFab("CText::Get", {{4, 0}});
+             std::strcpy(reinterpret_cast<char*>(fab(4)), "Admiral");
+             // PlaceName pNavZone +0 (PlaceName.h);
+             // +0x20 lama menulis ke OnscnTimer.
+             gptr("_ZN12CUserDisplay9PlaceNameE", 0, 5);
+             at<uint32_t>(fab(5), 0) = 0;
+             pFab("CTheZones::FindSmallestZoneForPosition", {{5, 0}});
+             pFab("CZone::GetTranslatedName", {{6, 0}});
+             std::strcpy(reinterpret_cast<char*>(fab(6)), "Zone");
+             g_posRelWrite = true;
+             g_posRelVec[0] = 10; g_posRelVec[1] = 20;
+             g_posRelVec[2] = 5;
+             pInt("CTxdStore::AddTxdSlot", {7});
+         },
+         [](const std::vector<void*>& f) {
              callClaimVoid("CHud::Initialise", f[3],
                            [](void* fn) {
                                reinterpret_cast<void (*)()>(fn)();
                            });
              return std::string("ok");
          },
-         {"CALL CUserDisplay::Process", "SetVehicleName",
-          "CALL CHud::Initialise", "AddTxdSlot", "SetTexture"},
-         {}},
+         {"CALL CHud::Initialise"}, {}},
         {"init userdisplay on foot",
          [] {
              entitySeed(1, 3, 7, 0x81, 10, 20, 5, 9);
@@ -2785,10 +2847,29 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
          {}},
     };
     for (size_t i = 0; i < scripts.size(); ++i) {
-        runScripts(c, claims, 4, {scripts[i]}, "init");
-        c.check(true, (std::string("init checkpoint sesudah ") +
-                       scripts[i].name)
-                          .c_str());
+        // batch56: guard luar per skrip (lihat handler).
+        crashInstall();
+        g_crashOuter = 1;
+        if (sigsetjmp(g_crashJmpOuter, 1) == 0) {
+            runScripts(c, claims, 4, {scripts[i]}, "init");
+            g_crashOuter = 0;
+            c.check(true,
+                    (std::string("init checkpoint sesudah ") +
+                     scripts[i].name)
+                        .c_str());
+        } else {
+            g_crashOuter = 0;
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            c.check(false,
+                    (std::string("init crash luar ") +
+                     scripts[i].name + " sig" +
+                     num((long long)g_crashSig) + " last=" +
+                     g_crashLast)
+                        .c_str());
+        }
+        crashRestore();
     }
     // Teardown manual ter-guard: crash restore global/
     // patch jadi fail bernama, bukan crash case utuh;
@@ -3331,6 +3412,16 @@ DT_TEST(batch2_coremath, batch2_coremath_physical,
             c, claims, 3, patches, grestore,
             {"_ZN9CPhysical8GetSpeedERK7CVector",
              "_ZN9CPhysical10ApplyForceE7CVectorS0_b",
+             // batch56: operator*(CMatrix,CMatrix) exclude
+             // simetris. batch55 dettach logdiff@5 orig
+             // mat kedua t=(7368736d,6e714578,7f7f7f7f)
+             // sampah stack vs rev t=0: tmp CMatrix default
+             // ctor membiarkan translasi tak terinisialisasi
+             // (quirk ledger Dettach), ResetOrientation/
+             // Rotate mempertahankan translasi sampah itu.
+             // Badan asli kedua sisi: up vector hanya dari
+             // kolom rotasi, translasi tmp tak terpakai.
+             "_ZmlRK7CMatrixS1_",
              "_ZN9CPhysical14ApplyTurnForceE7CVectorS0_b"},
             "physical"))
         return;

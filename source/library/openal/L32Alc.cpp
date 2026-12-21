@@ -1350,8 +1350,14 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         if (v >= 1 && v <= 16) dev->NumAuxSends = (ALuint)v;
     }
     if (ALCenum err = dev->Funcs->OpenPlayback(dev, deviceName)) {
+        // Batch56: jalur gagal TANPA DecRef/ClosePlayback.
+        // TERAMATI disasm 0x2fd864-0x2fd8ac + batch55
+        // alcOpenDevice2 log @7 orig free(H+0) vs rev
+        // ClosePlayback: mutex_destroy, al_free poison-
+        // walk, baru SetNullError (pola capture).
+        pthread_mutex_destroy(dev->MutexPtr());
+        FreeDeviceMem(dev);
         SetNullError(err);
-        ALCdevice_DecRef(dev);
         return nullptr;
     }
     if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");

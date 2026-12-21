@@ -3339,6 +3339,10 @@ void allVirt(int ret) {
 }
 void rendererSeed() {
     commonSeed(); allVirt(1);
+    // batch56: slot 18 (VIRT@144) harus return pointer:
+    // batch55 renderer crash kedua sisi sesudah
+    // VIRT@144(F1,ret=1) -- hasil 1 di-deref caller.
+    virtPreset(18, {Preset{0, 4, 0, nullptr, 0, {0, 0, 0}}});
     gptr("_ZN9CRenderer21ms_aVisibleEntityPtrsE", 0, 1);
     gptr("_ZN9CRenderer18ms_aVisibleLodPtrsE", 0, 1);
     gptr("_ZN9CRenderer23ms_aInVisibleEntityPtrsE", 0, 2);
@@ -3399,22 +3403,28 @@ DT_TEST(batch3_coremath, batch3_coremath_renderer,
                     "_ZN9CRenderer21AddEntityToRenderListEP7CEntityf",
                     "_ZN7CCamera21CalculateGroundHeightEj"}, "renderer")) return;
     std::vector<Script> scripts = {
-        {"renderer render+visibility", [] { rendererSeed(); },
+        // batch56: dipecah render vs visibility (crash render
+        // batch55 menutupi want Setup*Visibility).
+        {"renderer render", [] { rendererSeed(); },
          [](const std::vector<void*>& f) {
              using V = void (*)(); using VE = void (*)(void*);
              callClaimVoid("CRenderer::RenderOneRoad", f[0], [](void* fn){ reinterpret_cast<VE>(fn)(fab(1)); });
              callClaimVoid("CRenderer::RenderRoads", f[1], [](void* fn){ reinterpret_cast<V>(fn)(); });
              callClaimVoid("CRenderer::RenderEverythingBarRoads", f[2], [](void* fn){ reinterpret_cast<V>(fn)(); });
              callClaimVoid("CRenderer::PreRender", f[3], [](void* fn){ reinterpret_cast<V>(fn)(); });
+             return std::string("ok");
+         },
+         {"CALL CRenderer::RenderOneRoad", "CALL CRenderer::RenderRoads",
+          "CALL CRenderer::RenderEverythingBarRoads", "CALL CRenderer::PreRender"}, {}},
+        {"renderer visibility", [] { rendererSeed(); },
+         [](const std::vector<void*>& f) {
              float d = 10.0f;
              int a = callClaim<int (*)(void*, void*, float, bool)>("CRenderer::SetupMapEntityVisibility", f[4], (void*)fab(1), (void*)fab(5), 10.0f, true);
              int b = callClaim<int (*)(void*, float*)>("CRenderer::SetupEntityVisibility", f[5], (void*)fab(1), &d);
              int e = callClaim<int (*)(void*, float*)>("CRenderer::SetupBigBuildingVisibility", f[6], (void*)fab(1), &d);
              return num(a) + "," + num(b) + "," + num(e) + "," + fbits(d);
          },
-         {"CALL CRenderer::RenderOneRoad", "CALL CRenderer::RenderRoads",
-          "CALL CRenderer::RenderEverythingBarRoads", "CALL CRenderer::PreRender",
-          "CALL CRenderer::SetupMapEntityVisibility", "CALL CRenderer::SetupEntityVisibility",
+         {"CALL CRenderer::SetupMapEntityVisibility", "CALL CRenderer::SetupEntityVisibility",
           "CALL CRenderer::SetupBigBuildingVisibility"}, {}},
         {"renderer scan+construct+request",
          [] { rendererSeed(); g_scanCoords = {{60, 60}, {15, 15}}; },
@@ -3485,6 +3495,13 @@ DT_TEST(batch3_coremath, batch3_coremath_world,
     auto seed = [] {
         commonSeed(); allVirt(1);
         entitySeed(12, 2, 400, 0x81, 0, 0, 0);
+        // batch56: m_nPedType fab12+0x720=4 (non-player).
+        // batch55 clear area logdiff@7 orig GetPedsGroup(F15)
+        // +RemovePed vs rev CanBeDeleted(F12): rev IsPlayer
+        // inline membaca pedType 0 -> player -> skip ped;
+        // orig IsPlayer sink preset 0 -> lanjut. Seed 4
+        // menyamakan cabang (IsPlayer false kedua sisi).
+        at<int32_t>(fab(12), 0x720) = 4;
         setPtr(12, 0x150, 17);
         poolSeed("_ZN6CPools11ms_pPedPoolE", 11, 12, 13, 1);
         poolSeed("_ZN6CPools15ms_pVehiclePoolE", 11, 12, 13, 1);
@@ -3575,6 +3592,11 @@ DT_TEST(batch3_coremath, batch3_coremath_entity,
         // allVirt(1) membuat m_pRwObject=1 lalu crash
         // RwObjectMatrix (JSONL last=VIRT@88 ret=1).
         virtPreset(11, {Preset{0, 4, 0, nullptr, 0, {0, 0, 0}}});
+        // batch56: slot 2/3 (AsAtomic/AsDamage, VIRT@16)
+        // return mi fabrikasi: batch55 entity crash kedua
+        // sisi sesudah VIRT@16(F5,ret=1) di-deref.
+        virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+        virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
         at<uint8_t>(fab(5), 0x27) = 1;
         std::memset(fab(14), 0, 0x200);
         fab(14)[0] = 1; fab(14)[4] = 1; fab(14)[8] = 1; fab(14)[12] = 1;
@@ -3599,18 +3621,25 @@ DT_TEST(batch3_coremath, batch3_coremath_entity,
          {"CALL CEntity::ModifyMatrixForTreeInWind", "CALL CEntity::DestroyEffects",
           "CBaseModelInfo::Get2dEffect[sink]", "CALL CEntity::GetIsBoundingBoxOnScreen",
           "CALL CEntity::Add", "CALL CEntity::Remove"}, {}},
-        {"entity create+attach+rw+prerender", seed,
+        // batch56: dipecah (crash VIRT@16 batch55 menutupi
+        // CreateRwObject/PreRender).
+        {"entity create+attach", seed,
          [](const std::vector<void*>& f) {
              using VE = void (*)(void*);
              callClaimVoid("CEntity::CreateEffects", f[5], [](void* fn){ reinterpret_cast<VE>(fn)(fab(1)); });
              callClaimVoid("CEntity::AttachToRwObject", f[6], [](void* fn){ reinterpret_cast<void (*)(void*, void*, bool)>(fn)(fab(1), fab(4), true); });
+             return std::string("ok");
+         },
+         {"CALL CEntity::CreateEffects", "CALL CEntity::AttachToRwObject"}, {}},
+        {"entity rw+prerender", seed,
+         [](const std::vector<void*>& f) {
+             using VE = void (*)(void*);
              int rw = callClaim<int (*)(void*)>("CEntity::CreateRwObject", f[7], (void*)fab(1));
              at<uint8_t>(fab(5), 0x27) = 0;
              callClaimVoid("CEntity::PreRender", f[8], [](void* fn){ reinterpret_cast<VE>(fn)(fab(1)); });
              return num(rw);
          },
-         {"CALL CEntity::CreateEffects", "CALL CEntity::AttachToRwObject",
-          "CALL CEntity::CreateRwObject", "CALL CEntity::PreRender"}, {}},
+         {"CALL CEntity::CreateRwObject", "CALL CEntity::PreRender"}, {}},
         {"entity variants+mutasi",
          [seed] {
              seed();
@@ -3662,6 +3691,13 @@ DT_TEST(batch3_coremath, batch3_coremath_physical,
     if (!setupCase(c, claims, 6, patches, grestore,
                    {"_ZN9CPhysical10ApplyForceE7CVectorS0_b",
                     "_ZN9CPhysical8GetSpeedE7CVector",
+                    // batch56: GetIsTouching(vec,float) exclude
+                    // simetris: batch55 logdiff@9 orig sink
+                    // GetIsTouching(F2,0,2.0,ret=0) vs rev -
+                    // (inline di ProcessEntityCollision).
+                    // Badan asli: centre fab2 (10,0,0) vs titik
+                    // 0 radius col 2+2 -> false kedua sisi.
+                    "_ZNK7CEntity13GetIsTouchingERK7CVectorf",
                     "_ZNK7CEntity14GetBoundCentreER7CVector"},
                    "physical")) return;
     auto seed = [] {
@@ -3745,20 +3781,37 @@ DT_TEST(batch3_coremath, batch3_coremath_firerope,
         at<uint32_t>(fab(22), 0x300) = 7;
         at<float>(fab(22), 0x30C) = 20.0f; at<float>(fab(22), 0x310) = 0.5f;
         setPtr(22, 0x318, -1); setPtr(22, 0x320, -1); setPtr(22, 0x328, -1);
+        // batch56: g_fx+0x48 smoke system fab14: tanpa seed
+        // AddParticle this=null kedua sisi (batch55).
+        gptr("g_fx", 0x48, 14);
         pFab("FxManager_c::CreateFxSystem", {{14, 0}});
         pFab("FxManager_c::FindFxSystemBP", {{14, 0}});
     };
     std::vector<Script> scripts = {
-        {"fire start vec+entity+extinguish", seed,
+        // batch56: dipecah per klaim (crash sesudah Play +
+        // logdiff AddParticle batch55 di Extinguish menutupi
+        // StartFire; seed segar: fire aktif pertama saja).
+        {"fire start vec", seed,
          [](const std::vector<void*>& f) {
              Vec3 pos{0, 0, 0}; void* mgr = globalPtr("gFireManager");
              void* a = callClaim<void* (*)(void*, Vec3, float, unsigned char, void*, unsigned, signed char, unsigned char)>("CFireManager::StartFire#vec", f[0], mgr, pos, 5.0f, (unsigned char)1, (void*)fab(1), 0u, (signed char)0, (unsigned char)1);
-             void* b = callClaim<void* (*)(void*, void*, void*, float, unsigned char, unsigned, signed char)>("CFireManager::StartFire#entity", f[1], mgr, (void*)fab(16), (void*)fab(1), 5.0f, (unsigned char)1, 0u, (signed char)0);
-             callClaimVoid("CFireManager::ExtinguishPointWithWater", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, Vec3, float, float)>(fn)(mgr, pos, 5.0f, 1.0f); });
-             return ptrTag(a) + "," + ptrTag(b);
+             return ptrTag(a);
          },
-         {"CALL CFireManager::StartFire#vec", "CALL CFireManager::StartFire#entity",
-          "CALL CFireManager::ExtinguishPointWithWater", "rand[sink]"}, {}},
+         {"CALL CFireManager::StartFire#vec", "rand[sink]"}, {}},
+        {"fire start entity", seed,
+         [](const std::vector<void*>& f) {
+             void* mgr = globalPtr("gFireManager");
+             void* b = callClaim<void* (*)(void*, void*, void*, float, unsigned char, unsigned, signed char)>("CFireManager::StartFire#entity", f[1], mgr, (void*)fab(16), (void*)fab(1), 5.0f, (unsigned char)1, 0u, (signed char)0);
+             return ptrTag(b);
+         },
+         {"CALL CFireManager::StartFire#entity"}, {}},
+        {"fire extinguish water", seed,
+         [](const std::vector<void*>& f) {
+             Vec3 pos{0, 0, 0}; void* mgr = globalPtr("gFireManager");
+             callClaimVoid("CFireManager::ExtinguishPointWithWater", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, Vec3, float, float)>(fn)(mgr, pos, 5.0f, 1.0f); });
+             return std::string("ok");
+         },
+         {"CALL CFireManager::ExtinguishPointWithWater"}, {}},
         {"creeping+rope hook+pickup+register", seed,
          [](const std::vector<void*>& f) {
              Vec3 pos{0, 0, 0};
@@ -3831,6 +3884,9 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
         // crash FindRelatedModelInfoCB dua sisi.
         virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
         virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+        // batch56: slot 7 (VIRT@56) return pointer: batch55
+        // loaders crash kedua sisi sesudah VIRT@56(F23,ret=1).
+        virtPreset(7, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
         at<int16_t>(fab(5), 0x2A) = -1;
         pInt("CFileMgr::OpenFile", {123, 124, 125, 126, 127, 128});
         pStr("GetFrameNodeName", {"modela_dam"});
@@ -3850,16 +3906,26 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
         gw<uint32_t>("_ZN10CStreaming12ms_imageSizeE", 0, 4096);
     };
     std::vector<Script> scripts = {
-        {"loaders related+object instance", [seed] { seed(); },
+        // batch56: dipecah per klaim (crash VIRT@56 batch55
+        // menutupi LoadObjectInstance#instance).
+        {"loaders related", [seed] { seed(); },
          [](const std::vector<void*>& f) {
              void* a = callClaim<void* (*)(void*, void*)>("CFileLoader::FindRelatedModelInfoCB", f[0], (void*)fab(4), (void*)nullptr);
-             void* b = callClaim<void* (*)(const char*)>("CFileLoader::LoadObjectInstance#line", f[1], "400 modela 0 1 2 3 0 0 0 1 -1");
-             void* d = callClaim<void* (*)(void*, const char*)>("CFileLoader::LoadObjectInstance#instance", f[2], (void*)fab(19), "modela");
-             return ptrTag(a) + "," + ptrTag(b) + "," + ptrTag(d);
+             return ptrTag(a);
          },
-         {"CALL CFileLoader::FindRelatedModelInfoCB", "GetFrameNodeName[sink]",
-          "CALL CFileLoader::LoadObjectInstance#line",
-          "CALL CFileLoader::LoadObjectInstance#instance"}, {}},
+         {"CALL CFileLoader::FindRelatedModelInfoCB", "GetFrameNodeName[sink]"}, {}},
+        {"loaders object instance line", [seed] { seed(); },
+         [](const std::vector<void*>& f) {
+             void* b = callClaim<void* (*)(const char*)>("CFileLoader::LoadObjectInstance#line", f[1], "400 modela 0 1 2 3 0 0 0 1 -1");
+             return ptrTag(b);
+         },
+         {"CALL CFileLoader::LoadObjectInstance#line"}, {}},
+        {"loaders object instance", [seed] { seed(); },
+         [](const std::vector<void*>& f) {
+             void* d = callClaim<void* (*)(void*, const char*)>("CFileLoader::LoadObjectInstance#instance", f[2], (void*)fab(19), "modela");
+             return ptrTag(d);
+         },
+         {"CALL CFileLoader::LoadObjectInstance#instance"}, {}},
         {"loaders pedgroups+ini+colours+upgrades",
          [seed] {
              seed();
@@ -3941,7 +4007,20 @@ DT_TEST(batch3_coremath, batch3_coremath_playercam,
          {"CALL CPlayerInfo::EvaluateCarPosition", "CCarEnterExit::GetNearestCarDoor[sink]",
           "CALL CPlayerInfo::StreamParachuteWeapon", "CALL CPlayerInfo::FindObjectToSteal"}, {}},
         {"playercam path splines+ground height",
-         [seed] { seed(); g_lines = {"2", "0 0 0 1", "1 1 1 1", ";", "1", "0 0 0 0 0 0 0 0 0 0", nullptr}; },
+         [seed] { seed();
+             // batch56: posisi kamera jauh (mat fab9 tx=1000)
+             // agar CalculateGroundHeight tidak kena cache
+             // statics lastPos (batch55 ret orig 1,3,5 dari
+             // statics lama vs rev 0,0,0 + want
+             // ProcessVerticalLine hilang di orig).
+             at<float>(fab(9), 0x30) = 1000.0f;
+             // Baris spline 4 float/array + array ketiga:
+             // batch55 alloc array ke-2 orig 20B (count1:
+             // 4 float+1) vs rev 44B (10 float+1) -- formula
+             // rev diperbaiki ke count*4 (Camera.cpp);
+             // array ketiga menguji index2 di rerun.
+             g_lines = {"2", "0 0 0 1", "1 1 1 1", ";", "1",
+                        "0 0 0 1", ";", "1", "2 2 2 1", nullptr}; },
          [](const std::vector<void*>& f) {
              unsigned long long r = callClaim<unsigned long long (*)(void*, unsigned long long)>("CCamera::LoadPathSplines", f[3], (void*)fab(0), 123ull);
              float h0 = callClaim<float (*)(void*, unsigned)>("CCamera::CalculateGroundHeight", f[4], (void*)fab(0), 0u);

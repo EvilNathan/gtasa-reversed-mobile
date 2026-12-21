@@ -507,7 +507,16 @@ SynthState SynthBegin(double *bandPtr, int channel, void *fr,
         for (int i = 0; i < 32; ++i) bandPtr[i] *= eq[i];
     }
     int bo = AtC<int>(fr, 0x485c);
-    if (channel == 0) At<int>(fr, 0x485c) = (bo + 15) & 15;
+    // Batch56: channel 0 memakai bo BARU sesudah update,
+    // bukan bo lama. TERAMATI disasm synth_1to1
+    // 0x2e2dac-0x2e2dd0 (bo=(bo+15)&15 disimpan lalu w24
+    // itu yang dipakai dct64/sum; channel 1 membaca bo
+    // tersimpan) + batch55 synthdiag: bufs ch1 identik,
+    // ch0 rev buf0 = orig buf1, output sign-flip.
+    if (channel == 0) {
+        bo = (bo + 15) & 15;
+        At<int>(fr, 0x485c) = bo;
+    }
     double *buf0 = At<double *>(fr, 0x4830 + channel * 16);
     double *buf1 = At<double *>(fr, 0x4838 + channel * 16);
     if (bo & 1) {

@@ -1,3 +1,50 @@
+// Batch56 ped frontier (HEAD 312c448): batch55
+// ped_wave13 473 pass / 20 crash / 0 timeout (493
+// case); mode 12 moved nothing. Mode 13 (_b) is a
+// superset of mode 12 for the 20 remaining _a
+// crashes; _w344 stays mode 11 and passing _u cases
+// stay mode 10. Roots INFERENSI kuat from rev source
+// + fixture, BELUM TERBUKTI on device (no verified
+// claim): (1) gMatrixList was never seeded (BSS
+// zero, InitMatrixArray never runs in the harness):
+// ctor CPhysical::AllocateStaticMatrix -> AddOrSteal
+// derefs the empty free/list1 sentinels, and dtor
+// CPlaceable::~CPlaceable unlinks fixture matBuf
+// whose m_pPrev/m_pNext lanes (+0x58/+0x60) are
+// zero. Mode 13 seeds gMatrixList Init-shaped
+// (sentinels, 8 free store links in objBuf tail,
+// matBuf linked into list2 so the dtor unlink is
+// valid). (2) Cop ctor iter 0 (COPTYPE_NORMAL):
+// GetDefaultCopModel returns -1 when no cop model
+// is loaded, then SetModelIndex((uint32)-1) reads
+// ms_modelInfoPtrs[4294967295]; mode 13 marks
+// streaming entry 283 loaded. (3) Frame fixture
+// lanes were shifted: RwFrameLayout (DWARF) is
+// objectList +0xA0, child +0xB0, next +0xB8, root
+// +0xC0, node-name plugin after the 0xC8 struct;
+// fixture seeded object list +0x90, root +0xB0 and
+// name +0xB0, so CloneAtomic SetFrame derefed the
+// zero head+0xA8 and clump-destroy recursed into
+// the "test" bytes as a child frame. Mode 13 seeds
+// the real lanes, name at +0xC8 (plugin offset
+// 0xC8), clump light/camera lists empty for the
+// dtor/PreInstance destroy, and the clump
+// visibility plugin offset (0x58; alpha lane
+// +0x5C) so ProcessControl alpha does not read
+// clump+3. (4) ProcessControl: ped type cop/medic,
+// standing+looking, zero move/extracted velocity,
+// move state still, no ground physical/player data
+// (idle SkipPhysics path, buoyancy early return),
+// event scanner not due, recording task simple
+// with a self subtask so ManageTasks does not
+// delete subBuf (not a task-pool slot). Rebuild/
+// clothes, CloneAtomic, PreInstanceClump and
+// ConstructTextures downstream (stream write/
+// destroy/read, plugin registry, texture DB/raster
+// lanes) remain discriminator BELUM TERBUKTI beyond
+// these shared roots. cases.inc regen by
+// integrator. No verified claim.
+//
 // Batch55 ped frontier (HEAD 1c126f6): batch54 ped_wave13
 // 473 pass / 20 crash / 0 timeout (493 case); mode 11
 // gained SetRenderStates. Mode 12 (_a) is a superset of
@@ -1342,6 +1389,12 @@ const GlobDef kGlobs[] = {
     {"_ZN12CAnimManager16ms_numAnimBlocksE", 0x4, 84},
     // Batch55 mode 12 only: effects-loading-disabled byte.
     {"AEAudioHardware", 0x10, 85},
+    // Batch56 mode 13 only: matrix link list (Init
+    // shape seeded in seedGlobals) + clump visibility
+    // plugin offset.
+    {"gMatrixList", 0x278, 86},
+    {"_ZN18CVisibilityPlugins20ms_clumpPluginOffsetE",
+     0x4, 87},
 };
 
 struct Guards {
@@ -1382,7 +1435,7 @@ struct Guards {
     // keeps the snapshot comparison valid either way.
     struct GlobSlot { unsigned char* po = nullptr;
                       unsigned char* pr = nullptr; int off = 0; };
-    GlobSlot globs[176];
+    GlobSlot globs[192];
     int globBytes = 0;
     unsigned char globSavedO[0x14000];
     unsigned char globSavedR[0x14000];
@@ -1646,6 +1699,19 @@ struct Guards {
                            idx * 0x18 + 8, nullptr);
         }
     }
+    // Batch56 mode 13: cop model 283 loaded so
+    // GetDefaultCopModel does not return -1.
+    void seedMode13Side(int side) {
+        seedMode11Side(side);
+        StreamPtrs& st = stream[side];
+        if (!st.info) return;
+        unsigned char* e = st.info + 283 * 0x14;
+        std::memset(e, 0, 0x14);
+        put<int16_t>(e, 0, -1);
+        put<int16_t>(e, 2, -1);
+        put<int16_t>(e, 4, -1);
+        e[0x10] = 1; // STREAMING_STATUS_LOADED
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1713,7 +1779,48 @@ struct Guards {
                 continue; // batch54: mode-11-only glob
             if (kGlobs[i].seed >= 85 && curMode < 12)
                 continue; // batch55: mode-12-only glob
-            if (curMode >= 12 && kGlobs[i].seed >= 85) {
+            if (kGlobs[i].seed >= 86 && curMode < 13)
+                continue; // batch56: mode-13-only glob
+            if (curMode >= 13 && kGlobs[i].seed == 86) {
+                // gMatrixList Init shape: sentinel pairs
+                // + 8 free store links (objBuf tail,
+                // past the mode-12 hierarchy matrices);
+                // fixture matBuf linked into list2 so
+                // ~CPlaceable can unlink it.
+                if (!p) continue;
+                std::memset(p, 0, 0x278);
+                unsigned char* store = s.objBuf + 0x10800;
+                std::memset(store, 0, 8 * 0x68);
+                auto link = [&](unsigned char* at, int off,
+                                void* v) { put<void*>(at, off, v); };
+                link(p, 0x60, p + 0x68);   // first1.next
+                link(p, 0x68 + 0x58, p);   // last1.prev
+                link(p, 0xD0 + 0x60, s.matBuf); // first2.next
+                link(p, 0x138 + 0x58, s.matBuf); // last2.prev
+                link(s.matBuf, 0x50, s.objBuf); // pPlaceable
+                link(s.matBuf, 0x58, p + 0xD0);
+                link(s.matBuf, 0x60, p + 0x138);
+                link(p, 0x1A0 + 0x60, store); // freeFirst.next
+                link(p, 0x208 + 0x58, store + 7 * 0x68);
+                link(p, 0x270, store);     // m_pStore
+                for (int j = 0; j < 8; ++j) {
+                    unsigned char* l = store + j * 0x68;
+                    link(l, 0x58,
+                         j == 0 ? static_cast<void*>(p + 0x1A0)
+                                : static_cast<void*>(l - 0x68));
+                    link(l, 0x60,
+                         j == 7 ? static_cast<void*>(p + 0x208)
+                                : static_cast<void*>(l + 0x68));
+                }
+                continue;
+            }
+            if (curMode >= 13 && kGlobs[i].seed == 87) {
+                // Clump visibility info after the 0x58
+                // clump struct; alpha at +0x5C.
+                if (p) put<int>(p, 0, 0x58);
+                continue;
+            }
+            if (curMode >= 12 && kGlobs[i].seed == 85) {
                 if (p) {
                     std::memset(p, 0, kGlobs[i].size);
                     p[1] = 1; // effects loading disabled
@@ -1939,7 +2046,9 @@ struct Guards {
                                           origBase + 0xC885C0)
                                     : nullptr)
                         : revPluginOffset;
-                    if (t) put<int>(t, 0, 0xB0);
+                    if (t)
+                        put<int>(t, 0,
+                                 curMode >= 13 ? 0xC8 : 0xB0);
                     continue;
                 }
                 if (kGlobs[i].seed == 62) { // pNastyClump
@@ -2249,6 +2358,8 @@ struct Guards {
                 continue; // batch53: mode-10-only glob
             if (kGlobs[i].seed >= 85 && curMode < 12)
                 continue; // batch55: mode-12-only glob
+            if (kGlobs[i].seed >= 86 && curMode < 13)
+                continue; // batch56: mode-13-only glob
             if (curMode >= 8 && kGlobs[i].seed == 71)
                 p = origSide ? oldDescO : oldDescR;
             if (curMode >= 5 &&
@@ -3783,6 +3894,70 @@ void enrichSide(Side& s, int iter, int mode = 1,
             put<void*>(intel, 0x60, s.objBuf);
         }
     }
+    if (mode >= 13) {
+        // Batch56 mode 13 (variant _b): see header.
+        // Real RwFrame lanes (objectList +0xA0, child
+        // +0xB0, next +0xB8, root +0xC0); node name
+        // moves to the plugin slot at +0xC8.
+        auto fixFrame = [](unsigned char* frame) {
+            char name[0x18];
+            std::memcpy(name, frame + 0xB0, 0x18);
+            put<void*>(frame, 0xA0, frame + 0xA0);
+            put<void*>(frame, 0xA8, frame + 0xA0);
+            put<void*>(frame, 0xB0, nullptr); // child
+            put<void*>(frame, 0xB8, nullptr); // next
+            put<void*>(frame, 0xC0, frame);   // root
+            std::memcpy(frame + 0xC8, name, 0x18);
+        };
+        fixFrame(aux + 0x1800);
+        if (std::strstr(sym, "RebuildCutscenePlayer")) {
+            for (int j = 0; j < 2; ++j)
+                fixFrame(s.objBuf + 0xE400 + j * 0x200);
+        }
+        // Clump destroy (dtor DeleteRwObject /
+        // PreInstanceClump): empty light/camera lists.
+        if (std::strstr(sym, "PedD1Ev") ||
+            std::strstr(sym, "PedD2Ev") ||
+            std::strstr(sym, "PreInstanceClump")) {
+            unsigned char* cl = s.clumpBuf;
+            put<void*>(cl, 0x20, cl + 0x20); // light list
+            put<void*>(cl, 0x28, cl + 0x20);
+            put<void*>(cl, 0x30, cl + 0x30); // camera list
+            put<void*>(cl, 0x38, cl + 0x30);
+        }
+        if (std::strstr(sym, "14ProcessControl")) {
+            // Idle standing cop/medic: SkipPhysics
+            // path, buoyancy early return.
+            put<int>(s.objBuf, 0x720,
+                     std::strstr(sym, "CCopPed") ? 6 : 18);
+            s.objBuf[0x584] |= 0x05; // standing|looking
+            s.objBuf[0x585] &= ~0x01; // not in vehicle
+            put<float>(s.objBuf, 0x68, 0.0f); // move speed
+            put<float>(s.objBuf, 0x6C, 0.0f);
+            put<float>(s.objBuf, 0x70, 0.0f);
+            put<float>(s.objBuf, 0x634, 0.0f); // extracted
+            put<float>(s.objBuf, 0x638, 0.0f);
+            put<int>(s.objBuf, 0x550, 1); // PEDMOVE_STILL
+            put<void*>(s.objBuf, 0x6D8, nullptr); // ground
+            put<void*>(s.objBuf, 0x540, nullptr); // player data
+            // Event scanner not due; recording task
+            // simple with self subtask (ManageTasks
+            // must not delete subBuf).
+            put<int>(s.intelBuf, 0x2D0, 2000000000);
+            put<int>(s.subBuf, 0x1C, 1); // IsSimpleTask
+            put<void*>(s.subBuf, 0x10, s.subBuf);
+            for (int off = 0x28; off < 0x60; off += 8)
+                put<void*>(s.intelBuf, off, nullptr);
+            put<void*>(s.intelBuf, 0x20, s.subBuf);
+            // Intelligence/task-manager/event-handler
+            // m_pPed lanes point at the self ped (the
+            // event-handler lane +0x68 was zero).
+            put<void*>(s.intelBuf, 0, s.objBuf);
+            put<void*>(s.intelBuf, 0x60, s.objBuf);
+            put<void*>(s.intelBuf, 0x68, s.objBuf);
+            s.objBuf[0x58E] |= 0x40; // dont accept IK look-ats
+        }
+    }
     (void)iter;
 }
 
@@ -4452,7 +4627,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 if (g.fontInitFn[side]) g.fontInitFn[side]();
                 rewriteSandboxFiles();
             }
-            if (mode >= 11) g.seedMode11Side(side);
+            if (mode >= 13) g.seedMode13Side(side);
+            else if (mode >= 11) g.seedMode11Side(side);
             else if (mode >= 10) g.seedMode10Side(side);
             g_freelistRing = mode >= 11;
             g_freelistRingNext = 0;
@@ -7059,60 +7235,60 @@ DT_TEST(ped_wave13, ped_w13_z7, "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv
     if (!g.install(c)) return;
     runEntry(c, kEntries[7], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_a9, "_Z10SetFatStatf") {
+DT_TEST(ped_wave13, ped_w13_b9, "_Z10SetFatStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[9], g, 12);
+    runEntry(c, kEntries[9], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a10, "_Z13SetMuscleStatf") {
+DT_TEST(ped_wave13, ped_w13_b10, "_Z13SetMuscleStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[10], g, 12);
+    runEntry(c, kEntries[10], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_a16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_b16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 12);
+    runEntry(c, kEntries[16], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_b17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 12);
+    runEntry(c, kEntries[17], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a18, "_ZN12CCivilianPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_b18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[18], g, 12);
+    runEntry(c, kEntries[18], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a19, "_ZN12CCivilianPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_b19, "_ZN12CCivilianPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[19], g, 12);
+    runEntry(c, kEntries[19], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_b21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 12);
+    runEntry(c, kEntries[21], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_b22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 12);
+    runEntry(c, kEntries[22], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a26, "_ZN7CCopPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_b26, "_ZN7CCopPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[26], g, 12);
+    runEntry(c, kEntries[26], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a27, "_ZN7CCopPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_b27, "_ZN7CCopPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[27], g, 12);
+    runEntry(c, kEntries[27], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_t39, "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
     Guards g;
@@ -7144,15 +7320,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_a52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_b52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 12);
+    runEntry(c, kEntries[52], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_b53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 12);
+    runEntry(c, kEntries[53], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -7284,10 +7460,10 @@ DT_TEST(ped_wave13, ped_w13_r232, "_ZN8CPedType8ShutdownEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[232], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_a244, "_Z10TryClothesPKcS0_S0_") {
+DT_TEST(ped_wave13, ped_w13_b244, "_Z10TryClothesPKcS0_S0_") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[244], g, 12);
+    runEntry(c, kEntries[244], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_r246, "_ZN13CPedAttractor16BroadcastArrivalEP4CPed") {
     Guards g;
@@ -7324,15 +7500,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_a271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_b271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 12);
+    runEntry(c, kEntries[271], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_b272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 12);
+    runEntry(c, kEntries[272], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -7364,10 +7540,10 @@ DT_TEST(ped_wave13, ped_w13_q289, "_ZN10CPedGroups7ProcessEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[289], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_a297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
+DT_TEST(ped_wave13, ped_w13_b297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[297], g, 12);
+    runEntry(c, kEntries[297], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_r298, "_Z20FindAtomicFromNameCBP8RpAtomicPv") {
     Guards g;
@@ -7379,10 +7555,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_a301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_b301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 12);
+    runEntry(c, kEntries[301], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -7409,15 +7585,15 @@ DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_a312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_b312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 12);
+    runEntry(c, kEntries[312], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_a313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
+DT_TEST(ped_wave13, ped_w13_b313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[313], g, 12);
+    runEntry(c, kEntries[313], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_s314, "_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed") {
     Guards g;
@@ -7464,10 +7640,10 @@ DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayE
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_a325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_b325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 12);
+    runEntry(c, kEntries[325], g, 13);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;

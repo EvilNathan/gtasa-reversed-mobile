@@ -187,7 +187,10 @@ class TextureDatabaseRuntime {
 public:
     static TextureDatabaseRuntime* GetDatabase(char const* name);
     static void Register(TextureDatabaseRuntime* database);
-    RwTexture* GetTexture(char const* name);
+    // static (batch55 _al: orig GetTexture(radar26)
+    // vs rev GetTexture() -- database pointer was
+    // passed as the name; canonical header agrees).
+    static RwTexture* GetTexture(char const* name);
 };
 
 void* FindPlayerVehicle(int32 player, bool flag);
@@ -1854,7 +1857,8 @@ void LoadSectionTexture(int32 index) {
     TextureDatabaseRuntime::Register(database);
     char name[32];
     std::snprintf(name, sizeof(name), "radar%02d.target", index);
-    RwTexture* texture = database->GetTexture(name);
+    RwTexture* texture =
+        TextureDatabaseRuntime::GetTexture(name);
     gRadarTextures[index] = texture;
     // refcount at +0x64, incremented without null check (quirk).
     (*reinterpret_cast<int32*>(reinterpret_cast<uint8*>(texture) +

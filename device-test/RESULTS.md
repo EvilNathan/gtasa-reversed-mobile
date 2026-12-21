@@ -840,3 +840,23 @@ game 13.833, library 1.665. Vetoed 37.
 Hasil ~/workspace/gtasa-results/2026-12-21-batch55/.
 Frontier batch56: hud crash 1458, vehicle crash 298/fail 114,
 ped crash 20, coremath/world sisa, library 443.
+
+## 2026-12-21 batch56 fix + rerun
+
+5 worker slice paralel (hud, vehicle, ped, coremath/world, library)
++ opencode muse-ember-1.1-free timeout 120s tanpa output (tidak
+memblokir). Fix: hud mode-18 _am 55 + pensiun veto 413 + FillGrid
+colour 0 + Fx this + Radar GetTexture static (1060/2166, crash
+1026), vehicle mode-13 _ah 32 + pensiun 40 + UpdateWheelMatrix
+node map invers (459/852, crash 283 fail 109), ped mode-13 _b 20
+gMatrixList/frame lane (482/493, crash 9 timeout 2), coremath
+split script + Camera LoadPathSplines alloc (batch2_coremath 7/9,
+batch3_coremath 1/8, batch4_coremath 1/9), library 6 fix disasm
+dsp/alc/png/jpeg/mpg123/zlib (batch2 10/29, batch3 11/53, batch4
+21/34). APK cases=15659 signer 4027eaca, install terverifikasi
+lastUpdateTime 23:18:05, rerun SM-A5560 12 grup. Apply veto 12
+file: raised=48, verified 15.498 -> 15.546/18.265 (85,11%);
+game 13.881, library 1.665. Vetoed 10.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch56/.
+Frontier batch57: hud crash 1026, vehicle crash 283/fail 109,
+ped crash 9/timeout 2, coremath/world sisa, library 443.

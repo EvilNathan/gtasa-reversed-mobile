@@ -5585,10 +5585,16 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
     RwFrame* frame = m_aCarNodes[node];
     if (!frame)
         return;
-    int32 wheel = node == 2   ? 0
-                  : node == 4 ? 1
-                  : node == 5 ? 2
-                  : node == 7 ? 3
+    // Node->wheel is the inverse of GetWheelPosn's
+    // wheelIds {5,7,2,4} (batch55 TERAMATI: PreRender
+    // node2 tz orig = heights[2] -- af 0.4 seeded,
+    // ag 3.14 smoothed -- rev wrote heights[0]
+    // 0.3/3.2; e66 could not discriminate, its lane
+    // zeroes all heights).
+    int32 wheel = node == 5   ? 0
+                  : node == 7 ? 1
+                  : node == 2 ? 2
+                  : node == 4 ? 3
                               : -1;
     CMatrix matrix(&frame->modelling, false);
     // Orig 0x679E00 saves modelling tx/ty before the
