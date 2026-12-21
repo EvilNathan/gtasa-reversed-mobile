@@ -955,38 +955,112 @@ extern "C" void ComputeAngleGains(const L38Device *device, float angle,
         gains[chanMap[0]] = sqrtf(t) * ingain;
         return;
     }
-    // hwidth > 0 (batch49, dari log batch48 elev-gain:
-    // angle=0.7 hwidth=0.5 gain=2, chanAngles tak terurut
-    // [0,pi/2,-pi/2,3pi/4] -> orig gains 1.868343/1.748078/
-    // 1.482986/1.680 persis formula di bawah): rotate SEMUA
-    // sudut relatif -angle (wrap ke [-pi,pi)), TANPA sort --
-    // tetangga adalah tetangga array apa adanya. Model lama
-    // (rotate hanya bila |angle|+hwidth>pi + sort + blend
-    // dua sisi + t=(hwidth-prev)/(a-prev)) memberi rev
-    // 2/1.651291/1.705/1.375029, beda dari orig.
+    // hwidth > 0: transkripsi batch52 dari disasm orig
+    // 0x311b3c. Model batch49 (rotate semua sudut relatif
+    // -angle) cocok elev-gain batch48 tetapi gagal fixture
+    // batch51 neg (angle=-2,hwidth=1): orig gain kanal
+    // terakhir 0.7788278, model lama 0.9448. Orig hanya
+    // merotasi array bila |angle|+hwidth>pi; selain itu
+    // center=angle dan chanAngles/chanMap apa adanya.
+    // factors diindeks nilai chanMap, kandidat luar interval
+    // di-blend f=c*(1-f)+f (bukan overwrite), dan output
+    // dibaca lewat chanMap device asli.
+    if (numChan <= 0) return;
+    float angles[kMaxChannels];
+    int maps[kMaxChannels];
+    float factors[kMaxChannels] = {};
+    float center;
+    if (fabsf(angle) + hwidth <= kPi) {
+        center = angle;
+        for (int i = 0; i < numChan; ++i) {
+            angles[i] = chanAngles[i];
+            maps[i] = chanMap[i];
+        }
+    } else {
+        center = 0.0f;
+        int out = 0;
+        if (angle > 0.0f) {
+            int start = 0;
+            while (start < numChan &&
+                   chanAngles[start] - angle < -kPi)
+                ++start;
+            if (start == numChan) start = 0;
+            for (int i = start; i < numChan; ++i) {
+                angles[out] = chanAngles[i] - angle;
+                maps[out++] = chanMap[i];
+            }
+            for (int i = 0; i < start; ++i) {
+                angles[out] = chanAngles[i] - angle + kTwoPi;
+                maps[out++] = chanMap[i];
+            }
+        } else {
+            int w = numChan - 1;
+            while (w >= 0 && chanAngles[w] - angle > kPi) --w;
+            if (w < 0) {
+                for (int i = 0; i < numChan; ++i) {
+                    angles[out] =
+                        chanAngles[i] - angle - kTwoPi;
+                    maps[out++] = chanMap[i];
+                }
+            } else {
+                int start = w + 2;
+                if (start > numChan) start = numChan;
+                for (int i = start; i < numChan; ++i) {
+                    angles[out] =
+                        chanAngles[i] - angle - kTwoPi;
+                    maps[out++] = chanMap[i];
+                }
+                for (int i = 0; i < start; ++i) {
+                    angles[out] = chanAngles[i] - angle;
+                    maps[out++] = chanMap[i];
+                }
+            }
+        }
+    }
+    const float lo = center - hwidth;
+    const float hi = center + hwidth;
+    auto blend = [&](int map, float candidate) {
+        factors[map] =
+            candidate * (1.0f - factors[map]) + factors[map];
+    };
     for (int i = 0; i < numChan; ++i) {
-        float a = chanAngles[i] - angle;
-        if (a < -kPi) a += kTwoPi;
-        else if (a >= kPi) a -= kTwoPi;
-        chanAngles[i] = a;
+        const float a = angles[i];
+        const int map = maps[i];
+        if (a >= lo && a <= hi) {
+            factors[map] = 1.0f;
+            continue;
+        }
+        if (a < lo) {
+            if (i + 1 < numChan) {
+                if (angles[i + 1] > lo)
+                    blend(map, 1.0f - (lo - a) /
+                                           (angles[i + 1] - a));
+            } else {
+                blend(map, 1.0f - (lo - a) /
+                                       (angles[0] + kTwoPi - a));
+            }
+        } else if (i > 0 && angles[i - 1] < hi) {
+            blend(map, (hi - angles[i - 1]) /
+                           (a - angles[i - 1]));
+        }
+        // Kandidat wrap tambahan ujung array (TERAMATI):
+        // elemen pertama menerima wrap-prev bila ia di atas
+        // hi atau elemen terakhir di bawah hi; elemen
+        // terakhir di atas hi menerima wrap-next bila
+        // elemen pertama di atas lo.
+        if (i == 0 && (a > hi || angles[numChan - 1] < hi)) {
+            blend(map, (hi + kTwoPi - angles[numChan - 1]) /
+                           (angles[0] + kTwoPi -
+                            angles[numChan - 1]));
+        }
+        if (i == numChan - 1 && a > hi && angles[0] > lo) {
+            blend(map, 1.0f - (lo + kTwoPi - a) /
+                                   (angles[0] + kTwoPi - a));
+        }
     }
     for (int i = 0; i < numChan; ++i) {
-        float a = chanAngles[i];
-        float factor = 0.0f;
-        if (a >= -hwidth && a <= hwidth) {
-            factor = 1.0f;
-        } else if (a < -hwidth) {
-            float next = (i + 1 < numChan) ? chanAngles[i + 1]
-                                           : chanAngles[0] + kTwoPi;
-            if (next > -hwidth)
-                factor = 1.0f - (-hwidth - a) / (next - a);
-        } else {
-            float prev = (i > 0) ? chanAngles[i - 1]
-                                 : chanAngles[numChan - 1] - kTwoPi;
-            if (prev < hwidth)
-                factor = 1.0f - (a - hwidth) / (a - prev);
-        }
-        gains[chanMap[i]] = sqrtf(factor) * ingain;
+        const int map = device->chanMap[i];
+        gains[map] = sqrtf(factors[map]) * ingain;
     }
 }
 

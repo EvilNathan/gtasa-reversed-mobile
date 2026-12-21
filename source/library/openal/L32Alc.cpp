@@ -87,19 +87,42 @@ void AppendList(ALCchar **list, std::size_t *size, const ALCchar *name) {
     tmp[*size] = '\0';
 }
 
-// MOB config (g_mob_configGlobals): entry stride 16 {key,value}; key 8=auxsends,
-// 9=frequency, 10=hrtf?, 11=bs2b level (INFERENSI dari pemakaian di UpdateDeviceParams)
-bool MobConfigValue(int key, int *out) {
-    if (!g_mob_configGlobals) return false;
-    const int *entries = *(const int *const *)g_mob_configGlobals;
-    if (!entries) return false;
-    // Entry {int key; int pad; union value} stride 16 (TERAMATI
-    // MOB_Local_FindConfigValue 0x3159dc: value di +8 = e[2],
-    // bukan e[1] yang pad).
-    for (const int *e = entries; *e; e += 4)
-        if (*e == key) { *out = e[2]; return true; }
-    return false;
+// MOB config (g_mob_configGlobals): pointer langsung ke entry
+// stride 16 {int key; int pad; union value di +8}, terminator
+// key 0 (TERAMATI MOB_Local_FindConfigValue 0x3159dc dan
+// MobConfigEntry L36). Helper lama men-deref pointer itu
+// sekali lagi -- membaca {key,pad} entry pertama sebagai
+// alamat -- jadi jalur config non-null tidak pernah benar.
+const unsigned char *MobConfigValuePtr(int key) {
+    if (!g_mob_configGlobals) return nullptr;
+    const unsigned char *e =
+        static_cast<const unsigned char *>(g_mob_configGlobals);
+    for (; *reinterpret_cast<const int *>(e) != 0; e += 16)
+        if (*reinterpret_cast<const int *>(e) == key) return e + 8;
+    return nullptr;
 }
+bool MobConfigValue(int key, int *out) {
+    const unsigned char *v = MobConfigValuePtr(key);
+    if (!v) return false;
+    *out = *reinterpret_cast<const int *>(v);
+    return true;
+}
+bool MobConfigString(int key, const char **out) {
+    const unsigned char *v = MobConfigValuePtr(key);
+    if (!v) return false;
+    *out = *reinterpret_cast<const char *const *>(v);
+    return true;
+}
+bool MobConfigFloat(int key, float *out) {
+    const unsigned char *v = MobConfigValuePtr(key);
+    if (!v) return false;
+    *out = *reinterpret_cast<const float *>(v);
+    return true;
+}
+// Byte TrapAlcError orig 0x8b4648 (TrapALError 0x8b45fd);
+// rev belum punya storage-nya, alc_initconfig satu-satunya
+// penulis yang terbukti sejauh ini.
+unsigned char TrapAlcError = 0;
 
 // al_calloc/al_free pola helpers.c (TERAMATI L35 + ekor
 // ALCdevice_DecRef orig 0x2fa2a8: mundur melewati padding
@@ -1587,92 +1610,267 @@ void alcRenderSamplesSOFT(ALCdevice *device, ALCvoid *buffer, ALCsizei samples) 
 }
 
 void alc_initconfig() {
-    // LogLevel/LogFile dari env (TERAMATI ALSOFT_LOGLEVEL/LOGFILE)
+    // Transkripsi batch52 dari disasm orig 0x2fdb94.
+    // Koreksi inferensi batch51: LogLevel TIDAK di-reset
+    // ke 1 bila env absen (mutasi fixture 1^0x10=17 pada
+    // getenv pertama membuat gate >=3 orig aktif), dan
+    // Supported backends dicetak segera sesudah LOGFILE
+    // dengan gate >=3, bukan di akhir dengan gate >=1.
+    // Config cpu/resampler/trap/drivers/boost/emulate
+    // dibaca dari tabel MOB g_mob_configGlobals (id dari
+    // g_ex_configPairs index+1), bukan GetConfigValue
+    // "openal-soft"; hanya excludefx yang lewat
+    // GetConfigValue(nullptr,"excludefx","").
     const char *env = getenv("ALSOFT_LOGLEVEL");
-    // Batch51 INFERENSI kuat dari batch50 alc f14:
-    // mutasi fixture LogLevel 1^0x10=17 selama getenv
-    // pertama, orig langsung "Supported backends" @4
-    // tanpa log GetConfigValue/FillCPUCaps (>=3),
-    // rev log GetConfigValue cpu-extensions @4.
-    // Orig LogLevel kembali default 1 bila env absen
-    // (assignment sesudah getenv), bukan nilai lama.
-    LogLevel = env ? (int)strtol(env, nullptr, 0) : 1;
-    env = getenv("ALSOFT_LOGFILE");
     if (env) {
-        FILE *f = fopen(env, "w");
+        long level = strtol(env, nullptr, 0);
+        if (static_cast<unsigned long>(level) <= 4)
+            LogLevel = static_cast<int>(level);
+    }
+    env = getenv("ALSOFT_LOGFILE");
+    if (env && env[0]) {
+        FILE *f = fopen(env, "wat");
         if (f) LogFile = f;
+        else if (LogLevel != 0)
+            al_print("(EE)", "alc_initconfig",
+                     "Failed to open log file '%s'\n", env);
     }
-    // CPU caps: neon di arm64 (string sse/neon TERAMATI); config override shortcut
-    CPUCapFlags |= 1;
-    const char *cfg = GetConfigValue("openal-soft", "cpu-extensions", nullptr);
-    if (cfg) {
-        if (strcasecmp(cfg, "none") == 0) CPUCapFlags = 0;
-        else if (strcasecmp(cfg, "neon") != 0 && strcasecmp(cfg, "sse") != 0 &&
-                 LogLevel >= 2)
-            al_print("(WW)", "alc_initconfig", "Invalid CPU extension \"%s\"\n", cfg);
+    if (LogLevel >= 3) {
+        char buf[1024] = {};
+        std::size_t off = 0;
+        bool first = true;
+        for (int i = 0; i < 8 && BackendList[i]; ++i) {
+            const char *name = BackendList[i]->name
+                                   ? BackendList[i]->name : "";
+            int n = snprintf(buf + off, sizeof(buf) - off,
+                             first ? "%s" : ", %s", name);
+            if (n < 0) break;
+            if (static_cast<std::size_t>(n) >= sizeof(buf) - off) {
+                off = sizeof(buf) - 1;
+                break;
+            }
+            off += static_cast<std::size_t>(n);
+            first = false;
+        }
+        al_print("(II)", "alc_initconfig",
+                 "Supported backends: %s\n", buf);
     }
+    // id1 disable_cpu_exts: parse token koma, skip spasi
+    // awal token; token valid tepat sse/neon. Parsing ini
+    // tidak mengubah CPUCapFlags (TERAMATI).
+    const char *cfg = nullptr;
+    if (MobConfigString(1, &cfg) && cfg &&
+        strcasecmp(cfg, "all") != 0) {
+        const char *ptr = cfg;
+        while (*ptr) {
+            while (*ptr == ' ') ++ptr;
+            if (!*ptr) break;
+            const char *comma = strchr(ptr, ',');
+            std::size_t len = comma
+                ? static_cast<std::size_t>(comma - ptr)
+                : strlen(ptr);
+            bool valid =
+                (len == 3 && strncasecmp(ptr, "sse", 3) == 0) ||
+                (len == 4 && strncasecmp(ptr, "neon", 4) == 0);
+            if (!valid && LogLevel >= 2) {
+                char token[256];
+                std::size_t copy = len < sizeof(token) - 1
+                                       ? len : sizeof(token) - 1;
+                memcpy(token, ptr, copy);
+                token[copy] = '\0';
+                al_print("(WW)", "alc_initconfig",
+                         "Invalid CPU extension \"%s\"\n", token);
+            }
+            if (!comma) break;
+            ptr = comma + 1;
+        }
+    }
+    // FillCPUCaps ter-inline: argumen tetap "",""," -none-"
+    // pada jalur ini (TERAMATI), lalu dua global dinolkan.
     if (LogLevel >= 3)
         al_print("(II)", "FillCPUCaps", "Got caps:%s%s%s\n",
-                 (CPUCapFlags & 1) ? " neon" : "", "", (CPUCapFlags & 1) ? "" : " -none-");
-    // resampler
-    cfg = GetConfigValue("openal-soft", "resampler", nullptr);
-    if (cfg) {
-        if (strcasecmp(cfg, "point") == 0) DefaultResampler = 0;
-        else if (strcasecmp(cfg, "linear") == 0) DefaultResampler = 1;
-        else if (strcasecmp(cfg, "cubic") == 0) DefaultResampler = 2;
-        else if (LogLevel >= 2)
-            al_print("(WW)", "alc_initconfig", "Invalid resampler: %s\n", cfg);
-    }
-    // trap error env
-    env = getenv("ALSOFT_TRAP_ALC_ERROR");
-    if (!env) env = getenv("ALSOFT_TRAP_ERROR");
-    if (env && (strcasecmp(env, "true") == 0 || strtol(env, nullptr, 0) == 1))
-        TrapALError = 1;
-    // excludefx -> DisabledEffects bitmask (nama TERAMATI)
-    cfg = GetConfigValue("openal-soft", "excludefx", nullptr);
-    if (cfg) {
-        struct E { const char *name; unsigned int bit; };
-        static const E table[] = {{"reverb", 1}, {"eaxreverb", 2}, {"echo", 4},
-                                  {"modulator", 8}, {"dedicated", 16}};
-        for (const E &e : table)
-            if (strcasestr(cfg, e.name)) DisabledEffects |= e.bit;
-    }
-    if ((cfg = GetConfigValue("openal-soft", "reverb-boost", nullptr)) != nullptr)
-        ReverbBoost = powf(10.0f, (float)strtod(cfg, nullptr) / 20.0f);
-    if ((cfg = GetConfigValue("openal-soft", "emulate-eaxreverb", nullptr)) != nullptr)
-        EmulateEAXReverb = (strcasecmp(cfg, "true") == 0);
-    if ((cfg = GetConfigValue("openal-soft", "rt-prio", nullptr)) != nullptr)
-        RTPrioLevel = (int)strtol(cfg, nullptr, 0);
-    InitEffect(DefaultEffect); // ter-inline asli 0x2fe680, type=0
-    env = getenv("ALSOFT_DEFAULT_REVERB");
-    if (env && env[0]) LoadReverbPreset(env, DefaultEffect);
-    // backend selection: ALSOFT_DRIVERS / config drivers; BackendList diisi eksternal
-    const char *drivers = getenv("ALSOFT_DRIVERS");
-    if (!drivers) drivers = GetConfigValue("openal-soft", "drivers", nullptr);
-    if (BackendList[0]) {
-        for (Backend **b = BackendList; *b; b++) {
-            if (drivers && strcmp(drivers, "all") != 0 &&
-                !strcasestr(drivers, (*b)->name))
-                continue;
-            if (!PlaybackBackend && (*b)->probe && (*b)->probe(0)) {
-                PlaybackBackend = *b;
-                if (LogLevel >= 3)
-                    al_print("(II)", "alc_initconfig", "Added \"%s\" for playback\n", (*b)->name);
-            }
-            if (!CaptureBackend && (*b)->probe && (*b)->probe(0)) {
-                // backend yang sama boleh capture (shortcut; aslinya flag per backend)
-                CaptureBackend = *b;
-                if (LogLevel >= 3)
-                    al_print("(II)", "alc_initconfig", "Added \"%s\" for capture\n", (*b)->name);
-            }
+                 "", "", " -none-");
+    RTPrioLevel = 0;
+    CPUCapFlags = 0;
+    int mobInt = 0;
+    if (MobConfigValue(2, &mobInt)) RTPrioLevel = mobInt;
+    // id3 resampler: urutan strcasecmp point/none/linear/
+    // cubic, lalu jalur numerik strtol 0..2 tanpa sisa.
+    cfg = nullptr;
+    if (MobConfigString(3, &cfg) && cfg) {
+        if (strcasecmp(cfg, "point") == 0)
+            DefaultResampler = 0;
+        else if (strcasecmp(cfg, "none") == 0)
+            DefaultResampler = 0;
+        else if (strcasecmp(cfg, "linear") == 0)
+            DefaultResampler = 1;
+        else if (strcasecmp(cfg, "cubic") == 0)
+            DefaultResampler = 2;
+        else {
+            char *end = nullptr;
+            long value = strtol(cfg, &end, 0);
+            if (static_cast<unsigned long>(value) <= 2 &&
+                end && *end == '\0')
+                DefaultResampler = static_cast<int>(value);
+            else if (LogLevel >= 2)
+                al_print("(WW)", "alc_initconfig",
+                         "Invalid resampler: %s\n", cfg);
         }
-        // Batch51: Supported backends tercetak orig pada
-        // LogLevel default 1 (batch50 @4), sedangkan
-        // Added playback/capture tidak -- ambang >=1
-        // di sini, >=3 untuk Added di atas.
-        if (LogLevel >= 1 && PlaybackBackend)
-            al_print("(II)", "alc_initconfig", "Supported backends: %s\n",
-                     PlaybackBackend->name);
+    }
+    // Trap: ALSOFT_TRAP_ERROR true/1 menyetel keduanya dan
+    // melewati env/config per-jenis. Selain itu env
+    // menyetel, lalu config id4/id5 menimpa bila ada.
+    auto envTrue = [](const char *value) {
+        return value &&
+               (strcasecmp(value, "true") == 0 ||
+                strtol(value, nullptr, 0) == 1);
+    };
+    env = getenv("ALSOFT_TRAP_ERROR");
+    if (envTrue(env)) {
+        TrapALError = 1;
+        TrapAlcError = 1;
+    } else {
+        env = getenv("ALSOFT_TRAP_AL_ERROR");
+        if (envTrue(env)) TrapALError = 1;
+        if (MobConfigValue(4, &mobInt))
+            TrapALError = mobInt != 0;
+        env = getenv("ALSOFT_TRAP_ALC_ERROR");
+        if (envTrue(env)) TrapAlcError = 1;
+        if (MobConfigValue(5, &mobInt))
+            TrapAlcError = mobInt != 0;
+    }
+    // id27 reverb boost float: kalikan, bukan assignment.
+    float mobFloat = 0.0f;
+    if (MobConfigFloat(27, &mobFloat))
+        ReverbBoost *= powf(10.0f, mobFloat / 20.0f);
+    // id28 emulate_eax: selalu diset, absen -> 0.
+    EmulateEAXReverb =
+        MobConfigValue(28, &mobInt) ? (mobInt != 0) : 0;
+    // Drivers: env, fallback config id6. Token "-nama"
+    // menghapus backend; token biasa memindahkan backend
+    // cocok (case-sensitive, panjang tepat) ke posisi
+    // terpilih berikutnya. Daftar diterminasi di posisi
+    // terpilih sesudah string diproses, match atau tidak.
+    const char *drivers = getenv("ALSOFT_DRIVERS");
+    if (!drivers || !drivers[0]) {
+        cfg = nullptr;
+        drivers = MobConfigString(6, &cfg) ? cfg : nullptr;
+    }
+    if (drivers && drivers[0]) {
+        int count = 0;
+        while (count < 8 && BackendList[count]) ++count;
+        int selected = 0;
+        const char *ptr = drivers;
+        while (*ptr) {
+            const char *comma = strchr(ptr, ',');
+            std::size_t len = comma
+                ? static_cast<std::size_t>(comma - ptr)
+                : strlen(ptr);
+            if (len > 1 && ptr[0] == '-') {
+                for (int i = 0; i < count; ++i) {
+                    const char *name = BackendList[i]->name;
+                    if (name && strlen(name) == len - 1 &&
+                        strncmp(name, ptr + 1, len - 1) == 0) {
+                        for (int j = i + 1; j < count; ++j)
+                            BackendList[j - 1] = BackendList[j];
+                        --count;
+                        if (i < selected) --selected;
+                        break;
+                    }
+                }
+            } else if (len > 0) {
+                for (int i = selected; i < count; ++i) {
+                    const char *name = BackendList[i]->name;
+                    if (name && strlen(name) == len &&
+                        strncmp(name, ptr, len) == 0) {
+                        Backend *chosen = BackendList[i];
+                        for (int j = i; j > selected; --j)
+                            BackendList[j] = BackendList[j - 1];
+                        BackendList[selected++] = chosen;
+                        break;
+                    }
+                }
+            }
+            if (!comma) break;
+            ptr = comma + 1;
+        }
+        if (selected < 8) BackendList[selected] = nullptr;
+    }
+    // Backend init loop: orig init di Backend+8, funcs
+    // inline +0x20 (OpenPlayback +0x20, OpenCapture
+    // +0x48); model rev memakai probe(0) sebagai init dan
+    // funcs pointer. Berhenti bila init null atau
+    // Playback+Capture keduanya sudah terisi.
+    for (int i = 0; i < 8 && BackendList[i]; ++i) {
+        Backend *backend = BackendList[i];
+        if (!backend->probe) break;
+        if (PlaybackBackend && CaptureBackend) break;
+        if (!backend->probe(0)) {
+            if (LogLevel >= 2)
+                al_print("(WW)", "alc_initconfig",
+                         "Failed to initialize backend \"%s\"\n",
+                         backend->name);
+            continue;
+        }
+        if (LogLevel >= 3)
+            al_print("(II)", "alc_initconfig",
+                     "Initialized backend \"%s\"\n",
+                     backend->name);
+        if (!PlaybackBackend && backend->funcs &&
+            backend->funcs->OpenPlayback) {
+            PlaybackBackend = backend;
+            if (LogLevel >= 3)
+                al_print("(II)", "alc_initconfig",
+                         "Added \"%s\" for playback\n",
+                         backend->name);
+        }
+        if (!CaptureBackend && backend->funcs &&
+            backend->funcs->OpenCapture) {
+            CaptureBackend = backend;
+            if (LogLevel >= 3)
+                al_print("(II)", "alc_initconfig",
+                         "Added \"%s\" for capture\n",
+                         backend->name);
+        }
+    }
+    // Loopback init orig tanpa null check; guard rev
+    // karena probe loopback rev null (model pointer).
+    if (BackendLoopback && BackendLoopback->probe)
+        BackendLoopback->probe(0);
+    // excludefx: byte array DisabledEffects[0..4] =
+    // eaxreverb/reverb/echo/modulator/dedicated, token
+    // koma case-sensitive panjang tepat (bukan bitmask).
+    cfg = GetConfigValue(nullptr, "excludefx", "");
+    if (cfg) {
+        static const struct { const char *name; int index; }
+            table[] = {{"eaxreverb", 0}, {"reverb", 1},
+                       {"echo", 2}, {"modulator", 3},
+                       {"dedicated", 4}};
+        unsigned char *disabled =
+            reinterpret_cast<unsigned char *>(&DisabledEffects);
+        const char *ptr = cfg;
+        while (*ptr) {
+            const char *comma = strchr(ptr, ',');
+            std::size_t len = comma
+                ? static_cast<std::size_t>(comma - ptr)
+                : strlen(ptr);
+            for (const auto &entry : table) {
+                if (strlen(entry.name) == len &&
+                    strncmp(ptr, entry.name, len) == 0)
+                    disabled[entry.index] = 1;
+            }
+            if (!comma) break;
+            ptr = comma + 1;
+        }
+    }
+    InitEffect(DefaultEffect); // ter-inline asli, type=0
+    env = getenv("ALSOFT_DEFAULT_REVERB");
+    if (env && env[0]) {
+        LoadReverbPreset(env, DefaultEffect);
+    } else {
+        cfg = nullptr;
+        if (MobConfigString(7, &cfg) && cfg)
+            LoadReverbPreset(cfg, DefaultEffect);
     }
 }
 

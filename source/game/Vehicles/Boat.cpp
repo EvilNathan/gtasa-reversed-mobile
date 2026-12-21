@@ -1012,18 +1012,21 @@ float CBoat::IsVertexAffectedByWake(CVector pos, CBoat* boat,
         return 0.0f;
     for (int32 i = 0; i < boat->m_nNumWakeCoords; ++i) {
         float age = WAKE_LIFETIME - boat->m_fWakePtCounters[i];
-        float wakeRadius = fShapeTime * age +
-                           fShapeLength * static_cast<float>(i);
+        // Orig fmadd 0x68EFD4 (batch52).
+        float wakeRadius = std::fma(
+            fShapeLength, static_cast<float>(i),
+            fShapeTime * age);
         float dx = boat->m_vecWakeCoords[i].x - pos.x;
         float dy = boat->m_vecWakeCoords[i].y - pos.y;
-        float distSq = dx * dx + dy * dy;
+        float distSq = std::fma(dx, dx, dy * dy);
         float radiusSq = wakeRadius * wakeRadius;
         if (distSq < radiusSq) {
             nWakeSkipCounterVertex[index] = 0;
-            float value = fTimeMult * age +
-                          std::sqrt(distSq / radiusSq) * fRangeMult;
-            if (value > 1.0f)
-                value = 1.0f;
+            // Orig fmadd + fminnm 0x68F070 (batch52).
+            float value = std::fmin(
+                std::fma(std::sqrt(distSq / radiusSq),
+                         fRangeMult, fTimeMult * age),
+                1.0f);
             return 1.0f - value;
         }
         float diff = distSq - radiusSq;

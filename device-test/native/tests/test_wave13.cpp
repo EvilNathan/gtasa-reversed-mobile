@@ -1,3 +1,69 @@
+// Batch52 ped frontier (HEAD ded8bd3): batch51 ped_wave13
+// 454 pass / 1 fail / 38 crash (493 case); mode 8 gained
+// only SitInLeaderCar + RebuildPlayerIfNeeded. Roots
+// TERAMATI (jsonl + source + local-lib disasm; local lib
+// sha256 ab39a4ce..., offsets match ledger, not locked
+// target): (1) Mode-8 file layer was incomplete vs the
+// proven hud45 pattern: no GOT patch of
+// AAssetManager_open (NvFOpen 0x31BD10 derefs the null
+// s_manager on every fopen miss), no AND_FileInitialize
+// (fileMutex), StorageRootBuffer zeroed instead of the
+// sandbox, ms_dirName=sandbox instead of zero, and only
+// slash file variants (first NvFOpen uses the literal
+// backslash name). CreateSkinnedClump calls
+// LoadCdDirectory FIRST (ClothesBuilder.cpp), so the
+// desc early-return seeded in mode 8 was never reached:
+// SetFat/Muscle, TryClothes, ConstructPedModel,
+// RebuildPlayer/Cutscene, CreateSkinnedClump,
+// LoadCdDirectory all crash in the file layer, as do
+// PedType/Clothes/decision loaders. Mode 9 (_t) installs
+// the full hud45 layer: GOT-patch both DSOs,
+// AND_FileInitialize per side, StorageRootBuffer=
+// sandbox/, BasePath="", ms_dirName/root zero, real
+// files rewritten per side/iter in literal-backslash
+// AND slash variants (PED.DAT/CLOTHES.DAT/PedEvent.txt/
+// allowed/test empty = EOF parse; PLAYER.IMG 8-byte
+// header version+count 0, ReadDirFile 0x4CA174).
+// (2) Mode-8 IK matrices at aux+0x2000 clobbered the
+// mode-6 verts/normals/texcoords/bone-indices/weights
+// and raster pixels there. Mode 9 points the hierarchy
+// matrix array back at aux+0x1B00 (8 identity matrices;
+// PointGun index 4 / matrices[2] inside them, 19
+// node ids kept) and re-seeds 8 verts/normals/texcoords/
+// bones/weights; geometry numVertices 8 so
+// ConstructGeometryAndSkinArrays' indices allocation
+// (32 B) covers the 0x1C heap-head compare -- s323 fail
+// was [aux][head@2512] diff @16 past the 4-byte
+// allocation, heap residue, not body output.
+// (3) PreInstanceClump: RwCameraBegin/EndUpdate branch
+// to [camera+0x30]/[+0x38] (disasm 0x26CF50/0x26CF48);
+// mode-8 camera was zeroed = br 0. Mode 9 seeds identity
+// callbacks. SetRenderStates: CFont Details/RenderState/
+// Sprite/PS2Sprite seeded (hud45 values) + InitPerFrame
+// per side; mode 8 zeroed Details only.
+// (4) Ped dtor: intelligence fixture (intelBuf) is not
+// a ped-intelligence pool slot, so its operator delete
+// computed a wild pool index (mode 8 fixed only the ped
+// pool). Mode 9: shared intelligence-pool storage =
+// objBuf+0x2000, dtor self m_pPedIntelligence points at
+// slot 0 there (intelBuf contents copied). Ctor
+// intelligence/task allocations land in the same pool
+// storage instead of overwriting entBuf.
+// (5) ConstructTextures: GetDatabase("player") returns
+// null (registered list empty, disasm 0x287AF4) and
+// Register(null) then db->m_numEntries derefs it. Mode 9
+// registers a fake empty "player" DB (0 entries) so
+// GetClothesTexture returns null cleanly; CopyTexture
+// (null) downstream stays discriminator BELUM TERBUKTI,
+// as do CClothes::Init/RequestGeometry streaming,
+// RebuildCutscenePlayer full construct, ped ctor/
+// ProcessControl downstream (CPed ctor/ProcessControl),
+// CloneAtomic plugin-registry copy. No fake texture/
+// streaming state invented beyond the empty DB.
+// Veto retirement: 39 non-pass _s -> _t mode 9, s175/
+// s314 pass kept, total stays 493. cases.inc regen by
+// integrator. No verified claim; verified only rerun A/B.
+//
 // Batch51 ped frontier (HEAD 004e8bc): batch50 ped_wave13
 // 452 pass / 1 fail / 40 crash (493 case), 41 no-pass
 // symbols, veto pass+non-pass in-file = 0 (TERAMATI jsonl).
@@ -419,6 +485,8 @@
 #include <cstdio>
 #include <unistd.h>
 #include <initializer_list>
+#include <cstring>
+#include <elf.h>
 
 namespace {
 
@@ -638,15 +706,15 @@ bool ensureSandbox() {
         ".",
     };
     static const char* const kDirs[] = {
-        "ped51", "ped51/DATA", "ped51/TEXDB",
-        "ped51/data", "ped51/data/decision",
-        "ped51/data/decision/allowed",
+        "ped52", "ped52/DATA", "ped52/TEXDB",
+        "ped52/data", "ped52/data/decision",
+        "ped52/data/decision/allowed",
     };
     static const char* const kFiles[] = {
-        "ped51/DATA/PED.DAT", "ped51/DATA/CLOTHES.DAT",
-        "ped51/TEXDB/PLAYER.IMG",
-        "ped51/data/decision/PedEvent.txt",
-        "ped51/data/decision/allowed/test",
+        "ped52/DATA/PED.DAT", "ped52/DATA/CLOTHES.DAT",
+        "ped52/TEXDB/PLAYER.IMG",
+        "ped52/data/decision/PedEvent.txt",
+        "ped52/data/decision/allowed/test",
     };
     for (const char* cand : candidates) {
         if (!cand || !cand[0]) continue;
@@ -665,11 +733,108 @@ bool ensureSandbox() {
         }
         if (!ok) continue;
         std::snprintf(g_sandbox, sizeof g_sandbox,
-                      "%s/ped51", cand);
+                      "%s/ped52", cand);
         return true;
     }
     return false;
 }
+
+// Batch52 mode-9 file layer (hud45 pattern): GOT-patch
+// AAssetManager_open -> nullptr in both DSOs so NvFOpen
+// falls back to fopen, and rewrite the sandbox files
+// per side/iter (literal-backslash + slash variants;
+// PLAYER.IMG carries the 8-byte version+count header).
+void* fakeAssetManagerOpen(void*, const char*, int) {
+    return nullptr;
+}
+bool patchGot(void* fnInDso, const char* name, void* value) {
+    Dl_info info{};
+    if (!fnInDso || !dladdr(fnInDso, &info) || !info.dli_fbase)
+        return false;
+    const uintptr_t base =
+        reinterpret_cast<uintptr_t>(info.dli_fbase);
+    const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
+        return false;
+    const Elf64_Dyn* dyn = nullptr;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_DYNAMIC)
+            dyn = reinterpret_cast<const Elf64_Dyn*>(
+                base + ph->p_vaddr);
+    }
+    if (!dyn) return false;
+    uintptr_t jmprel = 0, symtab = 0, strtab = 0;
+    size_t pltrelsz = 0;
+    auto norm = [&](uintptr_t p) {
+        return p >= base ? p : base + p;
+    };
+    for (const Elf64_Dyn* d = dyn; d->d_tag != DT_NULL; ++d) {
+        if (d->d_tag == DT_JMPREL) jmprel = norm(d->d_un.d_ptr);
+        if (d->d_tag == DT_PLTRELSZ) pltrelsz = d->d_un.d_val;
+        if (d->d_tag == DT_SYMTAB) symtab = norm(d->d_un.d_ptr);
+        if (d->d_tag == DT_STRTAB) strtab = norm(d->d_un.d_ptr);
+    }
+    if (!jmprel || !symtab || !strtab) return false;
+    bool patched = false;
+    for (size_t off = 0; off + sizeof(Elf64_Rela) <= pltrelsz;
+         off += sizeof(Elf64_Rela)) {
+        const auto* rel = reinterpret_cast<const Elf64_Rela*>(
+            jmprel + off);
+        const unsigned sym = ELF64_R_SYM(rel->r_info);
+        if (!sym) continue;
+        const auto* s = reinterpret_cast<const Elf64_Sym*>(
+            symtab + sym * sizeof(Elf64_Sym));
+        if (std::strcmp(reinterpret_cast<const char*>(
+                            strtab + s->st_name),
+                        name) != 0)
+            continue;
+        void** slot =
+            reinterpret_cast<void**>(norm(rel->r_offset));
+        const long ps = sysconf(_SC_PAGESIZE);
+        if (ps <= 0) return patched;
+        const uintptr_t page =
+            reinterpret_cast<uintptr_t>(slot) &
+            ~static_cast<uintptr_t>(ps - 1);
+        if (mprotect(reinterpret_cast<void*>(page),
+                     static_cast<size_t>(ps) + sizeof(void*),
+                     PROT_READ | PROT_WRITE) != 0)
+            return patched;
+        *slot = value;
+        patched = true;
+    }
+    return patched;
+}
+void rewriteSandboxFiles() {
+    if (!ensureSandbox()) return;
+    static const char* const kEmpty[] = {
+        "DATA\\PED.DAT", "DATA/PED.DAT",
+        "DATA\\CLOTHES.DAT", "DATA/CLOTHES.DAT",
+        "data\\decision\\PedEvent.txt",
+        "data/decision/PedEvent.txt",
+        "data\\decision\\allowed\\test",
+        "data/decision/allowed/test",
+    };
+    char path[1024];
+    for (const char* f : kEmpty) {
+        std::snprintf(path, sizeof path, "%s/%s", g_sandbox, f);
+        if (std::FILE* fh = std::fopen(path, "wb"))
+            std::fclose(fh);
+    }
+    static const char* const kImg[] = {
+        "TEXDB\\PLAYER.IMG", "TEXDB/PLAYER.IMG",
+    };
+    const unsigned char hdr[8] = {}; // version 0, count 0
+    for (const char* f : kImg) {
+        std::snprintf(path, sizeof path, "%s/%s", g_sandbox, f);
+        if (std::FILE* fh = std::fopen(path, "wb")) {
+            std::fwrite(hdr, 1, sizeof hdr, fh);
+            std::fclose(fh);
+        }
+    }
+}
+void* fakeIdentity(void* p) { return p; }
 
 // Fake CPool (storage +0x00, flags +0x08, size +0x10,
 // freeIndex +0x14), same layout as test_wave6/7/8.cpp.
@@ -926,6 +1091,11 @@ const GlobDef kGlobs[] = {
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x10, 69},
     {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x4, 70},
     {"_ZL16gOldClothesState", 0x78, 71},
+    // Batch52 mode 9 only: font state + texture-DB list.
+    {"_ZN5CFont11RenderStateE", 0x30, 72},
+    {"_ZN5CFont6SpriteE", 0x18, 73},
+    {"_ZN5CFont9PS2SpriteE", 0x78, 73},
+    {"_ZN22TextureDatabaseRuntime10registeredE", 0x10, 74},
 };
 
 struct Guards {
@@ -994,6 +1164,31 @@ struct Guards {
     void* engSavedR = nullptr;
     int curMode = 0;
     const char* curSym = "";
+    // Batch52 mode 9: file/font init entry points.
+    bool mode9Installed = false;
+    void (*fileInitFn[2])() = {nullptr, nullptr};
+    void (*fontInitFn[2])() = {nullptr, nullptr};
+    void installMode9(dt::Ctx& c) {
+        if (mode9Installed) return;
+        mode9Installed = true;
+        fileInitFn[0] =
+            c.orig<void (*)()>("_Z18AND_FileInitializev");
+        fileInitFn[1] =
+            c.rev<void (*)()>("_Z18AND_FileInitializev");
+        fontInitFn[0] =
+            c.orig<void (*)()>("_ZN5CFont12InitPerFrameEv");
+        fontInitFn[1] =
+            c.rev<void (*)()>("_ZN5CFont12InitPerFrameEv");
+        patchGot(reinterpret_cast<void*>(fileInitFn[0]),
+                 "AAssetManager_open",
+                 reinterpret_cast<void*>(
+                     &fakeAssetManagerOpen));
+        patchGot(reinterpret_cast<void*>(fileInitFn[1]),
+                 "AAssetManager_open",
+                 reinterpret_cast<void*>(
+                     &fakeAssetManagerOpen));
+        ensureSandbox();
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1053,6 +1248,78 @@ struct Guards {
                 continue; // batch49: mode-6-only glob
             if (kGlobs[i].seed >= 63 && curMode < 8)
                 continue; // batch51: mode-8-only glob
+            if (kGlobs[i].seed >= 72 && curMode < 9)
+                continue; // batch52: mode-9-only glob
+            if (curMode >= 9) {
+                // Batch52 mode 9 (variant _t): see header.
+                const char* sym9 = kGlobs[i].sym;
+                if (kGlobs[i].seed == 60) {
+                    if (p) std::memset(p, 0, kGlobs[i].size);
+                    continue;
+                }
+                if (kGlobs[i].seed == 63) {
+                    if (!p) continue;
+                    if (!std::strcmp(sym9, "BasePath"))
+                        put<void*>(p, 0, s.auxBuf + 0x1200);
+                    else if (!std::strcmp(
+                                 sym9, "StorageRootBuffer") &&
+                             ensureSandbox())
+                        std::snprintf(
+                            reinterpret_cast<char*>(p), 0x200,
+                            "%s/", g_sandbox);
+                    else
+                        std::memset(p, 0, kGlobs[i].size);
+                    continue;
+                }
+                if (kGlobs[i].seed == 67) { // CFont::Details
+                    if (!p) continue;
+                    std::memset(p, 0, kGlobs[i].size);
+                    p[0] = p[1] = p[2] = p[3] = 255;
+                    put<float>(p, 0x04, 0.54f);
+                    put<float>(p, 0x08, 1.0f);
+                    put<float>(p, 0x10, 1920.0f);
+                    p[0x1D] = 1;
+                    put<float>(p, 0x20, 255.0f);
+                    p[0x24] = p[0x25] = p[0x26] = p[0x27] = 128;
+                    put<float>(p, 0x28, 1920.0f);
+                    put<float>(p, 0x2C, 1920.0f);
+                    p[0x3A] = 255;
+                    continue;
+                }
+                if (kGlobs[i].seed == 72) { // RenderState
+                    if (!p) continue;
+                    std::memset(p, 0, kGlobs[i].size);
+                    put<float>(p, 0x08, 0.54f);
+                    put<float>(p, 0x0C, 1.0f);
+                    p[0x14] = p[0x15] = p[0x16] = p[0x17] = 255;
+                    put<float>(p, 0x18, 1920.0f);
+                    put<float>(p, 0x1C, 1920.0f);
+                    p[0x24] = 1;
+                    put<int16_t>(p, 0x2C, -1);
+                    continue;
+                }
+                if (kGlobs[i].seed == 73) { // Sprite/PS2Sprite
+                    if (!p) continue;
+                    for (int j = 0;
+                         j * 8 < kGlobs[i].size; ++j)
+                        put<void*>(p, j * 8,
+                                   s.auxBuf + 0x2000);
+                    continue;
+                }
+                if (kGlobs[i].seed == 74) { // registered DBs
+                    if (!p) continue;
+                    std::memset(s.auxBuf + 0x12C0, 0, 0xC0);
+                    std::memcpy(s.auxBuf + 0x12E0, "player", 7);
+                    put<void*>(s.auxBuf + 0x1300, 0x08,
+                               s.auxBuf + 0x12E0); // db name
+                    put<void*>(s.auxBuf + 0x12C0, 0,
+                               s.auxBuf + 0x1300); // data[0]
+                    put<int>(p, 0, 8);  // capacity
+                    put<int>(p, 4, 1);  // count
+                    put<void*>(p, 8, s.auxBuf + 0x12C0);
+                    continue;
+                }
+            }
             if (curMode >= 8) {
                 // Batch51 mode 8 (variant _s): see header.
                 const char* sym = kGlobs[i].sym;
@@ -1452,6 +1719,8 @@ struct Guards {
                 continue; // batch49: mode-6-only glob
             if (kGlobs[i].seed >= 63 && curMode < 8)
                 continue; // batch51: mode-8-only glob
+            if (kGlobs[i].seed >= 72 && curMode < 9)
+                continue; // batch52: mode-9-only glob
             if (curMode >= 8 && kGlobs[i].seed == 71)
                 p = origSide ? oldDescO : oldDescR;
             if (curMode >= 5 &&
@@ -2756,6 +3025,43 @@ void enrichSide(Side& s, int iter, int mode = 1,
         if (std::strstr(sym, "SitInLeaderCar"))
             put<void*>(s.pedBuf, 0x708, nullptr);
     }
+    if (mode >= 9) {
+        // Batch52 mode 9 (variant _t): see header.
+        // Un-clobber aux+0x2000: hierarchy matrices back
+        // at aux+0x1B00, 8 verts/normals/tex/bones.
+        unsigned char* hier = aux + 0x1A00;
+        put<void*>(hier, 0x10, aux + 0x1B00);
+        for (int j = 0; j < 8; ++j) {
+            put<float>(aux + 0x2000, j * 0xC, 1.0f + j);
+            put<float>(aux + 0x2000, j * 0xC + 4, 2.0f);
+            put<float>(aux + 0x2000, j * 0xC + 8, 3.0f);
+            put<float>(aux + 0x2100, j * 0xC, 0.0f);
+            put<float>(aux + 0x2100, j * 0xC + 4, 0.0f);
+            put<float>(aux + 0x2100, j * 0xC + 8, 1.0f);
+            put<float>(aux + 0x2200, j * 8, 0.25f * j);
+            put<float>(aux + 0x2200, j * 8 + 4, 0.5f);
+            std::memset(aux + 0x2300 + j * 4, 0, 4);
+            std::memset(aux + 0x2400 + j * 0x10, 0, 0x10);
+            put<float>(aux + 0x2400, j * 0x10, 1.0f);
+        }
+        put<int>(s.clumpBuf + 0x180, 0x1C, 8); // numVertices
+        // Camera begin/end identity callbacks.
+        put<void*>(aux + 0x11C0, 0x30,
+                   reinterpret_cast<void*>(&fakeIdentity));
+        put<void*>(aux + 0x11C0, 0x38,
+                   reinterpret_cast<void*>(&fakeIdentity));
+        // Empty BasePath string lane.
+        aux[0x1200] = 0;
+        // Intelligence pool storage in objBuf tail; dtor
+        // self intelligence = pool slot 0 there.
+        s.shared[10].storage = s.objBuf + 0x2000;
+        if (std::strstr(sym, "PedD1Ev") ||
+            std::strstr(sym, "PedD2Ev")) {
+            std::memcpy(s.objBuf + 0x2000, s.intelBuf, 0x500);
+            put<void*>(s.objBuf, 0x538, s.objBuf + 0x2000);
+            put<void*>(s.objBuf + 0x2000, 0, s.objBuf);
+        }
+    }
     (void)iter;
 }
 
@@ -3132,6 +3438,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
     void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
     g.curMode = mode;
     g.curSym = e.sym;
+    if (mode >= 9) g.installMode9(c);
     static const int kSmall[4] = {0, 1, 2, 1};
     for (int iter = 0; iter < 4; ++iter) {
         void* retO = nullptr;
@@ -3396,6 +3703,13 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 // buffers and both sides crashed in free.
                 xa[0] = std::calloc(1, 0x100);
                 xa[1] = std::calloc(1, 0x100);
+            }
+            if (mode >= 9) {
+                // Batch52: fresh file mutex + font state
+                // + sandbox files per side/iter (hud45).
+                if (g.fileInitFn[side]) g.fileInitFn[side]();
+                if (g.fontInitFn[side]) g.fontInitFn[side]();
+                rewriteSandboxFiles();
             }
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
@@ -6000,65 +6314,65 @@ DT_TEST(ped_wave13, ped_w13_z7, "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv
     if (!g.install(c)) return;
     runEntry(c, kEntries[7], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s9, "_Z10SetFatStatf") {
+DT_TEST(ped_wave13, ped_w13_t9, "_Z10SetFatStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[9], g, 8);
+    runEntry(c, kEntries[9], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s10, "_Z13SetMuscleStatf") {
+DT_TEST(ped_wave13, ped_w13_t10, "_Z13SetMuscleStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[10], g, 8);
+    runEntry(c, kEntries[10], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_t16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 8);
+    runEntry(c, kEntries[16], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_t17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 8);
+    runEntry(c, kEntries[17], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s18, "_ZN12CCivilianPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_t18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[18], g, 8);
+    runEntry(c, kEntries[18], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s19, "_ZN12CCivilianPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_t19, "_ZN12CCivilianPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[19], g, 8);
+    runEntry(c, kEntries[19], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_t21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 8);
+    runEntry(c, kEntries[21], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_t22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 8);
+    runEntry(c, kEntries[22], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s26, "_ZN7CCopPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_t26, "_ZN7CCopPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[26], g, 8);
+    runEntry(c, kEntries[26], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s27, "_ZN7CCopPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_t27, "_ZN7CCopPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[27], g, 8);
+    runEntry(c, kEntries[27], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s39, "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
+DT_TEST(ped_wave13, ped_w13_t39, "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[39], g, 8);
+    runEntry(c, kEntries[39], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_q42, "_ZN19CDecisionMakerTypes19RemoveDecisionMakerEi") {
     Guards g;
@@ -6070,30 +6384,30 @@ DT_TEST(ped_wave13, ped_w13_q43, "_ZN29CDecisionMakerTypesFileLoader12GetGrpDMNa
     if (!g.install(c)) return;
     runEntry(c, kEntries[43], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s45, "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker") {
+DT_TEST(ped_wave13, ped_w13_t45, "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[45], g, 8);
+    runEntry(c, kEntries[45], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s46, "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi") {
+DT_TEST(ped_wave13, ped_w13_t46, "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[46], g, 8);
+    runEntry(c, kEntries[46], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_t52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 8);
+    runEntry(c, kEntries[52], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_t53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 8);
+    runEntry(c, kEntries[53], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -6180,25 +6494,25 @@ DT_TEST(ped_wave13, ped_w13_q204, "_ZN6CPedIK13PitchForSlopeEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[204], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s205, "_ZN6CPedIK18PointGunAtPositionERK7CVectorf") {
+DT_TEST(ped_wave13, ped_w13_t205, "_ZN6CPedIK18PointGunAtPositionERK7CVectorf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[205], g, 8);
+    runEntry(c, kEntries[205], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s206, "_ZN6CPedIK19PointGunInDirectionEffbf") {
+DT_TEST(ped_wave13, ped_w13_t206, "_ZN6CPedIK19PointGunInDirectionEffbf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[206], g, 8);
+    runEntry(c, kEntries[206], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s207, "_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb") {
+DT_TEST(ped_wave13, ped_w13_t207, "_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[207], g, 8);
+    runEntry(c, kEntries[207], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s208, "_ZN6CPedIK17RotateTorsoForArmERK7CVector") {
+DT_TEST(ped_wave13, ped_w13_t208, "_ZN6CPedIK17RotateTorsoForArmERK7CVector") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[208], g, 8);
+    runEntry(c, kEntries[208], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z227, "_ZN9CPedStats8ShutdownEv") {
     Guards g;
@@ -6210,25 +6524,25 @@ DT_TEST(ped_wave13, ped_w13_r229, "_ZN12CPedTaskPair5FlushEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[229], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_s230, "_ZN8CPedType10InitialiseEv") {
+DT_TEST(ped_wave13, ped_w13_t230, "_ZN8CPedType10InitialiseEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[230], g, 8);
+    runEntry(c, kEntries[230], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s231, "_ZN8CPedType11LoadPedDataEv") {
+DT_TEST(ped_wave13, ped_w13_t231, "_ZN8CPedType11LoadPedDataEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[231], g, 8);
+    runEntry(c, kEntries[231], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r232, "_ZN8CPedType8ShutdownEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[232], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_s244, "_Z10TryClothesPKcS0_S0_") {
+DT_TEST(ped_wave13, ped_w13_t244, "_Z10TryClothesPKcS0_S0_") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[244], g, 8);
+    runEntry(c, kEntries[244], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r246, "_ZN13CPedAttractor16BroadcastArrivalEP4CPed") {
     Guards g;
@@ -6265,15 +6579,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_t271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 8);
+    runEntry(c, kEntries[271], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_t272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 8);
+    runEntry(c, kEntries[272], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -6305,10 +6619,10 @@ DT_TEST(ped_wave13, ped_w13_q289, "_ZN10CPedGroups7ProcessEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[289], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
+DT_TEST(ped_wave13, ped_w13_t297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[297], g, 8);
+    runEntry(c, kEntries[297], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r298, "_Z20FindAtomicFromNameCBP8RpAtomicPv") {
     Guards g;
@@ -6320,10 +6634,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_t301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 8);
+    runEntry(c, kEntries[301], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -6335,30 +6649,30 @@ DT_TEST(ped_wave13, ped_w13_q306, "_Z11WriteRasterP8RwRasterPKc") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[306], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s307, "_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b") {
+DT_TEST(ped_wave13, ped_w13_t307, "_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[307], g, 8);
+    runEntry(c, kEntries[307], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s310, "_ZN8CClothes4InitEv") {
+DT_TEST(ped_wave13, ped_w13_t310, "_ZN8CClothes4InitEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[310], g, 8);
+    runEntry(c, kEntries[310], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s311, "_ZN8CClothes15LoadClothesFileEv") {
+DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[311], g, 8);
+    runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_t312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 8);
+    runEntry(c, kEntries[312], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
+DT_TEST(ped_wave13, ped_w13_t313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[313], g, 8);
+    runEntry(c, kEntries[313], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_s314, "_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed") {
     Guards g;
@@ -6370,15 +6684,15 @@ DT_TEST(ped_wave13, ped_w13_z316, "_ZN15CClothesBuilder9AddColourEP6RwRGBA") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[316], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s317, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff") {
+DT_TEST(ped_wave13, ped_w13_t317, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[317], g, 8);
+    runEntry(c, kEntries[317], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_s318, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff") {
+DT_TEST(ped_wave13, ped_w13_t318, "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[318], g, 8);
+    runEntry(c, kEntries[318], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z319, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffi") {
     Guards g;
@@ -6395,20 +6709,20 @@ DT_TEST(ped_wave13, ped_w13_z321, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextu
     if (!g.install(c)) return;
     runEntry(c, kEntries[321], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s323, "_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial") {
+DT_TEST(ped_wave13, ped_w13_t323, "_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[323], g, 8);
+    runEntry(c, kEntries[323], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayEPP10RpGeometryPjfff") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_s325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_t325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 8);
+    runEntry(c, kEntries[325], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;
@@ -6420,10 +6734,10 @@ DT_TEST(ped_wave13, ped_w13_z327, "_ZN15CClothesBuilder11CopyTextureEP9RwTexture
     if (!g.install(c)) return;
     runEntry(c, kEntries[327], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s328, "_ZN15CClothesBuilder18CreateSkinnedClumpEP7RpClumpP15RwTexDictionaryR15CPedClothesDescPKS4_b") {
+DT_TEST(ped_wave13, ped_w13_t328, "_ZN15CClothesBuilder18CreateSkinnedClumpEP7RpClumpP15RwTexDictionaryR15CPedClothesDescPKS4_b") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[328], g, 8);
+    runEntry(c, kEntries[328], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z329, "_ZN15CClothesBuilder17DestroySkinArraysEP15RwMatrixWeightsPj") {
     Guards g;
@@ -6450,10 +6764,10 @@ DT_TEST(ped_wave13, ped_w13_z333, "_ZN15CClothesBuilder18InitPaletteOctTreeEi") 
     if (!g.install(c)) return;
     runEntry(c, kEntries[333], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s334, "_ZN15CClothesBuilder15LoadCdDirectoryEv") {
+DT_TEST(ped_wave13, ped_w13_t334, "_ZN15CClothesBuilder15LoadCdDirectoryEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 8);
+    runEntry(c, kEntries[334], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z335, "_ZN15CClothesBuilder26PlaceTextureOnTopOfTextureEP9RwTextureS1_b") {
     Guards g;
@@ -6475,20 +6789,20 @@ DT_TEST(ped_wave13, ped_w13_z339, "_ZN15CClothesBuilder17ReducePaletteSizeEP9RwT
     if (!g.install(c)) return;
     runEntry(c, kEntries[339], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_s341, "_ZN15CClothesBuilder15RequestGeometryEij") {
+DT_TEST(ped_wave13, ped_w13_t341, "_ZN15CClothesBuilder15RequestGeometryEij") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[341], g, 8);
+    runEntry(c, kEntries[341], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_r343, "_ZN15CClothesBuilder14StoreBoneArrayEP7RpClumpi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[343], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_s344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
+DT_TEST(ped_wave13, ped_w13_t344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[344], g, 8);
+    runEntry(c, kEntries[344], g, 9);
 }
 DT_TEST(ped_wave13, ped_w13_z346, "_ZNK19CPedDebugVisualiser24VisualiseBoundingVolumesER4CPed") {
     Guards g;

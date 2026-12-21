@@ -1940,8 +1940,11 @@ bool CAutomobile::BurstTyre(uint8 component, bool physicalEffect) {
 // 0x67DB78: wheel nodes 5/7/2/4 (+6/3 middle), surface 0x43,
 // pieces 0xD/0xF/0xE/0x10, lighting 0xFF.
 bool CAutomobile::SetUpWheelColModel(CColModel* wheelCol) {
-    if (m_nModelIndex == 525 || m_nModelIndex == 532 ||
-        m_nModelIndex == 571)
+    // Orig gate mask 0x67DBB4: model-531 in {8,40,48,49}
+    // (batch52 TERAMATI; rev had 525/532/571, so the
+    // fixture gate model 525 returned false vs orig true).
+    if (m_nModelIndex == 539 || m_nModelIndex == 571 ||
+        m_nModelIndex == 579 || m_nModelIndex == 580)
         return false;
     CVehicleModelInfo* modelInfo = ModelInfo(this);
     CColModel& colModel = GetColModel();
@@ -5596,8 +5599,9 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
         float height = suspensionHeight +
                        (1.0f - ratio) * m_fLineLength[wheel];
         matrix.ty = height;
-        if (status == 2)
-            matrix.SetScale(0.0f, 0.0f, 0.0f);
+        // Orig 0x67A234 compares wheel status == 1 only;
+        // no status-2 zero-scale (batch52 TERAMATI: seeded
+        // status 2 zeroed modelling xx vs orig).
     }
     matrix.UpdateRW();
     // Wheel spray particles (mobile tail).

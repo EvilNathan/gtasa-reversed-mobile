@@ -980,9 +980,10 @@ const char* rec_getenv(const char* name) {
     static const char* kNames[] = {
         "ALSOFT_LOGLEVEL", "ALSOFT_LOGFILE",
         "ALSOFT_TRAP_ALC_ERROR", "ALSOFT_TRAP_ERROR",
-        "ALSOFT_DEFAULT_REVERB", "ALSOFT_DRIVERS"};
+        "ALSOFT_DEFAULT_REVERB", "ALSOFT_DRIVERS",
+        "ALSOFT_TRAP_AL_ERROR"};
     int idx = 15;
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 7; ++i)
         if (name && std::strcmp(name, kNames[i]) == 0) idx = i;
     ++g_cnt.cb;
     const char* r = g_pre.envVal[idx];
@@ -2143,6 +2144,21 @@ void case_batch3_png(dt::Ctx& c) {
                 fmt = 3; stride = 16;
             }
             Ctx3 x = begin(fab, side, png, fmt, 0);
+            // Batch52 diagnostik pra-klaim: batch51 direct7
+            // orig malloc(86) vs rev free(asing) @11. free rev
+            // diduga read_buffer di akhir png_read_start_row,
+            // orig read_buffer null di titik itu. Log state
+            // begin (di luar klaim) agar firstFail berikut
+            // menunjukkan field pra-klaim yang beda.
+            if (x.pngPtr)
+                out("png-pre readBuf=" +
+                    num(atc<void*>(x.pngPtr, 0x490) != nullptr) +
+                    " readBufSize=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x498)) +
+                    " idatSize=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x280)) +
+                    " idatReadSize=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x4a0)));
             at<int>(x.display, 0x10) = stride;
             if (useBg) at<void*>(x.display, 0x20) = x.background;
             g_pre.mutateMode = 900;
@@ -2674,11 +2690,13 @@ void case_batch3_mpg123(dt::Ctx& c) {
                 const unsigned char* buf =
                     atc<const unsigned char*>(mh, 0xb458);
                 int omx = 0;
+                int sat = 0;
                 if (buf)
                     for (long long i = 0; i + 1 < fill; i += 2) {
                         int v = (short)(buf[i] | (buf[i + 1] << 8));
                         if (v > omx) omx = v;
                         if (-v > omx) omx = -v;
+                        if (v == 32767 || v == -32768) ++sat;
                     }
                 out("synth decwinmax=" +
                     num((long long)(dw * 1000)) +
@@ -2690,7 +2708,19 @@ void case_batch3_mpg123(dt::Ctx& c) {
                                     1000)) +
                     " bo=" + num(atc<int>(mh, 0x485c)) +
                     " fill=" + num(fill) +
-                    " outmax=" + num(omx));
+                    " outmax=" + num(omx) +
+                    " sat=" + num(sat));
+                // Batch52: rc do_layer adalah jumlah clip
+                // synth; ambang clip orig/rev sama persis
+                // (32767/-32768, disasm synth_1to1), jadi
+                // beda rc 183 vs 314 ada di fraction/sum.
+                // Dump fraction[2][32] (pointer mh+0xb7f0)
+                // sebelum baris rc.
+                const double* fraction =
+                    atc<const double*>(mh, 0xb7f0);
+                out("fraction " +
+                    (fraction ? doubleDump(fraction, 64)
+                              : std::string("-")));
             }
             out("do layer=" + num(layer) + " rc=" + num(r));
             handleSnap(mh, "mh");
@@ -2986,6 +3016,11 @@ void case_batch3_alc(dt::Ctx& c) {
                 (unsigned char*)g_origBase + 0x85D968;
             std::memset(list, 0, 0x240);
             at<void*>(list, 0) = fab.str("fab-backend");
+            // Batch52: init orig di list+8 wajib ada; tanpa
+            // ini loop init orig berhenti dan Playback/
+            // Capture orig kosong, sedangkan probe rev
+            // silent return 1 mengisi keduanya.
+            at<void*>(list, 0x8) = (void*)rec_probeSilent;
             if (playback) {
                 at<void*>(list, 0x20) =
                     (void*)rec_openPlayback;
@@ -3051,15 +3086,13 @@ void case_batch3_alc(dt::Ctx& c) {
         return strTag(name);
     };
     auto alcSnap = [&](int side, const char* tag) {
+        // DisabledEffects byte array [0..4] kedua sisi
+        // (batch52: rev bukan bitmask lagi).
         unsigned disabled = 0;
-        if (side == 0) {
-            const unsigned char* d =
-                (const unsigned char*)disabledFx.p[0];
-            for (int i = 0; i < 5; ++i)
-                if (d[i]) disabled |= 1u << i;
-        } else {
-            disabled = disabledFx.v<unsigned>(1) & 0x1f;
-        }
+        const unsigned char* d =
+            (const unsigned char*)disabledFx.p[side];
+        for (int i = 0; i < 5; ++i)
+            if (d[i]) disabled |= 1u << i;
         float rb = reverbBoost.v<float>(side);
         unsigned rbBits;
         std::memcpy(&rbBits, &rb, 4);

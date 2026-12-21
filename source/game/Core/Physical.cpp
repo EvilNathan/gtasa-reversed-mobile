@@ -1400,13 +1400,20 @@ bool CPhysical::ApplyCollisionAlt(CEntity* entity,
 bool CPhysical::ApplySoftCollision(CEntity* entity,
                                    CColPoint& colPoint,
                                    float& impulse) {
+    // batch52 TERAMATI disasm 0x4E7740: bPedPhysics
+    // memanggil ApplyCollision lalu JATUH LANJUT ke
+    // badan soft di 0x4E7744 (tanpa return); hasil
+    // akhir ditentukan badan soft. Rev lama return.
     if (m_nPhysicalFlags.bPedPhysics)
-        return ApplyCollision(entity, colPoint, impulse);
+        ApplyCollision(entity, colPoint, impulse);
     CVector normal = colPoint.m_vecNormal;
     CVector rel = colPoint.m_vecPosition - GetPos(this);
     CVector vel = GetSpeed(rel);
     float speedMult = SOFTCOL_SPEED_MULT;
-    if (GetType() == 2 && At<int32>(this, 0x734) == 1) {
+    // batch52 TERAMATI disasm 0x4E77B0/0x4E78BC:
+    // subtype dibaca dari +0x738 (m_vehicleType),
+    // bukan +0x734 (m_baseVehicleType).
+    if (GetType() == 2 && At<int32>(this, 0x738) == 1) {
         CVector at(m_pMat->xz, m_pMat->yz, m_pMat->zz);
         float d = Dot(normal, at);
         if (d < -0.9f)
@@ -1422,7 +1429,7 @@ bool CPhysical::ApplySoftCollision(CEntity* entity,
     CVector com = ComWorld(this);
     float effMass = EffectiveMass(this, 1.0f, rel, com, normal,
                                   false);
-    if (GetType() == 2 && At<int32>(this, 0x734) == 0 &&
+    if (GetType() == 2 && At<int32>(this, 0x738) == 0 &&
         colPoint.m_dataA.m_nPieceType >= 13 &&
         colPoint.m_dataA.m_nPieceType <= 16) {
         impulse = CTimer::ms_fTimeStep * effMass *

@@ -759,3 +759,22 @@ Rerun SM-A5560 12 grup. Apply veto 12 file: raised=50, verified
 Vetoed 19. Hasil ~/workspace/gtasa-results/2026-12-21-batch51/.
 Frontier batch52: hud crash 1406, vehicle crash 399/fail 117,
 ped crash 38, wave15 fail+crash 2, coremath/world sisa, library 448.
+
+## 2026-12-21 batch52 fix + rerun
+
+6 worker slice paralel (hud, vehicle, ped, wave15, coremath/world,
+library). Fix: hud mode-14 _ai 78 + pensiun veto 91 (972/2351,
+crash 1349; 18 regresi mode rendah batch51 belum pulih, akar
+INFERENSI NvFOpen), vehicle mode-9 _ad 71 + pensiun 14 + ctor
+radio/wheel-col/wheel-status/wake (381/950, crash 409 fail 160),
+ped mode-9 _t 39 file-layer GOT-patch (464/493, crash 28),
+wave15 txd_40 log-norm + matfx_42 raster masked (502/503),
+coremath/world Physical/Interior (batch3world 29/39, wave23
+10/10), library DSP/alc_initconfig/NvFOpen/JNI quirk (batch2
+10/29, batch3 10/53, batch4 21/34). APK cases=15942 signer
+4027eaca. Rerun SM-A5560 12 grup. Apply veto 12 file: raised=38,
+verified 15.395 -> 15.433/18.265 (84,49%); game 13.771,
+library 1.662. Vetoed 11. Hasil
+~/workspace/gtasa-results/2026-12-21-batch52/.
+Frontier batch53: hud crash 1349, vehicle crash 409/fail 160,
+ped crash 28, wave15 fail 1, coremath/world sisa, library 446.

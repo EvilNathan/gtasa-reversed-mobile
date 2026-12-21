@@ -1292,13 +1292,23 @@ uint64_t recVirt(uint64_t x0, uint64_t x1, uint64_t x2,
                        : 0;
     bool savedRec = g_inRecorder;
     g_inRecorder = true;
+    // batch52: register di luar signature virtual
+    // bukan oracle (x2/x3 sampah caller tercatat
+    // "asing" dan menggagalkan case yang lognya
+    // sama, mis. Virt7 SetModelIndexNoCreate dan
+    // Virt9 DeleteRwObject). x1 hanya bermakna
+    // untuk slot 3 Add(CRect&), 5 SetIsStatic,
+    // 6 SetModelIndex, 7 SetModelIndexNoCreate;
+    // snapshot state tetap dibandingkan penuh.
+    const bool x1Arg = (I == 3 || I == 5 || I == 6 || I == 7);
     out("Virt" + num(I) + "[sink](x0=" +
         ptrTag(reinterpret_cast<const void*>(x0)) +
-        ",x1=" + ptrTag(reinterpret_cast<const void*>(x1)) +
-        ",x2=" + ptrTag(reinterpret_cast<const void*>(x2)) +
-        ",x3=" + ptrTag(reinterpret_cast<const void*>(x3)) +
+        ",x1=" +
+        (x1Arg ? ptrTag(reinterpret_cast<const void*>(x1))
+               : std::string("-")) +
         ",ret=" + ptrTag(reinterpret_cast<const void*>(ret)) +
         "," + snap() + ")");
+    (void)x2; (void)x3;
     g_inRecorder = savedRec;
     (void)d0; (void)d1; (void)d2; (void)d3;
     return ret;
@@ -1428,9 +1438,10 @@ struct GotPatch {
 };
 struct Sides {
     std::vector<GotPatch> patches;
-    ~Sides() {
+    void restore() {
         for (auto& p : patches) p.restore();
     }
+    ~Sides() { restore(); }
 };
 struct CalleeDesc {
     const char* mangled;
@@ -1695,11 +1706,13 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
             size_t b = at > 24 ? at - 24 : 0;
             return s.substr(b, 72);
         };
+        // batch52: fabdiff/globdiff dibangun dulu dan
+        // diletakkan SEBELUM orig=/rev= agar offset
+        // tak terpotong loader (glass/shop batch51).
         std::string msg =
             std::string(what) + " log beda @" +
             num((long long)i) + " char" + num((long long)j) +
-            " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j) +
-            " | orig=" + lo + " rev=" + lr;
+            " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j);
         // batch48 fabDiff: lane fab/global yang hash
         // ternormalisasinya beda di akhir skrip +
         // offset kata pertama beda (maks 4) agar
@@ -1780,6 +1793,7 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
             }
             msg += gd + "]";
         }
+        msg += " | orig=" + lo + " rev=" + lr;
         c.check(false, msg.c_str());
         return;
     }
@@ -2605,9 +2619,31 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
     Sides s;
     SavedGlobals saved;
     std::string what = std::string("b3 setup ") + def.mangled;
-    if (!setup(c, s, saved, def.mangled, def.addr, nullptr, 0,
-               callees, nCallee, gd, nGlob, sinks, nSink,
-               nullptr, 0, what.c_str()))
+    // batch52: guard setup/teardown terpisah (crash
+    // utuh b3_furnish_lounge batch51 di luar guard
+    // script). Buffer sigsetjmp baru per tahap;
+    // destruktor sesudah restore manual = no-op,
+    // saat crash daftar patch dikosongkan.
+    crashInstall();
+    bool setupOk = false;
+    if (sigsetjmp(g_crashJmp, 1) == 0) {
+        g_crashArmed = 1;
+        setupOk = setup(c, s, saved, def.mangled, def.addr,
+                        nullptr, 0, callees, nCallee, gd,
+                        nGlob, sinks, nSink, nullptr, 0,
+                        what.c_str());
+        g_crashArmed = 0;
+    } else {
+        g_crashArmed = 0;
+        saved.active = false;
+        s.patches.clear();
+        c.check(false,
+                (std::string("b3 crash setup ") + def.mangled +
+                 " sig" + num((long long)g_crashSig))
+                    .c_str());
+        return;
+    }
+    if (!setupOk)
         return;
     g_kind = def.kind;
     g_invokeFn = [] { invokeKind(); };
@@ -2702,6 +2738,22 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
                invokeClaim();
                dumpState();
            });
+    crashInstall();
+    if (sigsetjmp(g_crashJmp, 1) == 0) {
+        g_crashArmed = 1;
+        saved.restore();
+        s.restore();
+        g_crashArmed = 0;
+    } else {
+        g_crashArmed = 0;
+        saved.active = false;
+        s.patches.clear();
+        c.check(false,
+                (std::string("b3 crash teardown ") +
+                 def.mangled + " sig" +
+                 num((long long)g_crashSig))
+                    .c_str());
+    }
 }
 
 } // namespace batch3world

@@ -1378,7 +1378,7 @@ ZFab makeZFab(Fab& fab, const unsigned char* input, size_t inLen,
     at<void*>(st, 0x38) = s;                 // state
     return z;
 }
-std::string zSnap(const ZFab& z, const char* tag,
+void zSnapOut(const ZFab& z, const char* tag,
                   bool maskInternal = false) {
     const unsigned char* s = z.s;
     const unsigned char* st = z.strm;
@@ -1420,7 +1420,10 @@ std::string zSnap(const ZFab& z, const char* tag,
         return hashBytes(buf, n);
     };
     unsigned long totalOut = atc<unsigned long>(st, 0x28);
-    return std::string(tag) +
+    // Batch52: snapshot dipecah empat baris; satu baris
+    // lama terpotong di firstFail sebelum field yang beda
+    // dan sebelum sisi rev terbaca (batch51 deflate 1).
+    out(std::string(tag) +
         " pending=" + num(pending) +
         " pendHash=" + hashBytes(z.pending,
                                  pending > 0 ? (size_t)pending : 0) +
@@ -1435,7 +1438,8 @@ std::string zSnap(const ZFab& z, const char* tag,
         " nextOutOff=" +
         num((long long)(atc<unsigned char*>(st, 0x18) - z.outb)) +
         " pendOutOff=" +
-        num((long long)(atc<unsigned char*>(s, 0x20) - z.pending)) +
+        num((long long)(atc<unsigned char*>(s, 0x20) - z.pending)));
+    out(std::string(tag) +
         " bi=" + hex32(atc<unsigned short>(s, 0x1718)) + "/" +
         num(atc<int>(s, 0x171c)) +
         " eob=" + num(atc<int>(s, 0x1714)) +
@@ -1452,7 +1456,8 @@ std::string zSnap(const ZFab& z, const char* tag,
         " prevLen=" + num(atc<unsigned>(s, 0xa0)) +
         " matchAvail=" + num(atc<int>(s, 0x90)) +
         " insH=" + num(atc<unsigned>(s, 0x68)) +
-        " dataType=" + num(atc<unsigned char>(s, 0x30)) +
+        " dataType=" + num(atc<unsigned char>(s, 0x30)));
+    out(std::string(tag) +
         " heapLen=" + num(atc<int>(s, 0x149c)) +
         " heapMax=" + num(atc<int>(s, 0x14a0)) +
         " lmax=" + num(atc<int>(s, 0xb48)) +
@@ -1461,14 +1466,15 @@ std::string zSnap(const ZFab& z, const char* tag,
         " dynL=" + dynHash(0xbc, 573, 286) +
         " dynD=" + dynHash(0x9b0, 61, 30) +
         " bl=" + dynHash(0xaa4, 39, 19) +
-        " blCount=" + hashBytes(s + 0xb88, 32) +
+        " blCount=" + hashBytes(s + 0xb88, 32));
+    out(std::string(tag) +
         " heap=" + deadHash(0xba8, 573 * 4) +
         " depth=" + deadHash(0x14a4, 573) +
         " lbuf=" + hashBytes(z.lbuf, 512) +
         " dbuf=" + hashBytes(z.dbuf, 1024) +
         " window=" + hashBytes(z.window, 4096) +
         " head=" + hashBytes(z.head, 4096) +
-        " prev=" + hashBytes(z.prev, 4096);
+        " prev=" + hashBytes(z.prev, 4096));
 }
 using ZVoid = void (*)(void*);
 using ZStored = void (*)(void*, const char*, unsigned long, int);
@@ -1536,7 +1542,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
             };
             // _tr_init (klaim) sebagai setup semua kind.
             callClaimVoid([&] { trInit[side](s); });
-            out(zSnap(z, "init"));
+            zSnapOut(z, "init");
             if (kind == 0) {
                 // init_block sesudah tally kotor.
                 for (int i = 0; i < 50; ++i)
@@ -1545,20 +1551,20 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                     });
                 tryMutate({700});
                 callClaimVoid([&] { initBlock[side](s); });
-                out(zSnap(z, "initblock"));
+                zSnapOut(z, "initblock");
             } else if (kind == 1) {
                 // _tr_stored_block last/tidak + _tr_align.
                 callClaimVoid([&] {
                     storedBlk[side](s, "stored-data!", 12, 0);
                 });
-                out(zSnap(z, "stored0"));
+                zSnapOut(z, "stored0");
                 tryMutate({700});
                 callClaimVoid([&] { alignBlk[side](s); });
-                out(zSnap(z, "align"));
+                zSnapOut(z, "align");
                 callClaimVoid([&] {
                     storedBlk[side](s, "", 0, 1);
                 });
-                out(zSnap(z, "stored1"));
+                zSnapOut(z, "stored1");
             } else if (kind == 2) {
                 // _tr_tally literal/match/batas penuh.
                 at<unsigned>(s, 0x16f0) = 8; // lit_bufsize kecil
@@ -1572,7 +1578,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                     out("tally i=" + num(i) + " r=" + num(r));
                     if (i == 3) tryMutate({700});
                 }
-                out(zSnap(z, "tally"));
+                zSnapOut(z, "tally");
             } else if (kind == 3) {
                 // pqdownheap + build_tree l/d/bl.
                 for (int i = 0; i < 200; ++i)
@@ -1584,12 +1590,12 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                     });
                 tryMutate({700});
                 callClaimVoid([&] { buildTree[side](s, s + 0xb40); });
-                out(zSnap(z, "buildL"));
+                zSnapOut(z, "buildL");
                 callClaimVoid([&] { buildTree[side](s, s + 0xb58); });
-                out(zSnap(z, "buildD"));
+                zSnapOut(z, "buildD");
                 // pqdownheap langsung pada heap hasil build.
                 callClaimVoid([&] { pq[side](s, s + 0x9b0, 1); });
-                out(zSnap(z, "pq"));
+                zSnapOut(z, "pq");
             } else if (kind == 4) {
                 // send_tree berkode + compress_block manual.
                 for (int i = 0; i < 19; ++i) {
@@ -1610,7 +1616,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                 callClaimVoid([&] {
                     sendTree[side](s, s + 0xbc, 285);
                 });
-                out(zSnap(z, "sendtree"));
+                zSnapOut(z, "sendtree");
                 // compress_block: literal + match.
                 at<unsigned>(s, 0x16f4) = 4;
                 unsigned short* db = (unsigned short*)z.dbuf;
@@ -1627,7 +1633,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                 callClaimVoid([&] {
                     compressBlk[side](s, s + 0xbc, s + 0x9b0);
                 });
-                out(zSnap(z, "compress"));
+                zSnapOut(z, "compress");
             } else {
                 // _tr_flush_block: 5=dinamis teks, 6=level0
                 // stored, 7=level0 buf null, 8=statis kecil,
@@ -1646,7 +1652,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                 callClaimVoid([&] {
                     flushBlk[side](s, buf, slen, kind != 5 ? 1 : 0);
                 });
-                out(zSnap(z, "flush", true));
+                zSnapOut(z, "flush", true);
             }
             out("trees kind=" + num(kind));
         };
@@ -1710,7 +1716,7 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
             };
             // Batch49: log pra-klaim agar crash terlokalisasi
             // (batch48 deflate0 orig sig11 tanpa log apa pun).
-            out(zSnap(z, "pre"));
+            zSnapOut(z, "pre");
             ZDeflate fn = kind == 0   ? defStored[side]
                           : kind == 1 || kind == 3 || kind == 5
                               ? defFast[side]
@@ -1720,7 +1726,7 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
                 at<unsigned>(z.strm, 0x20) = 16;
                 int r1 = callClaim([&] { return fn(s, 4); });
                 out("deflate r1=" + num(r1));
-                out(zSnap(z, "part"));
+                zSnapOut(z, "part");
                 at<unsigned>(z.strm, 0x20) = 70000;
                 at<void*>(z.strm, 0x18) =
                     z.outb + atc<unsigned long>(z.strm, 0x28);
@@ -1729,14 +1735,14 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
             } else if (kind == 2) {
                 int r1 = callClaim([&] { return fn(s, 0); });
                 out("deflate r1=" + num(r1));
-                out(zSnap(z, "noflush"));
+                zSnapOut(z, "noflush");
                 int r2 = callClaim([&] { return fn(s, 4); });
                 out("deflate r2=" + num(r2));
             } else {
                 int r = callClaim([&] { return fn(s, 4); });
                 out("deflate r=" + num(r));
             }
-            out(zSnap(z, "deflate"));
+            zSnapOut(z, "deflate");
             out("deflate kind=" + num(kind));
         };
     };
@@ -1782,7 +1788,7 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
             callClaimVoid([&] { fillWin[side](s); });
             tryMutate({700});
             callClaimVoid([&] { fillWin[side](s); });
-            out(zSnap(z, "fill"));
+            zSnapOut(z, "fill");
             out("fill kind=" + num(kind));
         };
     };
@@ -1820,7 +1826,7 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
             r = callClaim([&] { return longest[side](s, 1); });
             out("longest2 r=" + num(r) +
                 " matchStart=" + num(atc<unsigned>(s, 0x98)));
-            out(zSnap(z, "longest"));
+            zSnapOut(z, "longest");
             out("longest kind=" + num(kind));
         };
     };
@@ -2333,20 +2339,32 @@ void case_batch4_globalctor(dt::Ctx& c) {
                     // lokalisasi lebih halus. Ctor CCam di
                     // source game, di luar scope library.
                     if (g.size > 512) {
-                        std::string chunks =
-                            std::string(g.name) + " chunks=";
-                        for (size_t off = 0; off < g.size;
-                             off += 64) {
-                            size_t n = g.size - off > 64
-                                           ? 64
-                                           : g.size - off;
-                            chunks += hashNorm(
-                                (unsigned char*)g.slot.p[side] +
-                                    off,
-                                n);
-                            chunks += ",";
+                        // Batch52: chunk per segmen 512B
+                        // dengan offset; satu baris lama
+                        // terpotong sebelum sisi rev
+                        // (batch51 global ctor 0).
+                        for (size_t base = 0; base < g.size;
+                             base += 512) {
+                            std::string chunks =
+                                std::string(g.name) +
+                                " chunks@" + num((long long)base) +
+                                "=";
+                            size_t segEnd = g.size - base > 512
+                                                ? base + 512
+                                                : g.size;
+                            for (size_t off = base; off < segEnd;
+                                 off += 64) {
+                                size_t n = segEnd - off > 64
+                                               ? 64
+                                               : segEnd - off;
+                                chunks += hashNorm(
+                                    (unsigned char*)g.slot.p[side] +
+                                        off,
+                                    n);
+                                chunks += ",";
+                            }
+                            out(chunks);
                         }
-                        out(chunks);
                     }
                     out(std::string(g.name) + " hash=" +
                         hashNorm(g.slot.p[side], g.size));

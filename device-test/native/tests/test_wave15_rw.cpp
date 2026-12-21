@@ -1652,6 +1652,39 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
             if (void* f = s.sym(
                     "_Z23_rpMatFXPipelinesCreatev"))
                 reinterpret_cast<int32_t (*)()>(f)();
+            // Batch52: still crashed in batch51, so the
+            // dispatch pointers were not (or not only)
+            // the fault. The bump dispatch (flags=3)
+            // calls SetTextureRaster on
+            // bumpMapData->texture, which is NOT fx.tex:
+            // enrich SetBumpMapTexture created the masked
+            // base texture (RpMatFx.cpp TERAMATI:
+            // _rpMatFXSetupBumpMapTexture ->
+            // TextureMaskCreate -> RwRasterCreate +
+            // RwTextureCreate), a heap raster allocated
+            // before seedRenderState forced
+            // RasterExtOffset=0x80. SetTextureRaster
+            // then reads RasterExt(raster)->tex at
+            // raster+0x80, past the 0x48-byte raster
+            // freelist entry, and calls Select/SetWrap
+            // through whatever heap word sits there
+            // (INFERENSI fault point; matfx_43 passes
+            // because DefaultRender only ever sets
+            // fx.tex, whose raster seedRenderState
+            // redirected to the aux raster with a live
+            // extension). Redirect the masked texture's
+            // raster lane (RwTexture+0x00) to that same
+            // aux raster, this entry only; the masked
+            // texture object, its filterAddressing and
+            // the whole bump state sequence still run
+            // and compare as before.
+            if (fx.mat) {
+                void* bumped = s.fn<void* (*)(const void*)>(
+                    "_Z38RpMatFXMaterialGetBumpMapBumpedTexturePK10RpMaterial")(
+                    fx.mat);
+                if (bumped)
+                    poke<void*>(bumped, 0x00, fx.aux + 0x3000);
+            }
             // Re-arm the gate: pipeline creation may
             // toggle emu blend state.
             if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
@@ -2459,8 +2492,30 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     std::memcpy(snap.str, fx.str, sizeof snap.str);
     std::memcpy(snap.str2, fx.str2, sizeof snap.str2);
     for (const LogEnt& le : g_log) {
-        auto norm = [&fx](intptr_t v) -> long {
-            return ptrLike((uint64_t)v)
+        // Batch52: ConvertingTexturesScreen log[0].a
+        // orig=0x7cb6854674 rev=0x7cb685461c (batch51
+        // TERAMATI, failures=20): a 4-mod-8 stack
+        // out-param pointer (fpSystem video-mode locals
+        // in CameraSize, then DrawRect/font stack
+        // buffers), so ptrLike's 8-alignment guard left
+        // the raw per-side stack address in the log.
+        // normBytes has normalised exactly this shape
+        // since batch44/45 (knownTag/heapLike); the log
+        // norm never got the same treatment. Apply it
+        // for this entry only, so the 501 passing
+        // cases keep their exact previous log
+        // comparison: known fixture lanes still tag by
+        // buffer+offset, other heap/stack lanes
+        // collapse to the heap class, small ints and
+        // render-state values stay exact.
+        const bool logHeapNorm =
+            contains(e.sym, "ConvertingTexturesScreen");
+        auto norm = [&fx, logHeapNorm](intptr_t v) -> long {
+            long known = 0;
+            return ptrLike((uint64_t)v) ||
+                           (logHeapNorm &&
+                            (heapLike((uint64_t)v) ||
+                             knownTag(fx, (uint64_t)v, known)))
                        ? ptrClass(fx, (const void*)v)
                        : (long)v;
         };

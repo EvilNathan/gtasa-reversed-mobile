@@ -103,6 +103,12 @@ public:
     static void* operator new(std::size_t size);
     static void operator delete(void* ptr);
     static int16 nNoTempObjects;
+    // batch52 TERAMATI A/B batch51: operator new asli
+    // menerima 504=0x1F8 (VALIDATE_SIZE CObject di
+    // Objects/Object.h); stub lokal tanpa padding
+    // hanya sizeof(CEntity)=96 sehingga new di
+    // PlaceObject meminta ukuran salah.
+    uint8 m_pad[0x1F8 - sizeof(CEntity)];
 };
 
 enum eWeaponType : int32;
@@ -1702,14 +1708,21 @@ void Interior_c::Kitchen_FurnishEdges() {
         int32 second =
             static_cast<int32>(RandScaled(static_cast<float>(numSpots)));
         if (used[second] == 1.0f) {
+            // batch52 TERAMATI disasm 0x532638..0x532678:
+            // rand dulu, cek tries sesudahnya; jalur
+            // jenuh mengonsumsi 30 rand lalu second=-1.
+            // Pola lama hanya 29 rand dan tak pernah
+            // mencapai tries==0x1E.
             int32 tries = 0;
-            do {
+            for (;;) {
                 second = RandScaled(static_cast<float>(numSpots));
-                tries++;
-                if (tries > 0x1C) break;
-            } while (used[second] == 1.0f);
-            if (tries == 0x1E) {
-                second = -1;
+                if (tries > 0x1C) {
+                    second = -1;
+                    break;
+                }
+                ++tries;
+                if (used[second] != 1.0f)
+                    break;
             }
         }
         int32 density = ClutterDensity(m_box->m_status);

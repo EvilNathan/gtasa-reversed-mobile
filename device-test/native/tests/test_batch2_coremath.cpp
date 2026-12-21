@@ -561,7 +561,7 @@ Sink g_sinks[] = {
     {"_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic", "RpClumpRemoveAtomic", "pp", 'P', ""},
     {"_Z20RwRasterSetFromImageP8RwRasterP7RwImage", "RwRasterSetFromImage", "pp", 'P', ""},
     {"_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag", "RwV3dTransformPoints", "ppip", 'P', "xformpts"},
-    {"_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_", "RwImageFindRasterFormat", "piqqqq", 'I', "rasterfmt"},
+    {"_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_", "RwImageFindRasterFormat", "pipppp", 'I', "rasterfmt"},
     {"_Z28RwIm3DRenderIndexedPrimitive15RwPrimitiveTypePti", "RwIm3DRenderIndexedPrimitive", "ipi", 'I', ""},
     {"_Z36SetLightColoursForPedsCarsAndObjectsf", "SetLightColoursForPedsCarsAndObjects", "f", 'I', ""},
     {"_Z36WorldReplaceNormalLightsWithScorchedP7RpWorldf", "WorldReplaceNormalLightsWithScorched", "pf", 'I', ""},
@@ -1875,14 +1875,16 @@ struct GotPatch {
 };
 struct PatchSet {
     std::vector<GotPatch> patches;
-    ~PatchSet() {
+    void restore() {
         for (auto& p : patches) p.restore();
     }
+    ~PatchSet() { restore(); }
 };
 struct GlobalRestore {
     bool active = false;
-    ~GlobalRestore() {
+    void restore() {
         if (!active) return;
+        active = false;
         // keep = RO (.text/.rodata/vtable RELRO) atau tabel
         // konstan: tidak di-seed/dimutasi, jadi tidak ada
         // yang dipulihkan; restore memcpy ke halaman RO =
@@ -1900,6 +1902,7 @@ struct GlobalRestore {
                                 g.size);
         }
     }
+    ~GlobalRestore() { restore(); }
 };
 
 struct Claim {
@@ -2559,6 +2562,12 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
                                         f[3], (void*)fab(4));
              void* r1 = callClaim<D0Fn>("CPlaceable::~CPlaceable",
                                         f[4], (void*)fab(7));
+             // batch52 TERAMATI disasm: D0 orig 0x4EBEAC
+             // body ter-inline TANPA dummy-store m_pMat
+             // (berakhir null); rev D0 memanggil D2 yang
+             // dummy-store &gDummyMatrix. Objek sudah
+             // bebas; normalisasi kata itu, bukan oracle.
+             at<void*>(fab(7), 0x18) = nullptr;
              return ptrTag(r0) + "," + ptrTag(r1);
          },
          {"ReturnRealTimeShadow", "Flush", "CEntity::~CEntity[sink](F4",
@@ -2601,6 +2610,11 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
     };
     PatchSet patches;
     GlobalRestore grestore;
+    // batch52: batch51 case ini crash sig6 utuh tanpa
+    // nama skrip (di luar guard runScripts). Checkpoint
+    // + run per skrip + teardown ter-guard di bawah
+    // melokalisasi abort: setup/skrip/teardown.
+    c.check(true, "init checkpoint sebelum setupCase");
     if (!setupCase(
             c, claims, 4, patches, grestore,
             {"_ZN14SurfaceInfos_c18LoadAdhesiveLimitsEv",
@@ -2617,6 +2631,7 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              "_ZN4CHud12ReInitialiseEv"},
             "init"))
         return;
+    c.check(true, "init checkpoint sesudah setupCase");
     using VoidFn = void (*)(void*);
     std::vector<Script> scripts = {
         {"init surface+pedstats",
@@ -2722,7 +2737,36 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
           "SetVehicleName"},
          {}},
     };
-    runScripts(c, claims, 4, scripts, "init");
+    for (size_t i = 0; i < scripts.size(); ++i) {
+        runScripts(c, claims, 4, {scripts[i]}, "init");
+        c.check(true, (std::string("init checkpoint sesudah ") +
+                       scripts[i].name)
+                          .c_str());
+    }
+    // Teardown manual ter-guard: crash restore global/
+    // patch jadi fail bernama, bukan crash case utuh;
+    // destruktor sesudahnya no-op (active=false, patch
+    // ok=false; saat crash daftar dikosongkan agar
+    // destruktor tidak mengulang restore yang crash).
+    crashInstall();
+    if (sigsetjmp(g_crashJmp, 1) == 0) {
+        g_crashArmed = 1;
+        crashStage("init teardown");
+        grestore.restore();
+        patches.restore();
+        g_crashArmed = 0;
+        c.check(true, "init checkpoint teardown");
+    } else {
+        g_crashArmed = 0;
+        grestore.active = false;
+        patches.patches.clear();
+        c.check(false,
+                (std::string("init crash teardown sig") +
+                 num((long long)g_crashSig) + " last=" +
+                 g_crashLast)
+                    .c_str());
+    }
+    crashRestore();
 }
 // ------------------------------------------------------------ fileloader
 DT_TEST(batch2_coremath, batch2_coremath_fileloader,
@@ -3189,6 +3233,15 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
              g_scanCoords = {{60, 60}};
              std::memset(fab(13), 0, 0x200);
              setMat(10, 0, 0, 0, 0);
+             // batch52: BuildFrustumPoints membaca
+             // TheCamera+0x930 (RwCamera*) lalu view
+             // window +0x90/+0x94; seed lama null ->
+             // kedua sisi crash sebelum ScanWorld.
+             std::memset(fab(14), 0, 0x200);
+             at<float>(fab(14), 0x90) = 0.5f;
+             at<float>(fab(14), 0x94) = 0.5f;
+             at<float>(fab(14), 0xAC) = 300.0f;
+             gptr("TheCamera", 0x930, 14);
          },
          [](const std::vector<void*>& f) {
              callClaimVoid("CRenderer::RenderOneNonRoad", f[2],
@@ -3632,7 +3685,12 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
              modelSeed(3, 0, 255, 100, 4);
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 400 * 8, 3);
              pVec("CEntity::GetBoundCentre", {{0, 0, 0}});
-             g_hookLabel = "_Znwm";
+             // batch52 TERAMATI disasm CPhysical::Add
+             // 0x4E0608: alokasi sektor via
+             // CEntryInfoNode::operator new(40) +
+             // CPtrNodeDoubleLink::operator new(24),
+             // bukan global _Znwm (want lama mustahil).
+             g_hookLabel = "_ZN14CEntryInfoNodenwEm";
              g_hookAt = 1;
              g_hook = [] { at<uint8_t>(fab(1), 0x100) = 0x5A; };
          },
@@ -3648,7 +3706,10 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
              });
              return std::string("ok");
          },
-         {"CALL CPhysical::Add", "_Znwm[sink]", "CEntity::Add"},
+         {"CALL CPhysical::Add",
+          "CEntryInfoNode::operator new[sink]",
+          "CPtrNodeDoubleLink::operator new[sink]",
+          "CEntity::Add"},
          {}},
     };
     runScripts(c, claims, 3, scripts, "fallen");

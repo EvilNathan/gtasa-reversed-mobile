@@ -103,17 +103,13 @@ void* NvFOpen(const char* path, const char* filename, bool a3, bool a4) {
     } else {
         std::sprintf(buf, "%s%s", StorageRootBuffer, filename);
         file->type = 0;
-        // Batch51 TERAMATI batch50 nvos f11: OS_FileOpen
-        // Game/Read -> NvFOpen(nullptr,"data/file.txt",
-        // false,true), orig AAssetManager_open(s_manager
-        // =NULL,name,0) @2, rev langsung fopen storage.
-        // Cabang relatif tanpa path juga coba asset
-        // dulu dengan syarat sama cabang path.
-        if (!ReadApkAsZip && a4 && !a3) {
-            file->handle = AAssetManager_open(
-                s_manager, canonicalAssetName(filename), 0);
-            if (file->handle) return file;
-        }
+        // Batch52 koreksi batch51: disasm orig NvFOpen
+        // 0x31bbe4 membuktikan cabang relatif tanpa path
+        // langsung fopen storage, TANPA percobaan asset.
+        // Asset attempt batch50 berasal dari panggilan
+        // kedua OS_FileOpen NvFOpen(BasePath,...) cabang
+        // path!=nullptr di atas; akar bedanya kondisi
+        // panggilan pertama OS_FileOpen yang terbalik.
     }
     file->handle = std::fopen(buf, "rb");
     if (file->handle) { file->type = 1; return file; }

@@ -425,7 +425,9 @@ CVehicle::CVehicle(uint8 createdBy) {
     m_nTimeOfDeath = 0;
     OilSpillLastX = 0.0f;
     OilSpillLastY = 0.0f;
-    m_nRadioStation = 0;
+    // m_nRadioStation (0x6A0) untouched by orig ctor
+    // 0x6A509C (batch52 TERAMATI: stores at 0x6A1/0x6A2/
+    // 0x6A3/0x6AA/0x6AB only; ctor diff @1696).
     m_pFire = nullptr;
     At<uint32>(this, 0x66C) = 0; // GetOutOfCarTimer+DelayedExplosion
     BombOnBoard = 0;

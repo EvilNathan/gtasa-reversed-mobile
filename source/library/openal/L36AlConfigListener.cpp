@@ -974,8 +974,14 @@ void* thread_function(void* arg) {
         static_cast<int>(device->NumUpdates * bufferSize),
         1 /*MODE_STREAM*/);
 
-    using CallVoidFn = void (*)(void* env, void* obj, void* method);
-    JniFn<CallVoidFn>(env, 91)(env, track, mPlay);
+    // TERAMATI disasm orig 0x31a5e4: CallVoidMethod dipanggil
+    // (env,track,cAudioTrack,mPlay) -- class menempati slot
+    // methodID dan method asli jadi vararg pertama. Quirk
+    // yang sama pada pause/stop/release/write di bawah;
+    // pertahankan persis, jangan "diperbaiki".
+    using CallVoidFn = void (*)(void* env, void* obj, void* cls,
+                                void* method);
+    JniFn<CallVoidFn>(env, 91)(env, track, cAudioTrack, mPlay);
     audioTrackPlaying = 1;
 
     using NewByteArrayFn = void* (*)(void* env, int length);
@@ -990,14 +996,16 @@ void* thread_function(void* arg) {
     while (extra->running) {
         if (IsAndroidPaused) {
             if (audioTrackPlaying) {
-                JniFn<CallVoidFn>(env, 91)(env, track, mPause);
+                JniFn<CallVoidFn>(env, 91)(env, track,
+                                           cAudioTrack, mPause);
                 audioTrackPlaying = 0;
             }
             usleep(5000);
             continue;
         }
         if (!audioTrackPlaying) {
-            JniFn<CallVoidFn>(env, 91)(env, track, mPlay);
+            JniFn<CallVoidFn>(env, 91)(env, track, cAudioTrack,
+                                       mPlay);
             audioTrackPlaying = 1;
         }
         using GetElementsFn = void* (*)(void* env, void* array,
@@ -1013,14 +1021,16 @@ void* thread_function(void* arg) {
         using ReleaseElementsFn = void (*)(void* env, void* array,
                                            void* data, int mode);
         JniFn<ReleaseElementsFn>(env, 223)(env, array, data, 0);
-        using CallIntFn = int (*)(void* env, void* obj, void* method,
-                                  void* array, int offset, int size);
-        JniFn<CallIntFn>(env, 79)(env, track, mWrite, array, 0,
+        using CallIntFn = int (*)(void* env, void* obj, void* cls,
+                                  void* method, void* array,
+                                  int offset, int size);
+        JniFn<CallIntFn>(env, 79)(env, track, cAudioTrack, mWrite,
+                                  array, 0,
                                   static_cast<int>(bufferSize));
     }
 
-    JniFn<CallVoidFn>(env, 91)(env, track, mStop);
-    JniFn<CallVoidFn>(env, 91)(env, track, mRelease);
+    JniFn<CallVoidFn>(env, 91)(env, track, cAudioTrack, mStop);
+    JniFn<CallVoidFn>(env, 91)(env, track, cAudioTrack, mRelease);
     audioTrackPlaying = 0;
     using PopLocalFrameFn = void* (*)(void* env, void* result);
     JniFn<PopLocalFrameFn>(env, 20)(env, nullptr);

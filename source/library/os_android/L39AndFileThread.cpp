@@ -229,7 +229,13 @@ int OS_FileOpen(OSFileDataArea area, void** out, const char* name,
         break;
     case OSFAT_Read:
     case OSFAT_AsyncRead:
-        if (userArea || name[0] != '/') {
+        // TERAMATI disasm orig 0x31b7cc batch52: panggilan
+        // pertama NvFOpen(nullptr,...) hanya bila
+        // !userArea && name[0]=='/'. Kondisi lama
+        // (userArea || name[0]!='/') persis terbalik dan
+        // membuat Game/Read relatif sukses di jalur storage
+        // polos sebelum panggilan BasePath+asset sempat jalan.
+        if (!userArea && name[0] == '/') {
             file->nv = NvFOpen(nullptr, name, false, true);
             if (file->nv)
                 break;

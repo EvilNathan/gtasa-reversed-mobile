@@ -182,10 +182,11 @@ void CTrailer::SetupSuspensionLines() {
                    supportY);
     float springFactor =
         1.0f + ratio / (pHandling->fSuspensionForce * -4.0f);
-    m_fHeightAboveRoad =
-        colData->m_pLineArray[0].m_vecStart.z -
-        m_fSuspensionLength[0] * springFactor +
-        modelInfo->m_wheelScale * 0.5f;
+    // Orig fnmsub + fmadd 0x69EA78 (batch52).
+    m_fHeightAboveRoad = std::fma(
+        modelInfo->m_wheelScale, 0.5f,
+        std::fma(-m_fSuspensionLength[0], springFactor,
+                 colData->m_pLineArray[0].m_vecStart.z));
     m_fRearHeightAboveRoad = m_fHeightAboveRoad;
 
     float endFactor = 1.0f + (1.0f - ratio) /
