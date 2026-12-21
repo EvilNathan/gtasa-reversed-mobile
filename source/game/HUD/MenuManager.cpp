@@ -596,12 +596,18 @@ void FontAddRussianTexture() asm("_ZN5CFont17AddRussianTextureEv");
 void FontAddJapaneseTexture() asm("_ZN5CFont18AddJapaneseTextureEv");
 
 // ---- CText / CHudColours / localisation ----
-uint16* TextGet(const char*) asm("_ZN5CText3GetEPKc");
-void TextLoad(uint8) asm("_ZN5CText4LoadEh");
-void TextLoadMissionText(char*) asm("_ZN5CText15LoadMissionTextEPc");
-void TextGetNameOfLoadedMissionText(char*)
+// Member functions: explicit self first (TheText /
+// HudColour), TERAMATI batch56 _am jni-log: orig
+// TextGet(FEC_FIR)/HudColourGet(5) vs rev TextGet()/
+// HudColourGet(0) when the key/index sat in x0 instead
+// of x1. Same class as FxSetQuality (batch56) and
+// C_PcSave below (self = PcSaveHelper, cf. SaveScreen).
+uint16* TextGet(void*, const char*) asm("_ZN5CText3GetEPKc");
+void TextLoad(void*, uint8) asm("_ZN5CText4LoadEh");
+void TextLoadMissionText(void*, char*) asm("_ZN5CText15LoadMissionTextEPc");
+void TextGetNameOfLoadedMissionText(void*, char*)
     asm("_ZN5CText26GetNameOfLoadedMissionTextEPc");
-CRGBA HudColoursGetRGBA(uint8) asm("_ZN11CHudColours7GetRGBAEh");
+CRGBA HudColoursGetRGBA(void*, uint8) asm("_ZN11CHudColours7GetRGBAEh");
 void LocalisationSetNormalGame()
     asm("_ZN13CLocalisation13SetNormalGameEv");
 void LocalisationSetFrenchGame()
@@ -633,9 +639,9 @@ uint16* GetNameOfSavedGame(int32)
     asm("_ZN19CGenericGameStorage18GetNameOfSavedGameEi");
 uint16* GetSavedGameDateAndTime(int32)
     asm("_Z23GetSavedGameDateAndTimei");
-void PcSavePopulateSlotInfo() asm("_ZN8C_PcSave16PopulateSlotInfoEv");
-bool PcSaveDeleteSlot(int8) asm("_ZN8C_PcSave10DeleteSlotEa");
-bool PcSaveSaveSlot(int8, bool) asm("_ZN8C_PcSave8SaveSlotEab");
+void PcSavePopulateSlotInfo(void*) asm("_ZN8C_PcSave16PopulateSlotInfoEv");
+bool PcSaveDeleteSlot(void*, int8) asm("_ZN8C_PcSave10DeleteSlotEa");
+bool PcSaveSaveSlot(void*, int8, bool) asm("_ZN8C_PcSave8SaveSlotEab");
 
 // ---- stats ----
 int32 StatsConstructStatLine(int32, uint8)
@@ -921,7 +927,7 @@ void CMenuManager::Initialise() {
     DisplayTheMouse = 0;
     m_PrefsRadioStation = AudioEngine.GetCurrentRadioStationID();
     CFileMgr::SetDir("");
-    PcSavePopulateSlotInfo();
+    PcSavePopulateSlotInfo(PcSaveHelperRaw);
     CTimer::StartUserPause();
 }
 
@@ -1009,10 +1015,10 @@ void CMenuManager::InitialiseChangedLanguageSettings(
     bFrontEnd_ReloadObrTxtGxt = 0;
     CTimer::Stop();
     char missionText[8];
-    TextGetNameOfLoadedMissionText(missionText);
-    TextLoad(bMissionPackGameRaw ? 1 : 0);
+    TextGetNameOfLoadedMissionText(TheTextRaw, missionText);
+    TextLoad(TheTextRaw, bMissionPackGameRaw ? 1 : 0);
     if (missionText[0])
-        TextLoadMissionText(missionText);
+        TextLoadMissionText(TheTextRaw, missionText);
     CTimer::Update();
     if (m_SystemLanguage != LANGUAGE_FRENCH &&
         m_SystemLanguage != LANGUAGE_GERMAN) {
@@ -1172,7 +1178,7 @@ void CMenuManager::DrawBackground() {
 namespace {
 // On/off right-column text shared by many DrawStandardMenus cases.
 uint16* OnOffText(uint8 value) {
-    return TextGet(value ? "FEM_ON" : "FEM_OFF");
+    return TextGet(TheTextRaw, value ? "FEM_ON" : "FEM_OFF");
 }
 } // namespace
 
@@ -1195,11 +1201,11 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
         FontSetFontStyle(0);
         FontSetScale(StretchYConst(2.1f, 0.0046874997f));
         FontSetEdge(1);
-        FontSetColor(HudColoursGetRGBA(3));
-        FontSetDropColor(HudColoursGetRGBA(6));
+        FontSetColor(HudColoursGetRGBA(HudColourRaw, 3));
+        FontSetDropColor(HudColoursGetRGBA(HudColourRaw, 6));
         FontPrintString(StretchXConst(40.0f, 0.0625f),
                         StretchYConst(28.0f, 0.0625f),
-                        TextGet(screen.name));
+                        TextGet(TheTextRaw, screen.name));
     }
 
     if (screen.options[0].action == 1) {
@@ -1237,7 +1243,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
         }
         FontPrintString(StretchXConst(60.0f, 0.09375f),
                         StretchYConst(97.0f, 0.21651785f),
-                        TextGet(heading));
+                        TextGet(TheTextRaw, heading));
         FontSetWrapx(static_cast<float>(width - 10));
         FontSetRightJustifyWrap(10.0f);
     }
@@ -1292,11 +1298,11 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                 int32 slotFlag = slot | 1;
                 if (slotFlag == 7 && IsSCCloudAvailable() &&
                     NewSCCloudSaveAvailable(slot - 6))
-                    PcSavePopulateSlotInfo();
+                    PcSavePopulateSlotInfo(PcSaveHelperRaw);
                 int32 state = msSlotsRaw[slot];
                 bool haveName = false;
                 if (state == 2) {
-                    leftText = TextGet("FESZ_CS");
+                    leftText = TextGet(TheTextRaw, "FESZ_CS");
                     haveName = true;
                 } else if (state == 0) {
                     static uint16 pEmpty[2]; // BELUM TERBUKTI content
@@ -1331,7 +1337,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                     }
                     FontSetOrientation(0);
                     option.x = 320;
-                    leftText = TextGet(gStringRaw);
+                    leftText = TextGet(TheTextRaw, gStringRaw);
                     highlightX =
                         width == 640
                             ? 40
@@ -1344,9 +1350,9 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                     FontSetColor(CloudColorRaw);
             } else if (option.type == 13) {
                 if (m_ControlMethod == 2 || m_ControlMethod == 0)
-                    leftText = TextGet("FEC_MOU");
+                    leftText = TextGet(TheTextRaw, "FEC_MOU");
                 else if (m_ControlMethod == 1)
-                    leftText = TextGet("FEJ_TIT");
+                    leftText = TextGet(TheTextRaw, "FEJ_TIT");
             } else if (option.type == 12) {
                 MissionPackStruct& pack = MissionPack[i - 2];
                 if (pack.id == 0) {
@@ -1361,7 +1367,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                     option.action = 11;
                 }
             } else {
-                leftText = TextGet(option.name);
+                leftText = TextGet(TheTextRaw, option.name);
             }
 
             switch (option.action) {
@@ -1377,7 +1383,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                     "FEL_ENG", "FEL_FRE", "FEL_GER", "FEL_ITA",
                     "FEL_SPA", "FEL_RUS", "FEL_JPN", "FEL_KOR"};
                 if (m_PrefsLanguage >= 0 && m_PrefsLanguage <= 7)
-                    rightText = TextGet(kLanguages[m_PrefsLanguage]);
+                    rightText = TextGet(TheTextRaw, kLanguages[m_PrefsLanguage]);
                 break;
             }
             case 45: {
@@ -1385,7 +1391,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                                                    "FED_FXH", "FED_FXV"};
                 int32 quality = FxGetQuality(gFxRaw);
                 if (quality >= 0 && quality <= 3)
-                    rightText = TextGet(kFx[quality]);
+                    rightText = TextGet(TheTextRaw, kFx[quality]);
                 break;
             }
             case 46:
@@ -1396,7 +1402,7 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
             case 47: {
                 char* buf = static_cast<char*>(MemoryCalloc(100, 1));
                 if (m_PrefsResolutionDisp < 2) {
-                    rightText = TextGet("FEM_OFF");
+                    rightText = TextGet(TheTextRaw, "FEM_OFF");
                 } else {
                     // Function pointer at *RwEngineInstance+0x1D0,
                     // format "%d" (TERAMATI); signature INFERENSI.
@@ -1432,25 +1438,25 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                 break;
             case 61:
                 if (m_ControlMethod == 2)
-                    rightText = TextGet("FET_TCH");
+                    rightText = TextGet(TheTextRaw, "FET_TCH");
                 else if (m_ControlMethod == 1)
-                    rightText = TextGet("FET_CCN");
+                    rightText = TextGet(TheTextRaw, "FET_CCN");
                 else if (m_ControlMethod == 0)
-                    rightText = TextGet("FET_SCN");
+                    rightText = TextGet(TheTextRaw, "FET_SCN");
                 break;
             case 62:
             case 63:
-                rightText = TextGet("FEM_OFF");
+                rightText = TextGet(TheTextRaw, "FEM_OFF");
                 if (m_ControlMethod == 1)
                     FontSetColor(CRGBA(14, 30, 47, 255));
                 break;
             case 66:
                 if (m_PrefsAudioOutputMode == 2)
-                    rightText = TextGet("FEA_PR3");
+                    rightText = TextGet(TheTextRaw, "FEA_PR3");
                 else if (m_PrefsAudioOutputMode == 1)
-                    rightText = TextGet("FEA_PR2");
+                    rightText = TextGet(TheTextRaw, "FEA_PR2");
                 else if (m_PrefsAudioOutputMode == 0)
-                    rightText = TextGet("FEA_PR1");
+                    rightText = TextGet(TheTextRaw, "FEA_PR1");
                 break;
             case 67:
                 rightText = OnOffText(m_PrefsAutoMediaScan ? 1 : 0);
@@ -1483,11 +1489,11 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
                     *reinterpret_cast<int32*>(record + 0x18);
                 char** keys =
                     *reinterpret_cast<char***>(record + 8);
-                rightText = TextGet(keys[valueIndex]);
+                rightText = TextGet(TheTextRaw, keys[valueIndex]);
                 if (option.action == 74 &&
                     *reinterpret_cast<int32*>(mobileSettingsRaw +
                                               0x88) == -1)
-                    rightText = TextGet("FET_NOT");
+                    rightText = TextGet(TheTextRaw, "FET_NOT");
                 break;
             }
             default:
@@ -1692,19 +1698,23 @@ void CMenuManager::DrawStandardMenus(uint8 drawTitle) {
 
 // 0x5163D8.
 void CMenuManager::MessageScreen(char* text, bool black, bool inFrame) {
-    if (!inFrame) {
-        void* camera = *reinterpret_cast<void**>(SceneRaw + 8);
-        if (!RsCameraBeginUpdate(camera))
-            return;
-    }
     auto blackRect = [] {
         CSprite2d::DrawRect(
             CRect(0.0f, static_cast<float>(ScreenHeight()),
                   static_cast<float>(ScreenWidth()), 0.0f),
             CRGBA(0, 0, 0, 255));
     };
-    if (black)
-        blackRect();
+    if (!inFrame) {
+        void* camera = *reinterpret_cast<void**>(SceneRaw + 8);
+        if (!RsCameraBeginUpdate(camera))
+            return;
+        // First black rect only on the !inFrame path
+        // (disasm 0x516408: tbz black -> init block;
+        // batch56 _am inFrame=1 orig drew it once,
+        // after DefinedState2d, rev twice).
+        if (black)
+            blackRect();
+    }
     FrontEndSprites[0].SetRecipNearClip();
     CSprite2d::InitPerFrame();
     FontInitPerFrame();
@@ -1920,10 +1930,10 @@ void CMenuManager::ProcessFileActions() {
             CurrentlySaving = 0;
             return;
         }
-        bool failed = PcSaveSaveSlot(
+        bool failed = PcSaveSaveSlot(PcSaveHelperRaw, 
             static_cast<int8>(MobileMenuSlot()),
             SaveGameFromMenuRaw != 0);
-        PcSavePopulateSlotInfo();
+        PcSavePopulateSlotInfo(PcSaveHelperRaw);
         if (!failed) {
             SwitchInline(*this, 19, 0);
         } else {
@@ -1938,8 +1948,8 @@ void CMenuManager::ProcessFileActions() {
             CurrentlyDeleting = 1;
             return;
         }
-        if (PcSaveDeleteSlot(static_cast<int8>(MobileMenuSlot()))) {
-            PcSavePopulateSlotInfo();
+        if (PcSaveDeleteSlot(PcSaveHelperRaw, static_cast<int8>(MobileMenuSlot()))) {
+            PcSavePopulateSlotInfo(PcSaveHelperRaw);
             SwitchInline(*this, 15, 1);
             CurrentlyDeleting = 0;
         } else {
@@ -2280,7 +2290,7 @@ void CMenuManager::DrawWindow(CRect const& rect, char* title,
               static_cast<float>(ScreenWidth()) / 640.0f * 10.0f;
     float y = std::fmin(rect.bottom, rect.top) +
               static_cast<float>(ScreenHeight()) / 448.0f * -16.0f;
-    FontPrintString(x, y, TextGet(title));
+    FontPrintString(x, y, TextGet(TheTextRaw, title));
 }
 
 // 0x517F50.
@@ -2295,7 +2305,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float w,
     FontSetOrientation(orientation);
     FontSetScale(StretchYConst(1.0f, 0.002232143f));
     CRect rect;
-    FontGetTextRect(&rect, x, y, TextGet(text));
+    FontGetTextRect(&rect, x, y, TextGet(TheTextRaw, text));
     rect.left -= 4.0f;
     rect.bottom += StretchYConst(22.0f, 0.049107142f);
     CSprite2d::DrawRect(rect, CRGBA(0, 0, 0, 190));
@@ -2311,7 +2321,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float w,
             rect.left + widthRatio * 20.0f,
             rect.top +
                 static_cast<float>(ScreenHeight()) / -448.0f * 16.0f,
-            TextGet(title));
+            TextGet(TheTextRaw, title));
     if (text && text[0]) {
         FontSetWrapx(x + w - widthRatio * 10.0f);
         FontSetRightJustifyWrap(x - w + widthRatio * 10.0f);
@@ -2319,13 +2329,13 @@ void CMenuManager::DrawWindowedText(float x, float y, float w,
         FontSetFontStyle(1);
         FontSetOrientation(orientation);
         FontSetScale(StretchYConst(1.0f, 0.002232143f));
-        FontSetColor(HudColoursGetRGBA(3));
+        FontSetColor(HudColoursGetRGBA(HudColourRaw, 3));
         FontSetDropShadowPosition(2);
         FontSetDropColor(CRGBA(0, 0, 0, 255));
         FontPrintString(
             x,
             y + static_cast<float>(ScreenHeight()) / 448.0f * 15.0f,
-            TextGet(text));
+            TextGet(TheTextRaw, text));
     }
 }
 
@@ -2337,7 +2347,7 @@ void CMenuManager::SmallMessageScreen(const char* text) {
     FontSetCentreSize(static_cast<float>(ScreenWidth()) / 640.0f *
                       430.0f);
     FontSetOrientation(0);
-    FontSetColor(HudColoursGetRGBA(5));
+    FontSetColor(HudColoursGetRGBA(HudColourRaw, 5));
     FontSetDropShadowPosition(0);
     FontSetScale(StretchYConst(1.0f, 0.002232143f));
     float left = StretchXConst(95.0f, 0.1484375f);
@@ -2350,7 +2360,7 @@ void CMenuManager::SmallMessageScreen(const char* text) {
         CRGBA(0, 0, 0, 255));
     int16 lines = FontGetNumberLines(
         StretchXConst(320.0f, 0.5f),
-        StretchYConst(135.0f, 0.3013393f), TextGet(text));
+        StretchYConst(135.0f, 0.3013393f), TextGet(TheTextRaw, text));
     float y;
     if (lines >= 2)
         y = ScreenHeight() == 448
@@ -2361,7 +2371,7 @@ void CMenuManager::SmallMessageScreen(const char* text) {
     else
         y = StretchYConst(190.0f, 0.42410713f);
     int32 yPix = static_cast<int32>(y);
-    uint16* gxt = TextGet(text);
+    uint16* gxt = TextGet(TheTextRaw, text);
     // Quirk (TERAMATI): the CD-key comparisons can never all pass,
     // so the conversion effectively always runs when the flag byte
     // at TheText+0x42 is clear.
@@ -2418,7 +2428,7 @@ void CMenuManager::UserInput() {
     for (int32 i = 0; i < 12 && !hoverBreak; i++) {
         sMenuOption& option = aScreens[CurrentScreen].options[i];
         if (option.action >= 2) {
-            FontGetStringWidth(TextGet(option.name), 1, 0);
+            FontGetStringWidth(TextGet(TheTextRaw, option.name), 1, 0);
             if (StretchYOf(static_cast<float>(option.y)) <
                     static_cast<float>(MousePosY) &&
                 StretchYOf(static_cast<float>(option.y + 26)) >
@@ -2853,14 +2863,14 @@ void CMenuManager::DrawControllerBound(uint16 y, bool check) {
                 FontSetColor(CRGBA(0, 0, 0, 255));
                 if (!check)
                     FontPrintString(static_cast<float>(xPix), printY,
-                                    TextGet("FEC_CMP"));
+                                    TextGet(TheTextRaw, "FEC_CMP"));
             } else if (bound == 0 && !deleteAll) {
                 MenuIsAbleToQuit = 0;
                 if (!(selected && m_EditingControlOptions)) {
                     FontSetColor(CRGBA(200, 50, 50, 255));
                     if (!check)
                         FontPrintString(static_cast<float>(w21),
-                                        printY, TextGet("FEC_UNB"));
+                                        printY, TextGet(TheTextRaw, "FEC_UNB"));
                 }
                 if (selected)
                     goto flashHelper;
@@ -2881,7 +2891,7 @@ void CMenuManager::DrawControllerBound(uint16 y, bool check) {
             }
             if (ColourSwitch) {
                 FontSetColor(CRGBA(0, 0, 0, 255));
-                uint16* text = TextGet("FEC_QUE");
+                uint16* text = TextGet(TheTextRaw, "FEC_QUE");
                 if (!check)
                     FontPrintString(static_cast<float>(y),
                                     static_cast<float>(
@@ -2923,7 +2933,7 @@ void CMenuManager::DrawQuitGameScreen() {
 // 0x5199FC.
 void CMenuManager::DrawControllerSetupScreen() {
     uint16* labels[44] = {};
-    auto get = [](const char* key) { return TextGet(key); };
+    auto get = [](const char* key) { return TextGet(TheTextRaw, key); };
     labels[0] = get("FEC_FIR");
     labels[1] = get("FEC_FIA");
     labels[2] = get("FEC_NWE");
@@ -2970,21 +2980,21 @@ void CMenuManager::DrawControllerSetupScreen() {
     FontSetFontStyle(0);
     FontSetScale(StretchYOf(1.7f));
     FontSetEdge(0);
-    FontSetColor(HudColoursGetRGBA(3));
+    FontSetColor(HudColoursGetRGBA(HudColourRaw, 3));
     FontSetOrientation(2);
     FontPrintString(static_cast<float>(ScreenWidth()) -
                         StretchXOf(48.0f),
                     StretchYOf(11.0f),
-                    TextGet(m_ControlMethod ? "FET_CCN" : "FET_SCN"));
+                    TextGet(TheTextRaw, m_ControlMethod ? "FET_CCN" : "FET_SCN"));
     FontSetOrientation(1);
     int32 step;
     if (RedefiningControls == 1) {
         FontPrintString(StretchXOf(48.0f), StretchYOf(11.0f),
-                        TextGet("FET_CCR"));
+                        TextGet(TheTextRaw, "FET_CCR"));
         step = 13;
     } else if (RedefiningControls == 0) {
         FontPrintString(StretchXOf(48.0f), StretchYOf(11.0f),
-                        TextGet("FET_CFT"));
+                        TextGet(TheTextRaw, "FET_CFT"));
         step = m_ControlMethod == 0 ? 15 : 11;
     } else {
         step = 0;
@@ -3038,7 +3048,7 @@ void CMenuManager::DrawControllerSetupScreen() {
     DrawControllerBound(69, false);
     if (!m_EditingControlOptions) {
         FontSetScale(StretchYOf(1.0f));
-        float backWidth = FontGetStringWidth(TextGet("FEDS_TB"), 1, 0);
+        float backWidth = FontGetStringWidth(TextGet(TheTextRaw, "FEDS_TB"), 1, 0);
         if (StretchXOf(35.0f) + StretchXOf(backWidth) >
                 static_cast<float>(MousePosX) &&
             StretchXOf(15.0f) < static_cast<float>(MousePosX) &&
@@ -3065,7 +3075,7 @@ void CMenuManager::DrawControllerSetupScreen() {
     FontPrintString(StretchXOf(33.0f),
                     static_cast<float>(ScreenHeight()) -
                         StretchYOf(38.0f),
-                    TextGet("FEDS_TB"));
+                    TextGet(TheTextRaw, "FEDS_TB"));
 }
 
 // 0x51A46C.
@@ -3109,7 +3119,7 @@ void CMenuManager::DrawContollerScreenExtraText(int32 yOffset) {
                 // Quirk: y not stretched here.
                 FontPrintString(static_cast<float>(x),
                                 static_cast<float>(yOffset),
-                                TextGet("FEC_QUE"));
+                                TextGet(TheTextRaw, "FEC_QUE"));
                 FontSetColor(CRGBA(74, 90, 107, 255));
             }
         }
@@ -3126,7 +3136,7 @@ void CMenuManager::DisplayHelperText(char* text) {
     uint16* gxt = nullptr;
     float yOffset = StretchYOf(10.0f);
     if (text) {
-        gxt = TextGet(text);
+        gxt = TextGet(TheTextRaw, text);
         FontSetColor(CRGBA(255, 255, 255, 255));
     } else {
         uint8 alpha = 255;
@@ -3150,24 +3160,24 @@ void CMenuManager::DisplayHelperText(char* text) {
         }
         FontSetColor(CRGBA(255, 255, 255, alpha));
         switch (CurrentHelperMessage) {
-        case 1: gxt = TextGet("FET_APP"); break;
-        case 2: gxt = TextGet("FET_HRD"); break;
-        case 3: gxt = TextGet("FET_RSO"); break;
-        case 4: gxt = TextGet("FEA_SCF"); break;
-        case 5: gxt = TextGet("FEA_SCS"); break;
-        case 6: gxt = TextGet("FET_STS"); break;
+        case 1: gxt = TextGet(TheTextRaw, "FET_APP"); break;
+        case 2: gxt = TextGet(TheTextRaw, "FET_HRD"); break;
+        case 3: gxt = TextGet(TheTextRaw, "FET_RSO"); break;
+        case 4: gxt = TextGet(TheTextRaw, "FEA_SCF"); break;
+        case 5: gxt = TextGet(TheTextRaw, "FEA_SCS"); break;
+        case 6: gxt = TextGet(TheTextRaw, "FET_STS"); break;
         default: {
             uint8 action =
                 aScreens[CurrentScreen].options[CurrentOption].action;
             switch (action) {
-            case 2: gxt = TextGet("FEH_BPO"); break;
+            case 2: gxt = TextGet(TheTextRaw, "FEH_BPO"); break;
             case 5: case 7: case 8: case 9:
-                gxt = TextGet("FEH_JMP");
+                gxt = TextGet(TheTextRaw, "FEH_JMP");
                 break;
-            case 6: gxt = TextGet("FEH_SNC"); break;
-            case 59: gxt = TextGet("FET_MIG"); break;
+            case 6: gxt = TextGet(TheTextRaw, "FEH_SNC"); break;
+            case 59: gxt = TextGet(TheTextRaw, "FET_MIG"); break;
             default:
-                gxt = TextGet(m_MainMenu ? "FEH_SSA" : "FET_MIG");
+                gxt = TextGet(TheTextRaw, m_MainMenu ? "FEH_SSA" : "FET_MIG");
                 yOffset = StretchYOf(CurrentScreen == 5 ? 2.0f : 10.0f);
                 break;
             }
@@ -3291,7 +3301,7 @@ bool8 CMenuManager::CheckHover(int32 x1, int32 x2, int32 y1, int32 y2) {
 void CMenuManager::SaveStatsToFile() {
     CFileMgr::SetDirMyDocuments();
     char dateBuf[8] = "NO_DATE";
-    uint16* mission = TextGet(lastMissionPassedNameRaw[0]
+    uint16* mission = TextGet(TheTextRaw, lastMissionPassedNameRaw[0]
                                   ? lastMissionPassedNameRaw
                                   : "ITBEG");
     std::FILE* file = std::fopen("stats.html", "w");
@@ -3323,7 +3333,7 @@ void CMenuManager::SaveStatsToFile() {
         write("<strong><font color=\"#FFFFFF\">GRAND THEFT AUTO SAN "
               "ANDREAS ");
         std::fprintf(file, "%s</font></strong><br><font\n",
-                     transform()(GxtCharToAscii(TextGet("FEH_STA"),
+                     transform()(GxtCharToAscii(TextGet(TheTextRaw, "FEH_STA"),
                                                 0)));
         write("color=\"#FFFFFF\">-------------------------------"
               "------------------------------------</font></font>"
@@ -3339,9 +3349,9 @@ void CMenuManager::SaveStatsToFile() {
             "color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, "
             "sans-serif\"><strong><font color=\"#F0000C\" "
             "size=\"1\">%s: \n",
-            GxtCharToAscii(TextGet("FES_DAT"), 0));
+            GxtCharToAscii(TextGet(TheTextRaw, "FES_DAT"), 0));
         std::fprintf(file, "%s</font><br> %s: </strong>", dateBuf,
-                     GxtCharToAscii(TextGet("FES_CMI"), 0));
+                     GxtCharToAscii(TextGet(TheTextRaw, "FES_CMI"), 0));
         std::fprintf(file, "%s<strong><br></strong> </font></p></td>"
                            "</tr>\n",
                      transform()(GxtCharToAscii(mission, 0)));
@@ -3356,7 +3366,7 @@ void CMenuManager::SaveStatsToFile() {
                      "<td height=\"20\" colspan=\"2\"><font "
                      "color=\"#F0000C\" size=\"2\" face=\"Arial, "
                      "Helvetica, sans-serif\"><strong>%s</strong>\n",
-                     GxtCharToAscii(TextGet("CRIMRA"), 0));
+                     GxtCharToAscii(TextGet(TheTextRaw, "CRIMRA"), 0));
         GxtCharStrcpy(gGxtStringRaw, StatsFindCriminalRatingString());
         char* rating = GxtCharToAscii(gGxtStringRaw, 0);
         std::fprintf(file,
@@ -3384,7 +3394,7 @@ void CMenuManager::SaveStatsToFile() {
                   "color=\"#009900\" size=\"4\" face=\"Arial, "
                   "Helvetica, sans-serif\"><strong>\n");
             std::fputs(
-                GxtCharToAscii(TextGet(kCategories[category]), 0),
+                GxtCharToAscii(TextGet(TheTextRaw, kCategories[category]), 0),
                 file);
             write("</strong></font></td> <td width=\"500\" "
                   "align=\"right\" valign=\"middle\" "

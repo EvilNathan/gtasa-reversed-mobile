@@ -280,7 +280,7 @@ ALCboolean loopback_reset_playback(ALCdevice *device);
 // --- eksternal (stub di tes) ---
 extern int LogLevel;
 extern FILE *LogFile;
-extern unsigned char TrapALError; // byte @0x8b4648 TERAMATI (raise SIGTRAP bila set)
+extern unsigned char TrapALError; // byte AL @0x8b45fd (raise SIGTRAP bila set); byte ALC 0x8b4648 = TrapAlcError lokal L32Alc.cpp
 void al_print(const char *level, const char *func, const char *fmt, ...);
 const Hrtf *GetHrtf(ALCdevice *device);
 void ReleaseALSources(ALCcontext *context);

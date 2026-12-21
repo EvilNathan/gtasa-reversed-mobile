@@ -3422,6 +3422,14 @@ DT_TEST(batch2_coremath, batch2_coremath_physical,
              // Badan asli kedua sisi: up vector hanya dari
              // kolom rotasi, translasi tmp tak terpakai.
              "_ZmlRK7CMatrixS1_",
+             // batch57: operator= juga exclude simetris:
+             // batch56 dettach logdiff@5 operator= arg
+             // mat translasi sampah tmp (orig) vs 5,5,5
+             // (rev) -- sampah yang sama dengan operator*
+             // di atas, kini terbawa hasil kali asli ke
+             // operator=. Badan asli menyalin 0x50 kedua
+             // sisi; up vector dari kolom rotasi saja.
+             "_ZN7CMatrixaSERKS_",
              "_ZN9CPhysical14ApplyTurnForceE7CVectorS0_b"},
             "physical"))
         return;

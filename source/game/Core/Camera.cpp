@@ -2830,12 +2830,14 @@ unsigned long long CCamera::LoadPathSplines(unsigned long long file) {
             ++index;
             std::sscanf(line, "%d", &remaining);
             int32 count = remaining;
-            // batch56 TERAMATI A/B batch55: alloc array ke-2
-            // (index1, count1) orig operator new[] 20B =
-            // 4 float + 1, rev lama 44B = 10 float + 1.
-            // Semua array count*4+1 float (index>=2 BELUM
-            // TERBUKTI, diuji script playercam batch56).
-            int32 floats = count * 4;
+            // batch57 TERAMATI disasm 0x54DD28-0x54DD3C:
+            // cmp x27(new index),0 / ccmp w25(old),0,ne /
+            // csel count*4 vs count*10 eq -- eq saat new
+            // index 0 atau old 0 (new 1): index 0-1 ->
+            // count*4, index>=2 -> count*10. Konsisten
+            // A/B: batch55 index1 orig 20B, batch56
+            // index2 orig 44B (count1: 10 float+1).
+            int32 floats = count * (index < 2 ? 4 : 10);
             float* data = new float[floats + 1];
             m_arrPathArray[index].m_arr_PathData = data;
             data[0] = static_cast<float>(count);

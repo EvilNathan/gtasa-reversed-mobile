@@ -1037,12 +1037,19 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
     // log @5 orig cosf(x=3f567750) vs rev powf allpass:
     // prefix cosf(lp)+4 powf early cocok, cos/sin
     // diffusion rev hilang dari log = sincosf.
+    // Batch57: cosDiff WAJIB jadi input barrier. Tanpa
+    // dependensi itu compiler bebas menjadwalkan sinf
+    // sebelum cosf (hasil cosDiff tak dipakai nilai,
+    // lihat Batch56 di bawah): TERAMATI batch56 dsp
+    // verb log @5 orig cosf(x=3f567750)=3f2b4c24 vs rev
+    // sinf(x=3f567750)=3f3e3ebe. Input cosDiff memaksa
+    // urutan cosf -> barrier -> sinf tanpa mengubah nilai.
 #if defined(__aarch64__)
-    __asm__ volatile("" : "+w"(diffAngle));
+    __asm__ volatile("" : "+w"(diffAngle) : "w"(cosDiff));
 #elif defined(__x86_64__)
-    __asm__ volatile("" : "+x"(diffAngle));
+    __asm__ volatile("" : "+x"(diffAngle) : "x"(cosDiff));
 #else
-    __asm__ volatile("" : "+m"(diffAngle));
+    __asm__ volatile("" : "+m"(diffAngle) : "m"(cosDiff));
 #endif
     F(s, 0x134) = ::sinf(diffAngle) / 1.7320507764816284f / rate;
     float decayTime = F(props, 0x14);

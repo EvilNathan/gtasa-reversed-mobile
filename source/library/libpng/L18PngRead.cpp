@@ -1888,7 +1888,19 @@ int png_image_read_colormap(png_voidp arg) {
             png_error(png_ptr, "invalid PNG color type");
     }
 
-    png_set_alpha_mode_fixed(png_ptr, 0, 219232);
+    // Batch57: alpha-mode TIDAK dipanggil untuk palette
+    // dan gray bit_depth<=8. TERAMATI disasm orig
+    // png_image_read_colormap 0x295f54: satu-satunya call
+    // png_set_alpha_mode_fixed di 0x297030 (mode 0, gamma
+    // 219232); jalur palette + gray<=8 selesai di packing
+    // check 0x296d0c lalu 0x296d34 b 0x297034 melewati call
+    // itu, sedangkan RGB/RGBA/GA/gray16 masuk 0x297020.
+    // Batch56 colormap kind4 (gray4): orig flags=00700000
+    // screenGamma=0 vs rev flags=00704000 screenGamma=
+    // 219232 (rtran_begin menyetel 0x4000 dari screen_gamma).
+    if (!(png_ptr->color_type == 3 ||
+          (png_ptr->color_type == 0 && png_ptr->bit_depth <= 8)))
+        png_set_alpha_mode_fixed(png_ptr, 0, 219232);
     if (png_ptr->bit_depth >= 9) png_set_scale_16(png_ptr);
     if (entries > 256 || entries > int(image->colormap_entries))
         png_error(png_ptr, "color map overflow (BAD internal error)");

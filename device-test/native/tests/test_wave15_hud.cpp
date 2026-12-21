@@ -1,3 +1,56 @@
+// Batch57 hud frontier (HEAD 6863ee5, verified
+// 15,546; batch56 hud_wave15: 2,166 case = 1,060
+// pass / 79 fail / 1,026 crash / 1 timeout, 656
+// simbol, 34 belum pernah pass). Mode-18 _am: 21
+// pass / 23 fail / 11 crash. 21 pass pertama _am:
+// Menu_RetryMission(+Wrapped), CMenuManager C1/C2,
+// FillGridWithCarColours, 16 CMenuSystem. Ledger
+// masih reversed dari ketiganya: Retry x2 +
+// FillGrid; pensiun 53 varian non-pass mereka,
+// klaim pass _am tetap. 18 pass lain sudah verified.
+// Fail _am terdiagnosis: (1) MenuManager.cpp
+// TextGet/TextLoad*/HudColoursGetRGBA/PcSave*
+// deklarasi kehilangan this (key/index/slot di x0,
+// orig x1): TextGet() kosong + HudColourGet(0) di
+// DrawControllerSetup/SaveStats/SmallMessage/
+// DrawWindowedText; fix self TheText/HudColour/
+// PcSaveHelper. (2) MessageScreen black rect
+// pertama hanya jalur !inFrame (disasm 0x516408),
+// rev tanpa syarat; fix. (3) Menu_MapUpdate/
+// MapInitPause zoom-out if terpisah bukan else-if
+// (disasm 0x36914c); fix MobileMenuMapFree.cpp.
+// (4) StreamRadarSections nama "radar%02d" bukan
+// "radar%02d.target" (strings+disasm 0x528404);
+// fix Radar.cpp x2. (5) Fake mode-18 ABI salah:
+// FontSetColor CRGBA pointer dilog sebagai byte
+// alamat, GetRGBA sret x8 tidak ditulis,
+// ControllerText this dilog sebagai action,
+// PointerGetWheel float vs int, DrawTextDirect
+// colour pointer + return CVector2D; installMode19
+// patch ulang slot sama dengan fake ABI benar
+// (mode 18 beku). (6) Crash _am 11: slotNum/
+// forSetting self lane pola belum ter-seed indeks
+// ms_Slots/settings OOB (HandleInput/Render x7),
+// OnSocialClub EnterSocialCLub, KeyboardMapping
+// Render screen generik, ConfirmSave/Save
+// SaveSlot+OkScreen, LoadFromFile LoadLine;
+// seedVariant19 + self-seed mode-19 + 9 sink baru.
+// (7) BriefScreen Update/Render: numBriefs lane
+// tertimpa pointer seed FlowScreen + PreviousBriefs
+// orig basi vs rev nol; seed 2 brief + numBriefs=2.
+// (8) DrawRadar/DrawMap/DrawRadarMap/InitForPause/
+// CheckMissionPack/FlowScreen log identik sampai
+// truncasi 200 char; mode-19 lapor jendela
+// first-diff. (9) Menu_RateGame/OS_Application-
+// Preinit/InternalIsPressed jni-log library (sama
+// batch53-56, bukan source HUD). Fix batch57:
+// mode-19 (_an, runCase mode 19) 34 case = semua
+// simbol belum pernah pass. Case file 2,166 ->
+// 2,147 (-53 +34). Varian lain tidak disentuh;
+// cases.inc wajib regen integrator. Bukan klaim
+// verified: kenaikan hanya rerun A/B perangkat
+// koordinator. Rincian: proposals/batch57/hud.md.
+//
 // Batch56 hud frontier (HEAD 312c448, verified
 // 15,498; batch55 hud_wave15: 2,524 case = 1,002
 // pass / 63 fail / 1,458 crash / 1 timeout, 656
@@ -5327,6 +5380,237 @@ struct Guards {
                 origSide, "RwEngineInstance"))
             put<void*>(p, 0, eng);
     }
+    // ---- Mode-19 (_an) ABI-correct frontier
+    // (batch57 header) ----
+    // Mode-18 fakes with wrong ABI, corrected here by
+    // re-patching the same GOT slots (mode 18 frozen):
+    // CFont::SetColor/SetDropColor/SetBackgroundColor
+    // take CRGBA by invisible reference (pointer in
+    // x0; mode-18 fake logged address bytes, the
+    // FontSetColor R diffs in every _am draw fail);
+    // CHudColours::GetRGBA/GetRGB return CRGBA via
+    // sret x8 (mode-18 fake returned packed w0, caller
+    // read uninitialised sret slot); MenuScreen::
+    // DrawTextDirect/DrawText colour is likewise a
+    // pointer and the return is CVector2D s0/s1;
+    // GetControllerSettingTextWithOrderNumber is a
+    // member (this in x0, action/order in w1/w2;
+    // mode-18 logged the this address as action);
+    // LIB_PointerGetWheel returns float s0 (mode-18
+    // fake returned int w0, zoom branch read stale
+    // s0). New sinks for the 11 _am crashes:
+    // EnterSocialCLub (OnSocialClub tail),
+    // KeyboardControlsScreen IsConflictedControl/
+    // GetMappingFromTag (screen arg is a generic
+    // SelectScreen lane), C_PcSave::SaveSlot (Save),
+    // CFileLoader::LoadLine (LoadFromFile sandbox
+    // path), CharSelectScreen ctor + SelectScreen::
+    // AddItem + MobileMenu::ProcessPending (YesNo/
+    // Ok/CloudWait construction inside HandleInput/
+    // Save; fake ctor leaves the heap screen as-is
+    // both sides, AddItem/ProcessPending log only).
+    bool mode19Installed = false;
+    struct FakeVec2 { float x, y; };
+    struct SretColour {
+        unsigned char r, g, b, a;
+        ~SretColour() {}
+    };
+    static void fakeFontColourPtr(const char* what,
+                                  const unsigned char* c) {
+        jniLog("%s(%d,%d,%d,%d);", what, c ? c[0] : 0,
+               c ? c[1] : 0, c ? c[2] : 0, c ? c[3] : 0);
+    }
+    static void fakeFontSetColor19(const unsigned char* c) {
+        fakeFontColourPtr("FontSetColor", c);
+    }
+    static void fakeFontSetDropColor19(
+        const unsigned char* c) {
+        fakeFontColourPtr("FontSetDropColor", c);
+    }
+    static void fakeFontSetBgColor19(
+        const unsigned char* c) {
+        fakeFontColourPtr("FontSetBgColor", c);
+    }
+    static SretColour fakeHudColour19(void*, int idx) {
+        jniLog("HudColourGet(%d);", idx & 0xFF);
+        return SretColour{
+            static_cast<unsigned char>(10 + (idx & 0xFF)),
+            static_cast<unsigned char>(20 + (idx & 0xFF)),
+            static_cast<unsigned char>(30 + (idx & 0xFF)),
+            255};
+    }
+    static SretColour fakeHudColourA19(void*, int idx,
+                                       int alpha) {
+        jniLog("HudColourGetA(%d,%d);", idx & 0xFF,
+               alpha & 0xFF);
+        return SretColour{
+            static_cast<unsigned char>(10 + (idx & 0xFF)),
+            static_cast<unsigned char>(20 + (idx & 0xFF)),
+            static_cast<unsigned char>(30 + (idx & 0xFF)),
+            static_cast<unsigned char>(alpha & 0xFF)};
+    }
+    static FakeVec2 fakeDrawTextDirect19(
+        void* self, const uint16_t* t, int align,
+        int wrap, const unsigned char* colour) {
+        char buf[32];
+        int n = 0;
+        if (t)
+            for (; n < 31 && t[n]; ++n)
+                buf[n] = t[n] < 128
+                             ? static_cast<char>(t[n])
+                             : '?';
+        buf[n] = 0;
+        jniLog("DrawTextDirect(%d,%s,%d,%d,%d);",
+               self ? 1 : 0, buf, align, wrap,
+               colour ? colour[3] : 0);
+        return FakeVec2{100.0f, 20.0f};
+    }
+    static FakeVec2 fakeDrawText19(
+        void* self, const char* t, int align, int wrap,
+        const unsigned char* colour) {
+        jniLog("DrawText(%d,%s,%d,%d,%d);", self ? 1 : 0,
+               t ? t : "", align, wrap,
+               colour ? colour[3] : 0);
+        return FakeVec2{100.0f, 20.0f};
+    }
+    static uint16_t* fakeControllerText19(void*, int action,
+                                          int order) {
+        static uint16_t buf[8] = {'K', 'E', 'Y', 0};
+        jniLog("ControllerText(%d,%d);", action, order);
+        return buf;
+    }
+    static float fakePointerGetWheel19(int a) {
+        jniLog("PointerGetWheel(%d);", a);
+        return 0.0f;
+    }
+    static void fakeEnterSocialClub() {
+        fakeVoidLog("EnterSocialCLub");
+    }
+    static int fakeIsConflicted(void*, const char* tag) {
+        jniLog("IsConflictedControl(%s);", tag ? tag : "");
+        return 0;
+    }
+    static uint16_t* fakeGetMapping(void*, const char* tag) {
+        static uint16_t buf[8] = {'K', 'E', 'Y', 0};
+        jniLog("GetMappingFromTag(%s);", tag ? tag : "");
+        return buf;
+    }
+    static int fakePcSaveSaveSlot(void*, int slot, int flag) {
+        jniLog("PcSaveSaveSlot(%d,%d);", slot & 0xFF,
+               flag & 0xFF);
+        return 0;
+    }
+    static char* fakeLoadLine(uint64_t f) {
+        jniLog("LoadLine(%d);", f ? 1 : 0);
+        return nullptr;
+    }
+    static void fakeCharSelectCtor(void* self,
+                                   const char* tag, int back) {
+        jniLog("CharSelectCtor(%d,%s,%d);", self ? 1 : 0,
+               tag ? tag : "", back & 0xFF);
+    }
+    static void fakeAddItem(void* self, void* item) {
+        jniLog("AddItem(%d,%d);", self ? 1 : 0,
+               item ? 1 : 0);
+    }
+    static void fakeProcessPending(void* self) {
+        jniLog("ProcessPending(%d);", self ? 1 : 0);
+    }
+    void installMode19(dt::Ctx& c) {
+        if (mode19Installed) return;
+        mode19Installed = true;
+        (void)c;
+        struct SinkFake { const char* name; void* fn; };
+        const SinkFake kSinks[] = {
+            {"_ZN5CFont8SetColorE5CRGBA",
+             reinterpret_cast<void*>(&fakeFontSetColor19)},
+            {"_ZN5CFont12SetDropColorE5CRGBA",
+             reinterpret_cast<void*>(
+                 &fakeFontSetDropColor19)},
+            {"_ZN5CFont18SetBackgroundColorE5CRGBA",
+             reinterpret_cast<void*>(&fakeFontSetBgColor19)},
+            {"_ZN11CHudColours7GetRGBAEh",
+             reinterpret_cast<void*>(&fakeHudColour19)},
+            {"_ZN11CHudColours6GetRGBEhh",
+             reinterpret_cast<void*>(&fakeHudColourA19)},
+            {"_ZN10MenuScreen14DrawTextDirectEPt9TextAlign"
+             "i5CRGBAb9CVector2DS3_bPi",
+             reinterpret_cast<void*>(
+                 &fakeDrawTextDirect19)},
+            {"_ZN10MenuScreen8DrawTextEPKc9TextAligni5CRGBA"
+             "b9CVector2DS4_b",
+             reinterpret_cast<void*>(&fakeDrawText19)},
+            {"_ZN24CControllerConfigManager39"
+             "GetControllerSettingTextWithOrderNumberE18"
+             "e_ControllerAction13eContSetOrder",
+             reinterpret_cast<void*>(
+                 &fakeControllerText19)},
+            {"_Z19LIB_PointerGetWheeli",
+             reinterpret_cast<void*>(
+                 &fakePointerGetWheel19)},
+            {"_Z15EnterSocialCLubv",
+             reinterpret_cast<void*>(&fakeEnterSocialClub)},
+            {"_ZN22KeyboardControlsScreen19"
+             "IsConflictedControlEPKc",
+             reinterpret_cast<void*>(&fakeIsConflicted)},
+            {"_ZN22KeyboardControlsScreen17"
+             "GetMappingFromTagEPKc",
+             reinterpret_cast<void*>(&fakeGetMapping)},
+            {"_ZN8C_PcSave8SaveSlotEab",
+             reinterpret_cast<void*>(&fakePcSaveSaveSlot)},
+            {"_ZN11CFileLoader8LoadLineEy",
+             reinterpret_cast<void*>(&fakeLoadLine)},
+            {"_ZN16CharSelectScreenC2EPKcb",
+             reinterpret_cast<void*>(&fakeCharSelectCtor)},
+            {"_ZN16CharSelectScreenC1EPKcb",
+             reinterpret_cast<void*>(&fakeCharSelectCtor)},
+            {"_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE",
+             reinterpret_cast<void*>(&fakeAddItem)},
+            {"_ZN10MobileMenu14ProcessPendingEv",
+             reinterpret_cast<void*>(&fakeProcessPending)},
+        };
+        for (const SinkFake& f : kSinks) {
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[0]),
+                     f.name, f.fn);
+            char revName[160];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", f.name);
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[1]),
+                     revName, f.fn);
+        }
+    }
+    // Mode-19 (_an) per-side seeding on top of mode 18
+    // (batch57 header): two populated PreviousBriefs
+    // (stride 0x30, pMessage +0x08, numbers +0x10..,
+    // pShortMessage +0x28; Messages.h TERAMATI) so
+    // BriefScreen Update/Render walk the same briefs
+    // both sides (batch56: orig walked stale pattern
+    // briefs, rev none); ms_Slots zeroed (empty slots,
+    // HandleInput proceeds to the YesNo push);
+    // dedicated tag string at aux+0x610.
+    void seedVariant19(bool origSide, unsigned char* aux,
+                       const char* sym) {
+        (void)sym;
+        std::memcpy(aux + 0x610, "FEH_BRI", 8);
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN9CMessages14PreviousBriefsE")) {
+            std::memset(p, 0, 0x3C0);
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* e = p + j * 0x30;
+                std::memcpy(e, "BRIEF", 6);
+                put<void*>(e, 0x08, aux + 0x800);
+                for (int k = 0; k < 6; ++k)
+                    put<int32_t>(e, 0x10 + k * 4,
+                                 (j + 1) * 10 + k + 1);
+                put<void*>(e, 0x28, aux + 0x800);
+            }
+        }
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN19CGenericGameStorage8ms_SlotsE"))
+            std::memset(p, 0, 0x24);
+    }
     // Sandbox tree must agree byte-for-byte orig vs rev
     // (write targets included). No sandbox = no check.
     bool compareSandboxFiles(char* what, size_t whatSize) {
@@ -5432,6 +5716,8 @@ struct Guards {
             seedVariant17(origSide, s.auxBuf, sym);
         if (mode >= 18)
             seedVariant18(origSide, s.auxBuf, sym);
+        if (mode >= 19)
+            seedVariant19(origSide, s.auxBuf, sym);
     }
 };
 
@@ -5527,6 +5813,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 16) g.installMode16(c);
     if (mode >= 17) g.installMode17(c);
     if (mode >= 18) g.installMode18(c);
+    if (mode >= 19) g.installMode19(c);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -5862,6 +6149,36 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                                &fakeOnSelect));
                 put<int32_t>(s.selfBuf, 0x18, 7);
             }
+            if (mode >= 19 &&
+                std::strstr(e.vtable, "Selection")) {
+                // MenuSelection tag +0x08 dedicated
+                // string; slotNum/forSetting +0x10 = 0
+                // (batch56: unseeded pattern lane indexed
+                // ms_Slots/MobileSettings_settings OOB =
+                // HandleInput/Render crashes), autosave
+                // +0x14 = 0, shouldConfirm +0x15 = 1
+                // (LoadScreen YesNo path), sliderX1/X2
+                // +0x18/+0x1C, sliding +0x20 = 0
+                // (SettingSelection; curMoveReq +0x14
+                // float shares the autosave byte lane).
+                put<void*>(s.selfBuf, 0x08, s.auxBuf + 0x610);
+                put<int32_t>(s.selfBuf, 0x10, 0);
+                s.selfBuf[0x14] = 0;
+                s.selfBuf[0x15] = 1;
+                if (e.win >= 0x28) {
+                    put<float>(s.selfBuf, 0x18, 100.0f);
+                    put<float>(s.selfBuf, 0x1C, 300.0f);
+                    s.selfBuf[0x20] = 0;
+                }
+            }
+            if (mode >= 19 &&
+                std::strstr(e.vtable, "BriefScreen")) {
+                // fBriefDisplay +0x60, numBriefs +0x64
+                // (mode-3 FlowScreen items seed wrote a
+                // pointer over both lanes).
+                put<float>(s.selfBuf, 0x60, 50.0f);
+                put<int32_t>(s.selfBuf, 0x64, 2);
+            }
             if (mode >= 6 &&
                 std::strstr(e.sym, "SaveSelection8GetColor")) {
                 // slotNum/autosave lanes per iteration
@@ -6135,10 +6452,35 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                                      g_jniLogLen[0]);
             if (!same) {
                 char what[600];
-                std::snprintf(what, sizeof what,
-                              "%s jni-log orig=[%.200s] "
-                              "rev=[%.200s]",
-                              e.sym, g_jniLog[0], g_jniLog[1]);
+                if (mode >= 19) {
+                    // First-diff window: batch56 fails
+                    // (DrawRadar/DrawMap/InitForPause/
+                    // CheckMissionPack/FlowScreen) were
+                    // identical to the 200-char truncation.
+                    int diff = 0;
+                    const int lim = g_jniLogLen[0] <
+                                            g_jniLogLen[1]
+                                        ? g_jniLogLen[0]
+                                        : g_jniLogLen[1];
+                    while (diff < lim &&
+                           g_jniLog[0][diff] ==
+                               g_jniLog[1][diff])
+                        ++diff;
+                    const int from = diff > 40 ? diff - 40 : 0;
+                    std::snprintf(
+                        what, sizeof what,
+                        "%s jni-log diff@%d lenO=%d lenR=%d "
+                        "orig=[%.160s] rev=[%.160s]",
+                        e.sym, diff, g_jniLogLen[0],
+                        g_jniLogLen[1], g_jniLog[0] + from,
+                        g_jniLog[1] + from);
+                } else {
+                    std::snprintf(what, sizeof what,
+                                  "%s jni-log orig=[%.200s] "
+                                  "rev=[%.200s]",
+                                  e.sym, g_jniLog[0],
+                                  g_jniLog[1]);
+                }
                 c.check(false, what);
             } else {
                 c.check(true, e.sym);
@@ -7121,26 +7463,6 @@ DT_TEST(hud_wave15, hud_w15_2_4,
 DT_TEST(hud_wave15, hud_w15_2_4_v,
         "_Z11Menu_Resumev") {
     runCase(c, 20, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_2_5,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_2_5_v,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_2_6,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_2_6_v,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_3_1,
@@ -8177,16 +8499,6 @@ DT_TEST(hud_wave15, hud_w15_18_2,
 DT_TEST(hud_wave15, hud_w15_18_2_v,
         "_ZN12CMenuManagerD2Ev") {
     runCase(c, 146, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_18_3,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_18_3_v,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_18_4,
@@ -14027,16 +14339,6 @@ DT_TEST(hud_wave15, hud_w15_2_2_v_w,
     runCase(c, 19, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_2_4_v_w,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_2_5_v_w,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 2);
-}
-
 DT_TEST(hud_wave15, hud_w15_3_0_v_w,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 2);
@@ -14224,11 +14526,6 @@ DT_TEST(hud_wave15, hud_w15_16_3_v_w,
 DT_TEST(hud_wave15, hud_w15_17_1_v_w,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_18_2_v_w,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 2);
 }
 
 
@@ -14983,16 +15280,6 @@ DT_TEST(hud_wave15, hud_w15_e19_x,
     runCase(c, 19, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_x,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_x,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 3);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_x,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 3);
@@ -15059,11 +15346,6 @@ DT_TEST(hud_wave15, hud_w15_e132_x,
 DT_TEST(hud_wave15, hud_w15_e138_x,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_x,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 3);
 }
 
 
@@ -15536,16 +15818,6 @@ DT_TEST(hud_wave15, hud_w15_e19_y,
     runCase(c, 19, 1, 4);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_y,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_y,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 4);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_y,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 4);
@@ -15592,11 +15864,6 @@ DT_TEST(hud_wave15, hud_w15_e132_y,
 DT_TEST(hud_wave15, hud_w15_e138_y,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_y,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 4);
 }
 
 
@@ -16039,16 +16306,6 @@ DT_TEST(hud_wave15, hud_w15_e19_z,
     runCase(c, 19, 1, 5);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_z,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 5);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_z,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 5);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_z,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 5);
@@ -16102,11 +16359,6 @@ DT_TEST(hud_wave15, hud_w15_e132_z,
 DT_TEST(hud_wave15, hud_w15_e138_z,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 5);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_z,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 5);
 }
 
 DT_TEST(hud_wave15, hud_w15_e154_z,
@@ -16571,16 +16823,6 @@ DT_TEST(hud_wave15, hud_w15_e19_aa,
     runCase(c, 19, 1, 6);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_aa,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 6);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_aa,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 6);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_aa,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 6);
@@ -16624,11 +16866,6 @@ DT_TEST(hud_wave15, hud_w15_e132_aa,
 DT_TEST(hud_wave15, hud_w15_e138_aa,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 6);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_aa,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 6);
 }
 
 DT_TEST(hud_wave15, hud_w15_e273_aa,
@@ -16953,16 +17190,6 @@ DT_TEST(hud_wave15, hud_w15_e19_ab,
     runCase(c, 19, 1, 7);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_ab,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 7);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ab,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 7);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ab,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 7);
@@ -17006,11 +17233,6 @@ DT_TEST(hud_wave15, hud_w15_e132_ab,
 DT_TEST(hud_wave15, hud_w15_e138_ab,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 7);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ab,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 7);
 }
 
 DT_TEST(hud_wave15, hud_w15_e281_ab,
@@ -17362,16 +17584,6 @@ DT_TEST(hud_wave15, hud_w15_e19_ac,
     runCase(c, 19, 1, 8);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_ac,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 8);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ac,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 8);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ac,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 8);
@@ -17420,11 +17632,6 @@ DT_TEST(hud_wave15, hud_w15_e138_ac,
 DT_TEST(hud_wave15, hud_w15_e141_ac,
         "_ZN12CMenuManager17SwapTexturesRoundEh") {
     runCase(c, 141, 1, 8);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ac,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 8);
 }
 
 DT_TEST(hud_wave15, hud_w15_e270_ac,
@@ -17692,16 +17899,6 @@ DT_TEST(hud_wave15, hud_w15_e650_ac,
 // Batch47 mode-9 (_ad) frontier: 79 simbol belum
 // pernah pass (batch47 hud.md).
 
-DT_TEST(hud_wave15, hud_w15_e21_ad,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 9);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ad,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 9);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ad,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 9);
@@ -17725,11 +17922,6 @@ DT_TEST(hud_wave15, hud_w15_e130_ad,
 DT_TEST(hud_wave15, hud_w15_e138_ad,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 9);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ad,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 9);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_ad,
@@ -17906,16 +18098,6 @@ DT_TEST(hud_wave15, hud_w15_e650_ad,
 
 // Batch48 mode-10 (_ae): 78 simbol crash _ad batch47.
 
-DT_TEST(hud_wave15, hud_w15_e21_ae,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 10);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ae,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 10);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ae,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 10);
@@ -17939,11 +18121,6 @@ DT_TEST(hud_wave15, hud_w15_e130_ae,
 DT_TEST(hud_wave15, hud_w15_e138_ae,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 10);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ae,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 10);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_ae,
@@ -18119,16 +18296,6 @@ DT_TEST(hud_wave15, hud_w15_e650_ae,
 
 // Batch49 mode-11 (_af): 77 simbol crash _ae batch48.
 
-DT_TEST(hud_wave15, hud_w15_e21_af,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 11);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_af,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 11);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_af,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 11);
@@ -18152,11 +18319,6 @@ DT_TEST(hud_wave15, hud_w15_e130_af,
 DT_TEST(hud_wave15, hud_w15_e138_af,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 11);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_af,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 11);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_af,
@@ -18327,16 +18489,6 @@ DT_TEST(hud_wave15, hud_w15_e650_af,
 
 // Batch50 mode-12 (_ag): 77 simbol non-pass _af batch49.
 
-DT_TEST(hud_wave15, hud_w15_e21_ag,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 12);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ag,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 12);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ag,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 12);
@@ -18360,11 +18512,6 @@ DT_TEST(hud_wave15, hud_w15_e130_ag,
 DT_TEST(hud_wave15, hud_w15_e138_ag,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 12);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ag,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 12);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_ag,
@@ -18537,16 +18684,6 @@ DT_TEST(hud_wave15, hud_w15_e650_ag,
     runCase(c, 650, 1, 12);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_ah,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 13);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ah,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 13);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ah,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 13);
@@ -18575,11 +18712,6 @@ DT_TEST(hud_wave15, hud_w15_e132_ah,
 DT_TEST(hud_wave15, hud_w15_e138_ah,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 13);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ah,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 13);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_ah,
@@ -18822,16 +18954,6 @@ DT_TEST(hud_wave15, hud_w15_e20_ai,
     runCase(c, 20, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_ai,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 14);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ai,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 14);
-}
-
 DT_TEST(hud_wave15, hud_w15_e25_ai,
         "_Z21OS_ApplicationPreinitv") {
     runCase(c, 25, 1, 14);
@@ -18870,11 +18992,6 @@ DT_TEST(hud_wave15, hud_w15_e130_ai,
 DT_TEST(hud_wave15, hud_w15_e138_ai,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 14);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ai,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 14);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_ai,
@@ -19111,16 +19228,6 @@ DT_TEST(hud_wave15, hud_w15_e19_aj,
     runCase(c, 19, 1, 15);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_aj,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 15);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_aj,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 15);
-}
-
 DT_TEST(hud_wave15, hud_w15_e23_aj,
         "_Z20Menu_SwitchOffToGamev") {
     runCase(c, 23, 1, 15);
@@ -19154,11 +19261,6 @@ DT_TEST(hud_wave15, hud_w15_e130_aj,
 DT_TEST(hud_wave15, hud_w15_e138_aj,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 15);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_aj,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 15);
 }
 
 DT_TEST(hud_wave15, hud_w15_e298_aj,
@@ -19331,16 +19433,6 @@ DT_TEST(hud_wave15, hud_w15_e19_ak,
     runCase(c, 19, 1, 16);
 }
 
-DT_TEST(hud_wave15, hud_w15_e21_ak,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 16);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_ak,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 16);
-}
-
 DT_TEST(hud_wave15, hud_w15_e24_ak,
         "_Z21Menu_SwitchOnFromGamev") {
     runCase(c, 24, 1, 16);
@@ -19374,11 +19466,6 @@ DT_TEST(hud_wave15, hud_w15_e130_ak,
 DT_TEST(hud_wave15, hud_w15_e138_ak,
         "_ZN12CMenuManager18SmallMessageScreenEPKc") {
     runCase(c, 138, 1, 16);
-}
-
-DT_TEST(hud_wave15, hud_w15_e147_ak,
-        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
-    runCase(c, 147, 1, 16);
 }
 
 DT_TEST(hud_wave15, hud_w15_e169_ak,
@@ -19557,16 +19644,6 @@ DT_TEST(hud_wave15, hud_w15_e18_al,
 DT_TEST(hud_wave15, hud_w15_e19_al,
         "_Z13Menu_RateGamePv") {
     runCase(c, 19, 1, 17);
-}
-
-DT_TEST(hud_wave15, hud_w15_e21_al,
-        "_Z17Menu_RetryMissionv") {
-    runCase(c, 21, 1, 17);
-}
-
-DT_TEST(hud_wave15, hud_w15_e22_al,
-        "_Z24Menu_RetryMissionWrappedPv") {
-    runCase(c, 22, 1, 17);
 }
 
 DT_TEST(hud_wave15, hud_w15_e25_al,
@@ -20087,4 +20164,177 @@ DT_TEST(hud_wave15, hud_w15_e649_am,
 DT_TEST(hud_wave15, hud_w15_e650_am,
         "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
     runCase(c, 650, 1, 18);
+}
+
+// Batch57 mode-19 (_an): 34 simbol belum pernah pass
+// (non-pass _am batch56), runCase mode 19.
+
+DT_TEST(hud_wave15, hud_w15_e19_an,
+        "_Z13Menu_RateGamePv") {
+    runCase(c, 19, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_an,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e80_an,
+        "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
+    runCase(c, 80, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_an,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_an,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_an,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_an,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_an,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_an,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_an,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_an,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_an,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_an,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_an,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_an,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_an,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_an,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_an,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_an,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_an,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_an,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_an,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_an,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_an,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_an,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_an,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_an,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_an,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_an,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_an,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_an,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_an,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_an,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 19);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_an,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 19);
 }

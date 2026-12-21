@@ -2779,7 +2779,16 @@ void case_batch3_mpg123(dt::Ctx& c) {
             unsigned char* mh = makeHandle(side, data);
             if (!mh) { out("handle null"); return; }
             int nrc = nextFrame[side](mh); // setup, diungkap
-            out("do setup next rc=" + num(nrc));
+            // Batch57 diagnostik: bo SEBELUM do_layer.
+            // Batch56 bufs/decwin identik tapi out0 rev =
+            // negasi persis orig; sim host rev bo awal 1
+            // mereproduksi rev, bo awal 0 mereproduksi
+            // out0 orig tapi bo akhir 4 (orig 5). Paritas
+            // bo awal menentukan tanda blok pertama.
+            out("do setup next rc=" + num(nrc) +
+                " boPre=" + num(atc<int>(mh, 0x485c)) +
+                " fillPre=" +
+                num((long long)atc<long long>(mh, 0xb468)));
             handleSnap(mh, "mh-pre");
             g_pre.mutateMode = 955;
             g_mutateHook = [&](int) {
@@ -4126,6 +4135,26 @@ void case_batch3_jpeg(dt::Ctx& c) {
             };
             int r = callClaim(
                 [&] { return rasterFn[side](raster, src); });
+            // Batch57 diagnostik: batch56 raster0 rc/buf/
+            // pDstNull sama, hanya hash scanline 0xa00 beda
+            // @4121. Pixel loop membaca pola lama di
+            // +0x100..+0x8ff (quirk TERAMATI disasm
+            // 0x573bcc), jadi beda ada di byte hasil decode
+            // +0x00.. (row terakhir 16px x 4B) atau region
+            // luar loop. Dump 64 byte pertama + hash per
+            // region SEBELUM baris raster agar firstFail
+            // menunjukkannya.
+            {
+                const unsigned char* sc =
+                    (const unsigned char*)scanline.p[side];
+                std::string sb;
+                for (int i = 0; i < 64; ++i)
+                    sb += num(sc[i]) + ",";
+                out("scanbytes " + sb + " reg0=" +
+                    hashBytes(sc, 0x100) + " reg1=" +
+                    hashBytes(sc + 0x100, 0x800) + " reg2=" +
+                    hashBytes(sc + 0x900, 0x100));
+            }
             out("raster kind=" + num(kind) + " rc=" + num(r) +
                 " buf=" + hashBytes(g_rasterBuf, 4096) +
                 " scanline=" +

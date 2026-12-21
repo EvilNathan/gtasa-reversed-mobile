@@ -2665,14 +2665,18 @@ void CWorld::TestForUnusedModels() {
 
 namespace {
 
-bool IsFollowerOfPlayer(CEntity* ped) {
-    void* group = CPedGroups::GetPedsGroup(
-        reinterpret_cast<CPed*>(FindPlayerPed(-1)));
+bool IsFollowerOfGroup(void* group, CEntity* ped) {
     if (!group)
         return false;
     return reinterpret_cast<CPedGroupMembership*>(
                static_cast<char*>(group) + 0x10)
         ->IsFollower(reinterpret_cast<CPed*>(ped));
+}
+
+bool IsFollowerOfPlayer(CEntity* ped) {
+    void* group = CPedGroups::GetPedsGroup(
+        reinterpret_cast<CPed*>(FindPlayerPed(-1)));
+    return IsFollowerOfGroup(group, ped);
 }
 
 void RemoveDriverAndPassengers(CEntity* vehicle) {
@@ -2729,11 +2733,19 @@ void CWorld::ClearExcitingStuffFromArea(const CVector& pos, float radius,
     });
     ForEachPoolItem(g_pVehiclePool, 0xC68, false, [&](void* item) {
         auto* e = static_cast<CEntity*>(item);
+        // batch57 TERAMATI disasm 0x510F74-0x510F78:
+        // grup pemain diambil sekali per vehicle SEBELUM
+        // loop penumpang (walau 0 penumpang); rev lama
+        // hanya per penumpang -> log GetPedsGroup hilang
+        // (batch56 clear area logdiff@7).
+        void* group = CPedGroups::GetPedsGroup(
+            reinterpret_cast<CPed*>(FindPlayerPed(-1)));
         const uint8 passengerCount = Field<uint8>(e, 0x5EC);
         for (int32 i = 0; i < passengerCount; ++i) {
             void* passenger = Field<void*>(e, 0x5A8 + i * 8);
             if (passenger &&
-                IsFollowerOfPlayer(static_cast<CEntity*>(passenger)))
+                IsFollowerOfGroup(
+                    group, static_cast<CEntity*>(passenger)))
                 return;
         }
         if (PlayerVehicleProtected(e))

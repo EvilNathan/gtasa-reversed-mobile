@@ -412,7 +412,7 @@ void CRadar::Initialise() {
     // quirk: formats 144 section names and discards them.
     char buffer[32];
     for (int32 i = 0; i < 144; i++)
-        std::sprintf(buffer, "radar%02d.target", i);
+        std::sprintf(buffer, "radar%02d", i);
 }
 
 void CRadar::ClearActualBlip(int32 index) {
@@ -1856,7 +1856,7 @@ void LoadSectionTexture(int32 index) {
         TextureDatabaseRuntime::GetDatabase("gta3");
     TextureDatabaseRuntime::Register(database);
     char name[32];
-    std::snprintf(name, sizeof(name), "radar%02d.target", index);
+    std::snprintf(name, sizeof(name), "radar%02d", index);
     RwTexture* texture =
         TextureDatabaseRuntime::GetTexture(name);
     gRadarTextures[index] = texture;

@@ -441,8 +441,13 @@ void Menu_MapUpdate(float deltaTime) {
             gMobileMenu.MAP_AREA_Y += 1.0f;
             screenPt = AreaScreenPoint();
         }
-    } else if (zoomPower < 1.0f || LIB_PointerGetWheel(0) < 0.0f ||
-               CHIDIsPressed(96, nullptr)) {
+    }
+    // Zoom-out is a separate if, not else-if (disasm
+    // 0x36914c: reached after the zoom-in body too;
+    // batch56 _am orig PointerGetWheel x3 +
+    // HidIsPressed(96), rev x2 with else-if).
+    if (zoomPower < 1.0f || LIB_PointerGetWheel(0) < 0.0f ||
+        CHIDIsPressed(96, nullptr)) {
         float newScale = zoomPower == 1.0f
                              ? gMobileMenu.NEW_MAP_SCALE +
                                    deltaTime * -7.0f * 100.0f

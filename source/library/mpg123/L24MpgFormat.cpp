@@ -398,9 +398,13 @@ extern "C" int INT123_frame_output_format(void *fr) {
 //    sum=-w0*b0+w1*b1+sum_{k=2..15} (k even?+:-) wk*bk
 //  B j=16: sum=sum_{k=0..7} decwin[528-bo1+2k]*b0[256+2k]
 //  C j=17..31: buff=b0+512-16j, win=decwin+495+bo1-32(j-17),
-//    sum=win[-1]*buff[1]-win[-2]*buff[0]
-//        -sum_{k=1..7}(win[-(2k+1)]*buff[2k+1]
-//                      +win[-(2k+2)]*buff[2k])
+//    sum=win[0]*buff[0]-sum_{k=1..15} win[-k]*buff[k]
+//    (Batch57 koreksi dari disasm 0x2e2fbc-0x2e3064:
+//    x8=decwin+495+bo1, ldp d3,d2,[x8,-8] lalu
+//    d2=W[495+bo1]*B[0], fnmadd W[494+bo1]*B[1], sisanya
+//    fmsub berurutan W[-k]*B[k]. Rumus lama bergeser satu
+//    indeks + tanda; tak menjelaskan sign-flip out0 batch56
+//    karena 32 sample pertama adalah sum A j=0..15.)
 namespace {
 
 struct SynthState {
@@ -431,11 +435,8 @@ double SynthSum(const SynthState &st, int j) {
     }
     const double *buf = st.b0 + 512 - 16 * j;
     const double *win = w + 495 + st.bo1 - 32 * (j - 17);
-    double sum = win[-1] * buf[1] - win[-2] * buf[0];
-    for (int k = 1; k < 8; ++k) {
-        sum -= win[-(2 * k + 1)] * buf[2 * k + 1];
-        sum -= win[-(2 * k + 2)] * buf[2 * k];
-    }
+    double sum = win[0] * buf[0];
+    for (int k = 1; k < 16; ++k) sum -= win[-k] * buf[k];
     return sum;
 }
 

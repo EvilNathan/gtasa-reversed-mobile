@@ -237,17 +237,21 @@ void CFire_CreateFxSysForStrength(CFire* fire, RwV3d* pos,
 // 0x4D3AD4.
 void CFire_ProcessFire(CFire* fire) {
     const float timeStep = ext_TimeStep;
-    // Strength grows by timeStep * 0.002 capped at 3, but the
-    // new value is discarded unless its integer part changed
-    // (TERAMATI quirk: growth does not accumulate per frame).
+    // Strength grows by timeStep * 0.002 capped at 3.
+    // batch57 TERAMATI disasm 0x4D3B2C-0x4D3B3C:
+    // fcvtzs int old/grown, cmp, fcsel s1,s1(grown),
+    // s2(old),eq -- grown ditulis hanya bila bagian
+    // int SAMA; bila int berubah nilai lama dipertahankan
+    // (quirk; rev lama terbalik, batch56 firerope
+    // F22+0x424 orig 0.001 vs rev 0).
     {
         const float old = fire->m_Strength;
         const float grown =
             std::fmin(timeStep * 0.002f + old, 3.0f);
         fire->m_Strength =
             static_cast<int32>(grown) == static_cast<int32>(old)
-                ? old
-                : grown;
+                ? grown
+                : old;
     }
 
     CEntity* entity = fire->m_pEntityOnFire;

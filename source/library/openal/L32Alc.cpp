@@ -34,13 +34,26 @@ void EnterCS(pthread_mutex_t *m) { int ret = pthread_mutex_lock(m); assert(ret =
 void LeaveCS(pthread_mutex_t *m) { int ret = pthread_mutex_unlock(m); assert(ret == 0); (void)ret; }
 void LockLists() { EnterCS(&ListLock); }
 
-// SetError inlined: TrapALError -> raise(5) dulu, lalu LastError/LastNullDeviceError
+// Byte TrapAlcError orig 0x8b4648 (TrapALError 0x8b45fd);
+// alc_initconfig penulisnya (ALSOFT_TRAP_ALC_ERROR /
+// ALSOFT_TRAP_ERROR), helper error ALC pembacanya.
+unsigned char TrapAlcError = 0;
+
+// SetError inlined ALC: TrapAlcError -> raise(5) dulu, lalu
+// LastError/LastNullDeviceError. Batch57: helper ini dulu
+// membaca TrapALError (byte AL 0x8b45fd). TERAMATI disasm
+// alcOpenDevice 0x2fd860-0x2fd89c: OpenPlayback gagal ->
+// mutex destroy + free device, load byte 0x8b4648, raise(5)
+// bila nonzero, baru simpan LastNullDeviceError. Batch56
+// alcOpenDevice kind2 (ALSOFT_TRAP_ALC_ERROR=true dari
+// initconfig kind1 bertahan): orig raise(5)=0 @8 vs rev
+// langsung open berikutnya tanpa raise.
 void SetDeviceError(ALCdevice *dev, ALCenum err) {
-    if (TrapALError) raise(5);
+    if (TrapAlcError) raise(5);
     if (dev) dev->LastError = err; else LastNullDeviceError = err;
 }
 void SetNullError(ALCenum err) { // error konteks: selalu LastNullDeviceError TERAMATI
-    if (TrapALError) raise(5);
+    if (TrapAlcError) raise(5);
     LastNullDeviceError = err;
 }
 
@@ -119,11 +132,6 @@ bool MobConfigFloat(int key, float *out) {
     *out = *reinterpret_cast<const float *>(v);
     return true;
 }
-// Byte TrapAlcError orig 0x8b4648 (TrapALError 0x8b45fd);
-// rev belum punya storage-nya, alc_initconfig satu-satunya
-// penulis yang terbukti sejauh ini.
-unsigned char TrapAlcError = 0;
-
 // al_calloc/al_free pola helpers.c (TERAMATI L35 + ekor
 // ALCdevice_DecRef orig 0x2fa2a8: mundur melewati padding
 // 0x55 sampai byte penanda, lalu free basisnya). Device yang

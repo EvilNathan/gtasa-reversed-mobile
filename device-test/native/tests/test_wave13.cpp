@@ -1,3 +1,48 @@
+// Batch57 ped frontier (HEAD 6863ee5): batch56
+// ped_wave13 482 pass / 9 crash / 2 timeout (493
+// case); verified 15546/18265. Mode 14 (_c) is a
+// superset of mode 13 for the 11 remaining _b
+// non-pass cases (16, 17, 21, 22, 52, 53, 271, 272,
+// 301, 312, 325); passing _b cases, _w344 mode 11
+// and passing _u mode 10 stay put. Claims:
+// TERAMATI: batch56 result above, and the mode-13
+// recording task was seeded with a self subtask
+// (subBuf+0x10 = subBuf) while CTaskManager::
+// GetSimplestTask walks GetSubTask until null, so
+// ProcessControl paths reaching GetSimplestActive-
+// Task/ManageTasks cannot terminate. Mode 14 makes
+// the simple recording task terminal (subtask and
+// parent null); ManageTasks then deletes the fake
+// task through its recording D0 (no free) and clears
+// the slot. INFERENSI: ctor downstream still had
+// unseeded/stale lanes -- CCheat::m_aCheatsActive
+// (ctor cheat branch), aWeaponInfo model lanes 0
+// (GiveWeapon/AddWeaponModel model 0 instead of
+// -1), streaming entries for the small/cop models,
+// and model-info speech/stats lanes. Mode 14 zeroes
+// cheats (seed 88), seeds weapon entries 0/3/22
+// with model/model2 -1 and slots 0/1/2, marks
+// models 0,1,2,283..287 loaded, and writes explicit
+// model/skin/hierarchy lanes (audio type/voices,
+// stats, skin numBones at +0x00 not +0x30,
+// keyframe sizes). INFERENSI RW: PreInstanceClump
+// streamed into aux+0x2000 with size 4096, aliasing
+// palette/verts and the aux fixture tail; mode 14
+// uses a dedicated 128 KiB static streaming buffer
+// (same address both sides) and size 0x20. The
+// HAnim frame plugin offset and visibility atomic/
+// frame offsets were unseeded (-1/0), so frame/
+// atomic plugin writes landed on object headers;
+// mode 14 seeds RpHAnimAtomicGlobals offset 0xE0
+// (seed 89) and visibility offsets 0xB0/0xF0
+// (seed 90), plus explicit geometry/material-list/
+// mesh/skin/dict/texture-DB lanes for the stream,
+// cutscene force-construct and ConstructTextures
+// paths. Exact plugin offsets are fixture choices,
+// BELUM TERBUKTI as binary values. No source ped
+// bug is proven, so no source change. cases.inc
+// regen by integrator. No verified claim.
+//
 // Batch56 ped frontier (HEAD 312c448): batch55
 // ped_wave13 473 pass / 20 crash / 0 timeout (493
 // case); mode 12 moved nothing. Mode 13 (_b) is a
@@ -851,6 +896,10 @@ int fakeRasterLockPalette(void* out, unsigned char* raster,
 }
 int fakeRasterOk(void*, unsigned char*, int) { return 1; }
 unsigned char g_fakePixels[0x1000];
+// Batch57 mode 14: dedicated PreInstanceClump
+// streaming buffer (see header); static so both
+// sides seed the identical address.
+alignas(16) unsigned char g_streamBuffer[0x20000];
 int fakeRasterCreate(void*, unsigned char* raster, int flags) {
     const int w = get<int>(raster, 0x18);
     const int depth = get<int>(raster, 0x20);
@@ -1395,6 +1444,15 @@ const GlobDef kGlobs[] = {
     {"gMatrixList", 0x278, 86},
     {"_ZN18CVisibilityPlugins20ms_clumpPluginOffsetE",
      0x4, 87},
+    // Batch57 mode 14 only: cheat flags (ctor branch),
+    // HAnim frame plugin offset, visibility atomic/
+    // frame plugin offsets. Sizes nm-verified.
+    {"_ZN6CCheat15m_aCheatsActiveE", 0x6F, 88},
+    {"RpHAnimAtomicGlobals", 0x10, 89},
+    {"_ZN18CVisibilityPlugins20ms_atomicPluginOffsetE",
+     0x4, 90},
+    {"_ZN18CVisibilityPlugins19ms_framePluginOffsetE",
+     0x4, 90},
 };
 
 struct Guards {
@@ -1712,6 +1770,23 @@ struct Guards {
         put<int16_t>(e, 4, -1);
         e[0x10] = 1; // STREAMING_STATUS_LOADED
     }
+    // Batch57 mode 14: every model the remaining
+    // ctor iterations can name is loaded (small
+    // civilian/emergency/cop-default models and the
+    // cop family), not just 283.
+    void seedMode14Side(int side) {
+        seedMode13Side(side);
+        StreamPtrs& st = stream[side];
+        if (!st.info) return;
+        for (int idx : {0, 1, 2, 283, 284, 285, 286, 287}) {
+            unsigned char* e = st.info + idx * 0x14;
+            std::memset(e, 0, 0x14);
+            put<int16_t>(e, 0, -1);
+            put<int16_t>(e, 2, -1);
+            put<int16_t>(e, 4, -1);
+            e[0x10] = 1; // STREAMING_STATUS_LOADED
+        }
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1781,6 +1856,34 @@ struct Guards {
                 continue; // batch55: mode-12-only glob
             if (kGlobs[i].seed >= 86 && curMode < 13)
                 continue; // batch56: mode-13-only glob
+            if (kGlobs[i].seed >= 88 && curMode < 14)
+                continue; // batch57: mode-14-only glob
+            if (curMode >= 14 && kGlobs[i].seed >= 88) {
+                if (!p) continue;
+                if (kGlobs[i].seed == 88) {
+                    // No cheat active: the CPed ctor
+                    // acquaintance/event branch stays off
+                    // instead of reading stale BSS.
+                    std::memset(p, 0, kGlobs[i].size);
+                } else if (kGlobs[i].seed == 89) {
+                    // RpHAnimAtomicGlobals: frame plugin
+                    // slot after RwFrame (0xC8) + node
+                    // name (0x18); dummy free-list storage
+                    // in the objBuf tail (fake alloc
+                    // ignores it).
+                    std::memset(p, 0, kGlobs[i].size);
+                    put<int>(p, 0, 0xE0);
+                    put<void*>(p, 8, s.objBuf + 0x10C00);
+                } else if (!std::strcmp(
+                               kGlobs[i].sym,
+                               "_ZN18CVisibilityPlugins20ms_"
+                               "atomicPluginOffsetE")) {
+                    put<int>(p, 0, 0xB0); // after skin slot
+                } else {
+                    put<int>(p, 0, 0xF0); // after HAnim slot
+                }
+                continue;
+            }
             if (curMode >= 13 && kGlobs[i].seed == 86) {
                 // gMatrixList Init shape: sentinel pairs
                 // + 8 free store links (objBuf tail,
@@ -1984,6 +2087,26 @@ struct Guards {
                 if (kGlobs[i].seed >= 65 &&
                     kGlobs[i].seed <= 67) {
                     if (p) std::memset(p, 0, kGlobs[i].size);
+                    if (curMode >= 14 && p &&
+                        kGlobs[i].seed == 65) {
+                        // aWeaponInfo entries the ctor
+                        // path touches (unarmed/nightstick/
+                        // pistol, stride 0x70): no weapon
+                        // model (-1, not model 0) and real
+                        // slots, so GiveWeapon does not
+                        // AddWeaponModel(0).
+                        static const int kSlot[3] = {0, 1, 2};
+                        static const int kType[3] = {0, 3, 22};
+                        for (int j = 0; j < 3; ++j) {
+                            unsigned char* w =
+                                p + kType[j] * 0x70;
+                            put<float>(w, 0x04, 1.0f);
+                            put<float>(w, 0x08, 1.0f);
+                            put<int>(w, 0x0C, -1); // modelId
+                            put<int>(w, 0x10, -1); // modelId2
+                            put<int>(w, 0x14, kSlot[j]);
+                        }
+                    }
                     continue;
                 }
                 if (kGlobs[i].seed == 68) { // Scene
@@ -1994,12 +2117,23 @@ struct Guards {
                 }
                 if (kGlobs[i].seed == 69) {
                     if (!p) continue;
-                    put<void*>(p, 0, s.auxBuf + 0x2000);
+                    if (curMode >= 14) {
+                        // Dedicated buffer: the aux+0x2000
+                        // view aliases palette/verts and
+                        // the stream write overran the aux
+                        // fixture tail.
+                        std::memset(g_streamBuffer, 0,
+                                    sizeof g_streamBuffer);
+                        put<void*>(p, 0, g_streamBuffer);
+                    } else {
+                        put<void*>(p, 0, s.auxBuf + 0x2000);
+                    }
                     put<void*>(p, 8, nullptr);
                     continue;
                 }
                 if (kGlobs[i].seed == 70) {
-                    if (p) put<int>(p, 0, 1);
+                    if (p)
+                        put<int>(p, 0, curMode >= 14 ? 0x20 : 1);
                     continue;
                 }
                 if (kGlobs[i].seed == 71) {
@@ -2360,6 +2494,8 @@ struct Guards {
                 continue; // batch55: mode-12-only glob
             if (kGlobs[i].seed >= 86 && curMode < 13)
                 continue; // batch56: mode-13-only glob
+            if (kGlobs[i].seed >= 88 && curMode < 14)
+                continue; // batch57: mode-14-only glob
             if (curMode >= 8 && kGlobs[i].seed == 71)
                 p = origSide ? oldDescO : oldDescR;
             if (curMode >= 5 &&
@@ -3958,6 +4094,180 @@ void enrichSide(Side& s, int iter, int mode = 1,
             s.objBuf[0x58E] |= 0x40; // dont accept IK look-ats
         }
     }
+    if (mode >= 14) {
+        // Batch57 mode 14 (variant _c): see header.
+        // Explicit model-info lanes the ctor/SetModel-
+        // Index/speech paths read (fixture was mostly
+        // zero by accident; make it deliberate).
+        unsigned char* model = aux + 0x3C80;
+        put<int16_t>(model, 0x24, 0);      // txd index
+        put<int>(model, 0x50, 0);          // motion anim group
+        put<int>(model, 0x54, 4);          // default ped type
+        put<int>(model, 0x58, 0);          // ped stats index
+        put<void*>(model, 0x60, aux + 0x3D40); // hit col
+        put<int16_t>(model, 0x6C, 0);      // audio ped type
+        put<int16_t>(model, 0x6E, 0);      // first voice
+        put<int16_t>(model, 0x70, 0);      // last voice
+        put<int16_t>(model, 0x72, 0);      // next voice
+        // RpSkin real lanes: numBones +0x00 (the old
+        // fixture wrote it at +0x30, the platform
+        // maxWeights lane, so GetNumBones read 0).
+        unsigned char* skin = aux + 0x1C00;
+        std::memset(skin + 0x38, 0, 8);    // used bone list
+        put<int>(skin, 0x00, 8);           // numBones
+        put<int>(skin, 0x04, 8);           // numUsedBones
+        put<void*>(skin, 0x08, skin + 0x38);
+        put<void*>(skin, 0x10, aux + 0x1B00); // inv matrices
+        put<int>(skin, 0x18, 1);           // maxWeights
+        put<void*>(skin, 0x20, aux + 0x2300); // bone indices
+        put<void*>(skin, 0x28, aux + 0x2400); // bone weights
+        put<int>(skin, 0x30, 1);           // platform maxWeights
+        // Interpolator keyframe sizes (HAnimOpen uses
+        // 0x30); the cutscene hierarchy create reads
+        // currentAnim+0x40, which was zero.
+        put<int>(aux + 0x1F80, 0x40, 0x30);
+        put<int>(aux + 0x1F80, 0x44, 0x30);
+        // Geometry in stream/construct shape: flags
+        // 0x35 (as ConstructGeometryAndSkinArrays
+        // creates), one texcoord set + prelit lane,
+        // empty material list/mesh, no rep entry.
+        unsigned char* ge = s.clumpBuf + 0x180;
+        std::memset(aux + 0x1C40, 0, 0x40); // mesh header
+        std::memset(aux + 0x2280, 0, 8 * 4); // prelit
+        put<int>(ge, 0x10, 0x35);          // flags
+        put<int16_t>(ge, 0x14, 0);         // lockedSinceLastInst
+        put<int16_t>(ge, 0x16, 2);         // refCount
+        put<int>(ge, 0x18, 0);             // numTriangles
+        put<int>(ge, 0x1C, 8);             // numVertices
+        put<int>(ge, 0x20, 1);             // numMorphTargets
+        put<int>(ge, 0x24, 1);             // numTexCoordSets
+        put<void*>(ge, 0x28, aux + 0x1CE0); // materials
+        put<int>(ge, 0x30, 0);             // numMaterials
+        put<int>(ge, 0x34, 0);             // matList space
+        put<void*>(ge, 0x38, aux + 0x1CC0); // triangles
+        put<void*>(ge, 0x40, aux + 0x2280); // preLitLum
+        put<void*>(ge, 0x48, aux + 0x2200); // texCoords[0]
+        for (int j = 1; j < 8; ++j)
+            put<void*>(ge, 0x48 + j * 8, nullptr);
+        put<void*>(ge, 0x88, nullptr);     // vertex buffer
+        put<void*>(ge, 0x90, aux + 0x1C40); // mesh
+        put<void*>(ge, 0x98, nullptr);     // rep entry
+        put<void*>(ge, 0xA0, s.clumpBuf + 0x280); // morph
+        put<void*>(ge, 0xA8, skin);        // skin plugin slot
+        // Atomic/clump/frame plugin + list lanes.
+        unsigned char* atomic = aux + 0x1900;
+        put<void*>(atomic, 0x50, nullptr); // world
+        put<void*>(atomic, 0x58, s.clumpBuf); // clump
+        put<float>(atomic, 0x38, 0.0f);    // bounding sphere
+        put<float>(atomic, 0x3C, 0.0f);
+        put<float>(atomic, 0x40, 0.0f);
+        put<float>(atomic, 0x44, 2.0f);
+        put<int>(atomic, 0x78, 0);         // interpolator flags
+        put<void*>(atomic, 0xA0, nullptr); // pipeline
+        put<void*>(atomic, 0xA8, aux + 0x1A00); // hierarchy
+        put<int16_t>(atomic, 0xB0, -1);    // visibility model
+        put<uint16_t>(atomic, 0xB2, 0);    // visibility id
+        unsigned char* frame = aux + 0x1800;
+        put<int>(frame, 0xE0, 0);          // HAnim id
+        put<void*>(frame, 0xE8, nullptr);  // HAnim hierarchy
+        put<void*>(frame, 0xF0, nullptr);  // visibility info
+        unsigned char* cl = s.clumpBuf;
+        put<void*>(cl, 0x40,
+                   reinterpret_cast<void*>(&fakeIdentity));
+        put<void*>(cl, 0x48, nullptr);
+        put<int>(cl, 0x5C, 255);           // visibility alpha
+        if (std::strstr(sym, "14ProcessControl")) {
+            // Terminal simple recording task: the
+            // mode-13 self subtask made GetSimplest-
+            // Task loop forever (the two timeouts).
+            put<void*>(s.subBuf, 0x08, nullptr); // parent
+            put<void*>(s.subBuf, 0x10, nullptr); // subtask
+            put<int>(s.subBuf, 0x1C, 1);         // simple
+            put<int>(s.objBuf, 0x54C, 55);       // PED_DEAD
+            put<int>(s.intelBuf, 0x2D0, 2000000000);
+        }
+        if (std::strstr(sym, "PreInstanceClump")) {
+            // Empty light/camera lists (mode 13) plus
+            // a morph bounding sphere in shape.
+            unsigned char* mo = s.clumpBuf + 0x280;
+            put<void*>(mo, 0, ge);
+            put<float>(mo, 0x08, 0.0f);
+            put<float>(mo, 0x0C, 0.0f);
+            put<float>(mo, 0x10, 0.0f);
+            put<float>(mo, 0x14, 2.0f);
+            put<void*>(mo, 0x18, aux + 0x2000); // verts
+            put<void*>(mo, 0x20, aux + 0x2100); // normals
+        }
+        if (std::strstr(sym, "RebuildCutscenePlayer") ||
+            std::strstr(sym, "ConstructTextures")) {
+            // Txd-def + dict lanes: refcount/parent,
+            // empty texturesInDict and lInInstance.
+            unsigned char* txdDef = aux + 0x11A0;
+            put<void*>(txdDef, 0, s.clumpBuf + 0x300);
+            put<int16_t>(txdDef, 0x08, 1);  // refCount
+            put<int16_t>(txdDef, 0x0A, -1); // parentId
+            put<int>(txdDef, 0x0C, 0);      // hash key
+            std::memcpy(txdDef + 0x10, "player", 7);
+            txdDef[0x24] = 0;               // dbname
+            unsigned char* dict = s.clumpBuf + 0x300;
+            put<void*>(dict, 0x10, dict + 0x10);
+            put<void*>(dict, 0x18, dict + 0x10);
+            put<void*>(dict, 0x20, dict + 0x20);
+            put<void*>(dict, 0x28, dict + 0x20);
+        }
+        if (std::strstr(sym, "RebuildCutscenePlayer")) {
+            // Fat/ripped atomics/frames in the same
+            // plugin/list shape as the normal atomic.
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* a =
+                    s.objBuf + 0xE000 + j * 0x200;
+                unsigned char* f =
+                    s.objBuf + 0xE400 + j * 0x200;
+                put<void*>(a, 0x50, nullptr);
+                put<void*>(a, 0x58, s.clumpBuf);
+                put<float>(a, 0x38, 0.0f);
+                put<float>(a, 0x3C, 0.0f);
+                put<float>(a, 0x40, 0.0f);
+                put<float>(a, 0x44, 2.0f);
+                put<void*>(a, 0xA0, nullptr);
+                put<int16_t>(a, 0xB0, -1);
+                put<uint16_t>(a, 0xB2, 0);
+                put<int>(f, 0xE0, 0);
+                put<void*>(f, 0xE8, nullptr);
+                put<void*>(f, 0xF0, nullptr);
+            }
+        }
+        if (std::strstr(sym, "ConstructTextures")) {
+            // Fixture texture/raster explicit lanes
+            // (clumpBuf multi-view): cFormat at raster
+            // +0x2E, not the cType byte +0x2C.
+            unsigned char* ra = s.clumpBuf + 0x100;
+            put<void*>(ra, 0, nullptr);     // parent
+            put<void*>(ra, 0x08, aux + 0x2000); // cpPixels
+            put<void*>(ra, 0x10, aux + 0x2000); // palette
+            put<int>(ra, 0x18, 4);          // width
+            put<int>(ra, 0x1C, 4);          // height
+            put<int>(ra, 0x20, 32);         // depth
+            put<int>(ra, 0x24, 16);         // stride
+            ra[0x2C] = 0;                   // cType
+            ra[0x2D] = 0;                   // cFlags
+            ra[0x2E] = 4;                   // cFormat
+            put<void*>(s.clumpBuf, 0, ra);  // texture raster
+            put<void*>(s.clumpBuf, 8,
+                       s.clumpBuf + 0x300); // texture dict
+            std::memcpy(s.clumpBuf + 0x20, "test", 5);
+            s.clumpBuf[0x40] = 0;           // mask
+            put<int>(s.clumpBuf, 0x60, 2);  // filterAddressing
+            put<int>(s.clumpBuf, 0x64, 1);  // refCount
+            // DB entries fully loaded (status 3 in
+            // the +0x0C bitfield): GetRWTexture then
+            // returns the instance without streaming.
+            unsigned char* entries = s.objBuf + 0xA200;
+            for (int i = 0; i < g_texCount; ++i)
+                put<uint16_t>(entries + i * 0x1F, 0x0C,
+                              0x3000);
+        }
+    }
     (void)iter;
 }
 
@@ -4627,7 +4937,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 if (g.fontInitFn[side]) g.fontInitFn[side]();
                 rewriteSandboxFiles();
             }
-            if (mode >= 13) g.seedMode13Side(side);
+            if (mode >= 14) g.seedMode14Side(side);
+            else if (mode >= 13) g.seedMode13Side(side);
             else if (mode >= 11) g.seedMode11Side(side);
             else if (mode >= 10) g.seedMode10Side(side);
             g_freelistRing = mode >= 11;
@@ -7250,15 +7561,15 @@ DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingA
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_b16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_c16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 13);
+    runEntry(c, kEntries[16], g, 14);
 }
-DT_TEST(ped_wave13, ped_w13_b17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_c17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 13);
+    runEntry(c, kEntries[17], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_b18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
@@ -7270,15 +7581,15 @@ DT_TEST(ped_wave13, ped_w13_b19, "_ZN12CCivilianPedD2Ev") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[19], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_b21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_c21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 13);
+    runEntry(c, kEntries[21], g, 14);
 }
-DT_TEST(ped_wave13, ped_w13_b22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_c22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 13);
+    runEntry(c, kEntries[22], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_b26, "_ZN7CCopPedD1Ev") {
     Guards g;
@@ -7320,15 +7631,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_b52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_c52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 13);
+    runEntry(c, kEntries[52], g, 14);
 }
-DT_TEST(ped_wave13, ped_w13_b53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_c53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 13);
+    runEntry(c, kEntries[53], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -7500,15 +7811,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_b271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_c271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 13);
+    runEntry(c, kEntries[271], g, 14);
 }
-DT_TEST(ped_wave13, ped_w13_b272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_c272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 13);
+    runEntry(c, kEntries[272], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -7555,10 +7866,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_b301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_c301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 13);
+    runEntry(c, kEntries[301], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -7585,10 +7896,10 @@ DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_b312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_c312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 13);
+    runEntry(c, kEntries[312], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_b313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
@@ -7640,10 +7951,10 @@ DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayE
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_b325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_c325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 13);
+    runEntry(c, kEntries[325], g, 14);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;

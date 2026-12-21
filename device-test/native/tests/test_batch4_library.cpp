@@ -1737,7 +1737,18 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
                 at<unsigned>(z.strm, 0x20) = 16;
                 int r1 = callClaim([&] { return fn(s, 4); });
                 out("deflate r1=" + num(r1));
-                zSnapOut(z, "part");
+                // Batch57: snap part juga maskInternal.
+                // Batch56 deflate4 @11: pending/out/bi/eob/
+                // heapLen/lmax/dmax/blmax/bl/blCount sama,
+                // hanya dynL/dynD beda. Di luar
+                // _tr_flush_block, separuh len daun +
+                // node internal dyn tree adalah state mati
+                // (build_tree/gen_bitlen menimpanya sebelum
+                // dibaca; freq daun live tetap dibandingkan
+                // penuh) -- alasan sama snap final batch54.
+                // Snap build_tree langsung (trees kind3)
+                // tetap tanpa mask.
+                zSnapOut(z, "part", true);
                 at<unsigned>(z.strm, 0x20) = 70000;
                 at<void*>(z.strm, 0x18) =
                     z.outb + atc<unsigned long>(z.strm, 0x28);
@@ -1746,7 +1757,7 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
             } else if (kind == 2) {
                 int r1 = callClaim([&] { return fn(s, 0); });
                 out("deflate r1=" + num(r1));
-                zSnapOut(z, "noflush");
+                zSnapOut(z, "noflush", true); // batch57, lihat part
                 int r2 = callClaim([&] { return fn(s, 4); });
                 out("deflate r2=" + num(r2));
             } else {

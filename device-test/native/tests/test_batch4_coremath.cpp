@@ -4764,6 +4764,12 @@ void commonSeed() {
     setPtr(19, 0x08, 20);
     std::memset(fab(20), 0, 0x200);
     gptr("_ZN6CWorld7PlayersE", 0, 19);
+    // batch57: Players[1].pPed (stride CPlayerInfo
+    // 0x1D8) = fab15: tanpa seed qword snapshot asing
+    // di-deref PlayerVehicle(1) rev -> crash
+    // Process_Cam_TwoPlayer (batch56 camdw utama #0
+    // rev crash, orig jalan ke FollowPed/GetTaskSwim).
+    gptr("_ZN6CWorld7PlayersE", 0x1D8, 15);
     gw<float>("_ZN9CRenderer20ms_vecCameraPositionE", 8, 10.0f);
     std::memset(fab(18), 0, 0x100);
     setPtr(18, 0, -1); setPtr(18, 8, 18); setPtr(18, 0x10, 18);
@@ -5974,10 +5980,13 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     // logdiff@3 orig CrossProduct(...) vs rev ApplyTurnSpeed
     // -- rev meng-inline CrossProduct di ProcessCollision.
     // Badan asli menghitung cross yang sama kedua sisi.
-    static const int sinkIds[] = {4,14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,591,593,602,607};
+    // batch57: sink 4 Multiply3x3#mv juga dicabut, pola
+    // sama: batch56 worldphys logdiff@3 orig
+    // Multiply3x3#mv(...) vs rev ApplyTurnSpeed (inline).
+    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,591,593,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 72, "worldphys")) return;
+                   sinkIds, 71, "worldphys")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.

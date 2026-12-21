@@ -3981,6 +3981,13 @@ void CCam::Process_FollowPed_SA(const CVector& targetPos, float heading,
     CEntity* entity = CamTargetEntity;
     if (!entity || EntityType(entity) != 3)
         return;
+    // batch57 TERAMATI disasm 0x4A2308-0x4A230C: sesudah
+    // cek type==3 orig memanggil CPed::IsPlayer dan
+    // return bila bukan player; rev lama langsung
+    // GetTaskSwim/JetPack (batch56 cam logdiff@6 orig
+    // GetTaskSwim sesudah IsPlayer vs rev GetTaskJetPack).
+    if (!CPed_IsPlayer(reinterpret_cast<CPed*>(entity)))
+        return;
     void* intel = Field<void*>(entity, 0x538);
     bool swimming = CPedIntelligence_GetTaskSwim(intel) != nullptr;
     bool jetPack = CPedIntelligence_GetTaskJetPack(intel) != nullptr;

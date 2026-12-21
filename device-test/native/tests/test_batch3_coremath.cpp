@@ -756,7 +756,12 @@ Sink g_sinks[] = {
     {"_ZN10CStreaming19StartRenderEntitiesEv", "CStreaming::StartRenderEntities", "", 'I', "", "", ""},
     {"_ZN10CStreaming9AddEntityEP7CEntity", "CStreaming::AddEntity", "p", 'P', "", "", ""},
     {"_ZN10CWorldScan9ScanWorldEP5RwV2diPFviiE", "CWorldScan::ScanWorld", "2ic", 'I', "scanworld", "", ""},
-    {"_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh", "FxSystem_c::AddParticle", "pVpfpfffy", 'I', "", "", ""},
+    // batch57: arg2 RwV3d* spec "p" bukan "V": steamPos
+    // di stack caller orig (sp+0x60) tertimpa capture
+    // trampoline -> vec terbaca 0,0,0 orig vs jitter
+    // rev (batch56 firerope extinguish logdiff@5),
+    // pola GetBoundCentre batch55. Ptr-tag stack sama.
+    {"_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh", "FxSystem_c::AddParticle", "pppfpfffy", 'I', "", "", ""},
     {"_ZN10FxSystem_c4KillEv", "FxSystem_c::Kill", "p", 'I', "", "", ""},
     {"_ZN10FxSystem_c4PlayEv", "FxSystem_c::Play", "p", 'I', "", "", ""},
     {"_ZN11CEscalators6AddOneERK7CVectorS2_S2_S2_bP7CEntity", "CEscalators::AddOne", "VVVVop", 'I', "", "", ""},
@@ -3343,6 +3348,13 @@ void rendererSeed() {
     // batch55 renderer crash kedua sisi sesudah
     // VIRT@144(F1,ret=1) -- hasil 1 di-deref caller.
     virtPreset(18, {Preset{0, 4, 0, nullptr, 0, {0, 0, 0}}});
+    // batch57: alpha list sentinel untuk CRenderer::
+    // PreRender (link=list+0x20, sentinel=list+0x28):
+    // commonSeed hanya mengisi layout +0/+8/+0x10,
+    // link null -> crash kedua sisi sesudah
+    // VIRT@144 PreRender (batch56 renderer render).
+    setPtr(18, 0x20, 18, 0x28);
+    setPtr(18, 0x28, 18, 0x28);
     gptr("_ZN9CRenderer21ms_aVisibleEntityPtrsE", 0, 1);
     gptr("_ZN9CRenderer18ms_aVisibleLodPtrsE", 0, 1);
     gptr("_ZN9CRenderer23ms_aInVisibleEntityPtrsE", 0, 2);
@@ -3603,6 +3615,12 @@ DT_TEST(batch3_coremath, batch3_coremath_entity,
         pFab("CBaseModelInfo::Get2dEffect", {{14, 0}});
         pFab("CEntity::GetColModel", {{6, 0}});
         pFab("RwFrameCreate", {{4, 0}});
+        // batch57: CreateRoadsignAtomic harus return
+        // atomic fabrikasi: batch56 entity rw+prerender
+        // crash kedua sisi sesudah sink itu ret=null
+        // (hasil di-deref CreateRwObject).
+        pFab("CCustomRoadsignMgr::CreateRoadsignAtomic",
+             {{4, 0}});
         float* rect = reinterpret_cast<float*>(fab(19));
         rect[0] = -10; rect[1] = -10; rect[2] = 10; rect[3] = 10;
         gw<float>("_ZN8CWeather4WindE", 0, 0.5f);
@@ -3698,6 +3716,14 @@ DT_TEST(batch3_coremath, batch3_coremath_physical,
                     // Badan asli: centre fab2 (10,0,0) vs titik
                     // 0 radius col 2+2 -> false kedua sisi.
                     "_ZNK7CEntity13GetIsTouchingERK7CVectorf",
+                    // batch57: operator*(CMatrix,CVector)
+                    // exclude simetris: batch56 physical
+                    // logdiff@9 orig operator*(mat,0,ret=0)
+                    // vs rev - -- GetIsTouching asli (batch56)
+                    // memanggilnya lewat PLT di orig, rev
+                    // meng-inline. Badan asli menghitung
+                    // centre yang sama kedua sisi.
+                    "_ZmlRK7CMatrixRK7CVector",
                     "_ZNK7CEntity14GetBoundCentreER7CVector"},
                    "physical")) return;
     auto seed = [] {
@@ -3805,7 +3831,13 @@ DT_TEST(batch3_coremath, batch3_coremath_firerope,
              return ptrTag(b);
          },
          {"CALL CFireManager::StartFire#entity"}, {}},
-        {"fire extinguish water", seed,
+        {"fire extinguish water",
+         [seed] { seed();
+             // batch57: strength 10 (bukan 1.0): damage
+             // kecil tak mengubah bagian int -> tak ada
+             // KillFx/CreateFireFx/Play yang crash kedua
+             // sisi sesudah Play (batch56 sig11/sig6).
+             gw<float>("gFireManager", 0x24, 10.0f); },
          [](const std::vector<void*>& f) {
              Vec3 pos{0, 0, 0}; void* mgr = globalPtr("gFireManager");
              callClaimVoid("CFireManager::ExtinguishPointWithWater", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, Vec3, float, float)>(fn)(mgr, pos, 5.0f, 1.0f); });
@@ -3887,6 +3919,13 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
         // batch56: slot 7 (VIRT@56) return pointer: batch55
         // loaders crash kedua sisi sesudah VIRT@56(F23,ret=1).
         virtPreset(7, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+        // batch57: SetModelIndexNoCreate adalah VIRT
+        // sink (slot7) yang tidak menulis m_nModelIndex
+        // entity arena (tetap 0); LoadObjectInstance
+        // lalu membaca ms_modelInfoPtrs[0]->m_pColModel
+        // -> crash kedua sisi sesudah VIRT@56 (batch56
+        // loaders object instance line). Seed [0]=fab5.
+        gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 0, 5);
         at<int16_t>(fab(5), 0x2A) = -1;
         pInt("CFileMgr::OpenFile", {123, 124, 125, 126, 127, 128});
         pStr("GetFrameNodeName", {"modela_dam"});
@@ -4019,8 +4058,12 @@ DT_TEST(batch3_coremath, batch3_coremath_playercam,
              // 4 float+1) vs rev 44B (10 float+1) -- formula
              // rev diperbaiki ke count*4 (Camera.cpp);
              // array ketiga menguji index2 di rerun.
+             // batch57 varian: array ke-4 (index3, count1)
+             // menguji formula count*10 index>=2 disasm
+             // 0x54DD28 (alloc 44B diharapkan kedua sisi).
              g_lines = {"2", "0 0 0 1", "1 1 1 1", ";", "1",
-                        "0 0 0 1", ";", "1", "2 2 2 1", nullptr}; },
+                        "0 0 0 1", ";", "1", "2 2 2 1", ";",
+                        "1", "3 3 3 1", nullptr}; },
          [](const std::vector<void*>& f) {
              unsigned long long r = callClaim<unsigned long long (*)(void*, unsigned long long)>("CCamera::LoadPathSplines", f[3], (void*)fab(0), 123ull);
              float h0 = callClaim<float (*)(void*, unsigned)>("CCamera::CalculateGroundHeight", f[4], (void*)fab(0), 0u);
