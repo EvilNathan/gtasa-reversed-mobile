@@ -285,6 +285,22 @@ struct Fixture {
 };
 Fixture g_fix[2];
 int g_side = 0;
+// batch64: alamat global rev StoreMatrixForMirror /
+// renderQueue untuk sinkronisasi langsung (lihat setup).
+unsigned char* g_revStore = nullptr;
+void** g_revQueueVar = nullptr;
+void syncMirrorIn(int side) {
+    if (side != 1) return;
+    if (g_revStore)
+        std::memcpy(g_revStore, g_fix[1].store,
+                    sizeof g_fix[1].store);
+    if (g_revQueueVar) *g_revQueueVar = g_fix[1].queue;
+}
+void syncMirrorOut(int side) {
+    if (side != 1 || !g_revStore) return;
+    std::memcpy(g_fix[1].store, g_revStore,
+                sizeof g_fix[1].store);
+}
 
 std::string tagPtr(const void* p) {
     if (!p) return "null";
@@ -810,6 +826,24 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
         }
     }
     c.check(ok, "w55 GOT patch sink+global ccamera");
+    // batch64: batch63 diag mirror setup lulus, diag
+    // orig lulus, diag rev crash sig11 (restore+setup).
+    // INFERENSI kuat: akses rev ke StoreMatrixForMirror/
+    // renderQueue (global terdefinisi di libdtrev) lewat
+    // adrp PC-relatif, bukan GOT yang di-patch di atas
+    // (slot GOT yang ketemu reloc definisi, tak dipakai
+    // TU Camera) -> PushMirrorCommand deref renderQueue
+    // rev asli yang null. Sinkronkan global rev langsung
+    // per run (syncMirrorIn/Out), pola revNamed wave155.
+    if (want & kM_mirror) {
+        g_revStore = c.revNamed<unsigned char*>(
+            "rev_StoreMatrixForMirror");
+        g_revQueueVar =
+            c.revNamed<void**>("rev_renderQueue");
+        c.check(g_revStore && g_revQueueVar,
+                "w55 global rev mirror ter-resolve");
+        if (!g_revStore || !g_revQueueVar) ok = false;
+    }
     return ok;
 }
 
@@ -1241,7 +1275,9 @@ DT_TEST(wave55, w55_restore_mirror, "_ZN7CCamera24RestoreCameraAfterMirrorEv") {
     Sides s; Fns f;
     if (!setup(c, s, f, kM_restore)) return;
     auto run = [&](int side) {
+        syncMirrorIn(side);
         f.restoreMirror[side](g_fix[side].cam);
+        syncMirrorOut(side);
         out(stateLine(side));
     };
     script(c, {"SetMatrix(CAM,src=pos=" +
@@ -1287,7 +1323,9 @@ DT_TEST(wave55, w55_setup_mirror, "_ZN7CCamera20SetCameraUpForMirrorEv") {
     Sides s; Fns f;
     if (!setup(c, s, f, kM_setup)) return;
     auto run = [&](int side) {
+        syncMirrorIn(side);
         f.setupMirror[side](g_fix[side].cam);
+        syncMirrorOut(side);
         out(stateLine(side));
     };
     script(c, {"CopyCameraMatrixToRWCam(CAM,1,pos=" +
@@ -1359,7 +1397,9 @@ DT_TEST(wave55, w55_diag_restore_rev) {
     Sides s; Fns f;
     if (!setup(c, s, f, kM_restore)) return;
     g_side = 1; resetRun(); seedBase(1);
+    syncMirrorIn(1);
     f.restoreMirror[1](g_fix[1].cam);
+    syncMirrorOut(1);
     out(stateLine(1));
     c.check(true, "w55 diag restore rev selesai");
 }
@@ -1377,7 +1417,9 @@ DT_TEST(wave55, w55_diag_setup_rev) {
     Sides s; Fns f;
     if (!setup(c, s, f, kM_setup)) return;
     g_side = 1; resetRun(); seedBase(1);
+    syncMirrorIn(1);
     f.setupMirror[1](g_fix[1].cam);
+    syncMirrorOut(1);
     out(stateLine(1));
     c.check(true, "w55 diag setup rev selesai");
 }

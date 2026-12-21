@@ -512,7 +512,9 @@ int decode_the_frame(Mpg123Handle *mh) {
                     * mh->af.channels;
     mh->clip += mh->do_layer(mh);
     if (static_cast<long>(mh->buffer.fill) < expected) {
-        if (!quiet(mh) && mh->verbose >= 2) {
+        // Batch64 TERAMATI 0x2dd8c0: verbose = p.verbose
+        // (+0xb578), bukan mh->verbose (+0x93e0 cpu_opts).
+        if (!quiet(mh) && mh->p.verbose >= 2) {
             std::fprintf(stderr, "Note: broken frame %li, filling up with %lu zeroes, from %lu\n",
                          mh->num,
                          static_cast<unsigned long>(expected - static_cast<long>(mh->buffer.fill)),

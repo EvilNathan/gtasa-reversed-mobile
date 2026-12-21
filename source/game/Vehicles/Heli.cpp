@@ -1230,9 +1230,18 @@ void CHeli::SearchLightCone(int32 uniqueId, CVector source,
 
     TempBufferIndicesStored = 0;
     TempBufferVerticesStored = 0;
-    CVector axisA = CrossProduct(dir, CVector(0.0f, 0.0f, 1.0f));
+    // TERAMATI (batch64, orig disasm): the original
+    // CrossProduct (0x538EC4, fnmsub form) returns
+    // b x a, not a x b, and SearchLightCone
+    // (0x695E04) calls CrossProduct(dir, z) then
+    // CrossProduct(axisA, dir). With this tree's
+    // standard a x b CrossProduct the argument order
+    // is swapped at both calls so axisA/axisB match
+    // the original exactly (axisA = z x dir,
+    // axisB = dir x axisA).
+    CVector axisA = CrossProduct(CVector(0.0f, 0.0f, 1.0f), dir);
     axisA.Normalise();
-    CVector axisB = CrossProduct(axisA, dir);
+    CVector axisB = CrossProduct(dir, axisA);
     axisB.Normalise();
     CVector farCentre(source.x + dir.x * 100.0f,
                       source.y + dir.y * 100.0f,
@@ -1254,10 +1263,16 @@ void CHeli::SearchLightCone(int32 uniqueId, CVector source,
         CVector large(farCentre.x + offset.x * radius,
                       farCentre.y + offset.y * radius,
                       farCentre.z + offset.z * radius);
-        // Clip interpolation toward the large ring; the
-        // parameter mixes small.y with end.z (TERAMATI,
-        // likely an original bug kept as-is).
-        float t = (small.y - end.z) / (small.y - large.y);
+        // Clip interpolation toward the large ring at
+        // the end.z plane. TERAMATI (batch64, orig
+        // disasm 0x695E04): t reads the z components
+        // (small.z/large.z, the .s[1] lanes of the
+        // packed y/z pairs), not small.y/large.y as
+        // previously reversed; with radius/startRadius
+        // 0 the clipped point is exactly end and the
+        // ellipse vectors are zero (batch63 _ao aux
+        // @512 orig byte 00 vs rev f6).
+        float t = (small.z - end.z) / (small.z - large.z);
         CVector clipped(small.x + (large.x - small.x) * t,
                         small.y + (large.y - small.y) * t,
                         small.z + (large.z - small.z) * t);

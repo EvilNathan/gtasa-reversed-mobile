@@ -379,14 +379,16 @@ RwImage* RtBMPImageWrite(RwImage* image, const char* imageName) {
     const uint8 magicB = 'B', magicM = 'M';
     writeRaw(&magicB, 1);
     writeRaw(&magicM, 1);
-    // nFileSize via the inlined row-size formula: pad the row
-    // bit count to a multiple of 32, then rowBytes is
-    // total >> 3 only when (total & 0x18) != 0 — never, after
-    // padding — so the field is always 54 (quirk, TERAMATI).
+    // nFileSize via the inlined row-size formula (disasm
+    // 0x289E54: csel eq): pad the row bit count by
+    // 32-(bits&0x18) when (bits&0x18)!=0, then rowBytes is
+    // total>>3 only when (total&0x18)==0, else 0. Batch63
+    // device A/B: cols=4 rows=2 orig writes 78, rev wrote
+    // 54 with the condition inverted.
     uint32 rowBits = static_cast<uint32>(cols) * 24u;
     if (rowBits & 0x18)
         rowBits += 32 - (rowBits & 0x18);
-    const uint32 rowBytes = (rowBits & 0x18) ? (rowBits >> 3) : 0;
+    const uint32 rowBytes = (rowBits & 0x18) ? 0 : (rowBits >> 3);
     writeInt32(static_cast<int32>(rowBytes *
                                       static_cast<uint32>(rows) +
                                   0x36));

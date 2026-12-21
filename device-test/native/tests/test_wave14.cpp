@@ -1,3 +1,58 @@
+// Batch64 (HEAD acce3f9, verified 15890; batch63 run:
+// vehicle_wave14 520 pass / 3 fail / 73 crash /
+// 4 timeout of 600; 405 entries: 401 pass, 4
+// never-pass, 0 pass-but-vetoed -- no veto to
+// retire). Mode-21 variant (_ap, runEntry mode 21;
+// seedVariant21 on top of _ao) for exactly the 4
+// never-pass symbols (600+4=604): SearchLight e127,
+// SkipStation e209, GenerateHeli e354,
+// CreateMissionTrain e380.
+// Roots TERAMATI (orig disasm, samptest lib
+// ab39a4ce): (a) e127 clip t reads z components
+// (small.z-end.z)/(small.z-large.z) -- the .s[1]
+// lanes of the packed y/z pairs at 0x695E04 -- rev
+// read small.y/large.y; with the _ao lane actually
+// running radius/startRadius 0 (see (c)) the orig
+// clipped point is exactly end, ellipse zero, aux
+// @512 orig byte 00 vs rev f6. Fixed in Heli.cpp.
+// (b) e127 axisA/axisB: orig CrossProduct 0x538EC4
+// is b x a (fnmsub form); rev standard a x b with
+// the same call order flipped axisA sign. Fixed by
+// swapping both call orders in Heli.cpp only (the
+// global CrossProduct definition is untouched).
+// (c) e127 fixture: the mode>=20 F gate
+// (radius 5/brightness 1/startRadius 0.05) was
+// overwritten by the later mode>=12 zeroing gate,
+// so _ao ran radius/brightness/startRadius all 0;
+// and startRadius, the first stack float in the
+// real ABI, lands in adapter slot xa[8], not
+// sa[8], so it was 0 on both sides in every mode.
+// _ap: zeroing gate capped at mode<21 and xa[8]
+// carries the 0.05f bit pattern. Mode<21 argument
+// lanes unchanged (_ao keeps its degenerate lane,
+// which the t fix should now make pass).
+// (d) e209 fixture: batch63 direct-resolve used
+// _ZN15CStreamingInfo13ms_pArrayBaseE; the symbol
+// is _ZN14... (CStreamingInfo is 14 chars, nm
+// 0x8F2178), so arrayBaseO/R stayed null and
+// seedVariant20 never installed ms_pArrayBase;
+// LoadScene requested-list GetPrev then formed
+// &null[26314]. Name fixed; only seedVariant20
+// reads arrayBaseO/R, so this affects mode>=20
+// lanes only. LoadScene tail past that point
+// BELUM TERBUKTI.
+// (e) e354/e380 generation crash root BELUM
+// TERBUKTI (ctor entries pass _ae/_af, Teleport
+// and train ProcessControl pass; generation-only
+// state is the allocated zeroed slot 3+, model
+// 497/449, embedded audio entity). _ap INFERENSI
+// lane: allocate the seeded slot 1 (freeIndex 0,
+// flag free) so the ctor runs on ctor-entry state
+// and the generated object is snapshot-compared.
+// No mode<21 seeding or argument changes besides
+// (d). cases.inc regen by integrator. See
+// proposals/batch64/vehicle.md.
+//
 // Batch63 (HEAD 88871f5, verified 15864; batch62 run:
 // vehicle_wave14 520 pass / 2 fail / 87 crash /
 // 4 timeout of 613; 404 entries + veh_w14_5: 399
@@ -1682,9 +1737,9 @@ struct Guards {
         infoArrayR = c.rev<unsigned char*>(
             "_ZN10CStreaming16ms_aInfoForModelE");
         arrayBaseO = c.orig<void**>(
-            "_ZN15CStreamingInfo13ms_pArrayBaseE");
+            "_ZN14CStreamingInfo13ms_pArrayBaseE");
         arrayBaseR = c.rev<void**>(
-            "_ZN15CStreamingInfo13ms_pArrayBaseE");
+            "_ZN14CStreamingInfo13ms_pArrayBaseE");
         startLoadedO = c.orig<void**>(
             "_ZN10CStreaming19ms_pStartLoadedListE");
         startLoadedR = c.rev<void**>(
@@ -4948,6 +5003,28 @@ struct Guards {
                 put<int>(nodeFrame(s, j), 0xC8, 0);
         }
     }
+    // Mode-21 (_ap) fixture for the batch63 never-pass
+    // entries, on top of seedVariant20. See header.
+    void seedVariant21(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)origSide; (void)classKind; (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        if (has("GenerateHeli") || has("CreateMissionTrain")) {
+            // INFERENSI lane: generation allocates the
+            // seeded slot 1 instead of a zeroed slot
+            // 3+ (operator new scans from freeIndex+1;
+            // slot 1 flag free). The ctor then runs on
+            // the same seeded state the ctor entries
+            // pass on, and slot 1 is snapshot-compared,
+            // so generated fields stay discriminating.
+            // Whether the slot-4 zero state is the
+            // crash root is BELUM TERBUKTI.
+            s.veh.pool.freeIndex = 0;
+            s.veh.flags[1] = static_cast<unsigned char>(0x80);
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -5360,6 +5437,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             if (mode >= 20)
                 g.seedVariant20(origSide, s, e.sym, e.classKind,
                                 iter);
+            if (mode >= 21)
+                g.seedVariant21(origSide, s, e.sym, e.classKind,
+                                iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
                        vt ? static_cast<unsigned char*>(vt) + 0x10
@@ -5677,7 +5757,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     if (mode >= 13 &&
                         std::strstr(e.sym, "ProcessBikeWheel"))
                         v = 0.0f; // zero drive/adhesion lane
-                    else if (mode >= 12 &&
+                    else if (mode >= 12 && mode < 21 &&
                         std::strstr(e.sym, "SearchLightCone"))
                         v = 0.0f; // zero radius/brightness
                     else if (mode >= 3 &&
@@ -5751,6 +5831,19 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     break;
                 default: xa[xi++] = s.auxBuf; break;
                 }
+            }
+            if (mode >= 21 &&
+                std::strstr(e.sym, "SearchLightCone")) {
+                // startRadius is the first stack float
+                // in the real ABI (8 x-regs + 8 s-regs
+                // precede it); the generic FnI adapter
+                // puts xa[8] in that stack slot, so the
+                // sa[8] lane never reached either side.
+                uint32_t bits;
+                float sr = 0.05f;
+                std::memcpy(&bits, &sr, 4);
+                xa[8] = reinterpret_cast<void*>(
+                    static_cast<uintptr_t>(bits));
             }
             void* fn = origSide ? fnO : fnR;
             const int retKind = (e.flags >> 2) & 3;
@@ -10286,4 +10379,25 @@ DT_TEST(vehicle_wave14, veh_w14_e380_ao, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 20);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e127_ap, "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 21);
+}
+DT_TEST(vehicle_wave14, veh_w14_e209_ap, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[209], g, 21);
+}
+DT_TEST(vehicle_wave14, veh_w14_e354_ap, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 21);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_ap, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 21);
 }

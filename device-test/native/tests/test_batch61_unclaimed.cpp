@@ -1,3 +1,20 @@
+// Batch64 slice DORMAN — sisa batch63 (events 75/78, models
+// 23/25; 33 simbol reversed ter-veto case lama wave25).
+// Rincian: device-test/proposals/batch64/dorman.md.
+// - chat_partner fail 2: orig mengosongkan slot64
+//   (m_pTaskEventResponse) saat partner null DAN saat task
+//   chat sudah ada (disasm 0x456078/0x456090 -> STR xzr
+//   0x456094); source EventHandler.cpp diperbaiki, ekspektasi
+//   skrip slot64=null, + skenario event null (slot tetap
+//   sentinel, membedakan clear-di-awal).
+// - fire_nearby fail 3: nama sink salah panjang mangling
+//   25CTaskComplexExtinguishFires (kelasnya 27 huruf) jadi
+//   slot GOT tak ketemu di kedua DSO; diperbaiki ke 27...C1/C2.
+// - veto wave25: 3 case lama dihapus teksnya di
+//   test_wave25.cpp (pagar if-0 batch62 tetap terdaftar
+//   regex gen_includes.py -> "case symbol missing" memveto
+//   21 events + 10 models yang sudah pass batch63).
+//
 // Batch63 slice DORMAN — triase sisa batch62 (events crash 23,
 // models max_passengers fail, move_objects crash; 8 simbol models
 // b62 lain pass). Rincian: device-test/proposals/batch63/dorman.md.
@@ -511,8 +528,8 @@ const Sink kSinks[] = {
     {"_ZN27CTaskComplexGangJoinRespondC1Eh",
      "_ZN27CTaskComplexGangJoinRespondC2Eh",
      reinterpret_cast<void*>(&rec_GangJoinCtor), bit(kDontJoin)},
-    {"_ZN25CTaskComplexExtinguishFiresC1Ev",
-     "_ZN25CTaskComplexExtinguishFiresC2Ev",
+    {"_ZN27CTaskComplexExtinguishFiresC1Ev",
+     "_ZN27CTaskComplexExtinguishFiresC2Ev",
      reinterpret_cast<void*>(&rec_ExtinguishCtor), bit(kFire)},
     {"_ZN19CTaskComplexInWaterC1Ev",
      "_ZN19CTaskComplexInWaterC2Ev",
@@ -763,13 +780,32 @@ DT_TEST(events, b63_ev_chat_partner,
             "PartnerChatCtor(arena0,\"EventChatPartnerResponse\",entA,1,0.500000,4,1,0,(0.000000,0.000000,0.000000))"},
            {}, "chat dasar", [](int, Fixture&) { g_pre.randVal = 7; });
     script(c, fns, {"FindTaskByType(intel,1204)->sentinel",
-                    "slot64=sentinel"},
+                    "slot64=null"},
            {"NewTask", "rand()"}, "chat sudah ada task",
            [](int, Fixture&) { g_pre.findTask = 1; });
-    script(c, fns, {"slot64=sentinel"}, {"NewTask", "FindTaskByType"},
+    script(c, fns, {"slot64=null"}, {"NewTask", "FindTaskByType"},
            "chat partner null", [](int, Fixture& F) {
                put<void*>(F.event, 0x10, nullptr);
            });
+    // Event null: orig cbz x1 langsung epilogue (0x456070),
+    // slot64 TIDAK dikosongkan -- diskriminator clear-di-awal.
+    {
+        std::vector<std::string> logs[2];
+        for (int side = 0; side < 2; ++side) {
+            g_side = side;
+            g_out.clear();
+            seedBase(side);
+            fns[side](g_fix[side].handler, nullptr, nullptr,
+                      nullptr);
+            dumpState();
+            logs[side] = g_out;
+        }
+        c.check(logs[0] == logs[1] &&
+                    logs[0].size() == 1 &&
+                    logs[0][0].find("slot64=sentinel") !=
+                        std::string::npos,
+                "chat event null");
+    }
 }
 
 DT_TEST(events, b63_ev_create_partner,

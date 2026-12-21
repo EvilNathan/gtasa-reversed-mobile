@@ -214,6 +214,25 @@
 // struktural yang sama. Total case 361 + 7 = 368. Klaim _aa
 // = domain terbatas per simbol (proposals/batch63/
 // platform.md); verified hanya rerun A/B integrator.
+// Batch64 platform15 (HEAD acce3f9; batch63 rerun 316 pass /
+// 52 crash / 0 fail, 368 case): ketujuh _aa crash, pass utuh
+// (regresi 45->52 murni 7 case baru, bukan case lama), jadi
+// tidak ada veto yang bisa dipensiun (11 simbol belum pernah
+// pass). Mode-7 `_ab` baru untuk 7 simbol _aa (seedMode7;
+// akar TERAMATI: nama building pool mode-6 salah panjang
+// mangling 15 vs 16 sehingga tak pernah ter-seed, 5 pool
+// sisa + stride pedIntelligence 0x440 vs storage 0x100,
+// pCallBackPed file-static orig tak di dynsym sehingga alias
+// fallback hanya menulis rev, assoc array 16 < PHONE_TALK
+// 147, dan seedEntity menulis wanted di scratch+0x1800
+// padahal playerScratch hanya 0x1000/sisi = OOB BSS).
+// seedMode7: pool benar + sisa, seed orig by-address via
+// anchor TheCamera, assoc 192; playerScratch diperbesar
+// 0x2000 (fix OOB, semua mode). Tanpa _ab: GiveRemote/
+// TryCop/2x Init struktural yang sama. Total case
+// 368 + 7 = 375. Klaim _ab = domain terbatas per simbol
+// (proposals/batch64/platform.md); verified hanya rerun
+// A/B integrator.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -315,7 +334,9 @@ bool g_variant = false;
 // never-pass saja; mode 0-3 tidak berubah). Batch62: mode 5
 // _z (seedMode5, never-pass saja; mode 0-4 tidak berubah).
 // Batch63: mode 6 _aa (seedMode6, never-pass saja; mode 0-5
-// tidak berubah).
+// tidak berubah). Batch64: mode 7 _ab (seedMode7, never-pass
+// saja; mode 0-6 tidak berubah selain fix OOB playerScratch
+// di bawah).
 int g_mode = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -720,7 +741,11 @@ struct Globals {
         frontEnd.n = 0x1B60;
     }
     alignas(16) unsigned char playerPed[2][0x1000];
-    alignas(16) unsigned char playerScratch[2][0x1000];
+    // 0x2000/sisi: seedEntity menulis wanted di scratch+0x1800
+    // dan clothes ptr scratch+0x1C00; 0x1000 lama membuat
+    // memset wanted OOB ke BSS sebelah tiap install sisi 1
+    // (TERAMATI dari ukuran; akar crash _aa INFERENSI).
+    alignas(16) unsigned char playerScratch[2][0x2000];
     Pool poolObj[2][4];
     unsigned char poolFlags[2][64];
 
@@ -1029,6 +1054,33 @@ const ZeroGlob kMode6Globs[] = {
     {"_ZN9CTheZones21TotalNumberOfMapZonesE", 2},
 };
 
+// Batch64 mode-7 globals: saved, zeroed, restored like
+// kMode6Globs but only in mode 7. Roots TERAMATI: the
+// mode-6 building-pool name has the wrong mangling length
+// (15ms_pBuildingPool; the name is 16 chars, Pools.h /
+// Streaming.cpp asm label), so it never resolved and the
+// building pool was never seeded on either side; the five
+// remaining pools (point/patrol/node route, task allocator,
+// ped attractor) were never seeded at all. seedMode7 seeds
+// all twelve pools with stride-correct storage and also
+// writes the orig statics by address (anchor TheCamera
+// 0xBBA8D0, wave36 pattern) for the file-static / possibly
+// non-dynsym lanes: pCallBackPed 0x990AF8 (PhonesFree.cpp),
+// ClumpOffset 0xBA962C, ms_aAnimAssocGroups 0xBA88A8,
+// ms_spawnPoint 0x981F58, ms_exitEnterState 0x982090,
+// pool pointers 0xBC3BA0..0xBC3C20 (Pools.h), zone counts
+// 0xC1BF90/0xC1D938/0xC1DE20 (Zones.h) and
+// ms_modelInfoPtrs[400] at 0xB666E0+400*8 (ModelInfo.h).
+// Orig by-address values are saved/restored in runEntry.
+const ZeroGlob kMode7Globs[] = {
+    {"_ZN6CPools16ms_pBuildingPoolE", 8},
+    {"_ZN6CPools18ms_pPointRoutePoolE", 8},
+    {"_ZN6CPools19ms_pPatrolRoutePoolE", 8},
+    {"_ZN6CPools17ms_pNodeRoutePoolE", 8},
+    {"_ZN6CPools21ms_pTaskAllocatorPoolE", 8},
+    {"_ZN6CPools20ms_pPedAttractorPoolE", 8},
+};
+
 // Batch40 triage (platform15 rerun 277/451 pass; 308 unique
 // symbols, 263 pass in >=1 mode, 45 never pass). Targeted
 // seeding below applies ONLY to those 45 in variant modes, so
@@ -1170,6 +1222,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     SavedGlob savedMode4[sizeof kMode4Globs / sizeof kMode4Globs[0]] = {};
     SavedGlob savedMode5[sizeof kMode5Globs / sizeof kMode5Globs[0]] = {};
     SavedGlob savedMode6[sizeof kMode6Globs / sizeof kMode6Globs[0]] = {};
+    SavedGlob savedMode7[sizeof kMode7Globs / sizeof kMode7Globs[0]] = {};
     SavedGlob savedTarget[sizeof kTargetGlobs /
                           sizeof kTargetGlobs[0]] = {};
     const bool targeted = variant && isTargeted(e.sym);
@@ -1291,6 +1344,24 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 }
             }
         }
+        if (g_mode >= 7) {
+            for (size_t i = 0;
+                 i < sizeof kMode7Globs / sizeof kMode7Globs[0];
+                 ++i) {
+                SavedGlob& g = savedMode7[i];
+                g.n = kMode7Globs[i].n;
+                g.p[0] = c.orig<unsigned char*>(kMode7Globs[i].sym);
+                g.p[1] = c.rev<unsigned char*>(kMode7Globs[i].sym);
+                if (!g.p[0]) g.p[0] = g.p[1];
+                if (!g.p[1]) g.p[1] = g.p[0];
+                for (int side = 0; side < 2; ++side) {
+                    if (!g.p[side]) continue;
+                    g.saved[side] =
+                        static_cast<unsigned char*>(std::malloc(g.n));
+                    std::memcpy(g.saved[side], g.p[side], g.n);
+                }
+            }
+        }
         if (targeted) {
             for (size_t i = 0;
                  i < sizeof kTargetGlobs / sizeof kTargetGlobs[0];
@@ -1336,6 +1407,40 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (widgets[0]) savedWidget[0] = widgets[0][151];
         if (widgets[1]) savedWidget[1] = widgets[1][151];
     }
+    // Batch64 mode-7 orig by-address statics (see kMode7Globs
+    // comment): anchor TheCamera dynsym 0xBBA8D0. Saved here,
+    // seeded in seedMode7 (side 0 only), restored after the
+    // entry. Null anchor = by-address seeding skipped.
+    struct OrigStat { unsigned addr; size_t n; };
+    static const OrigStat kMode7OrigStats[] = {
+        {0xBC3BA0, 8}, {0xBC3BA8, 8}, {0xBC3BB0, 8},
+        {0xBC3BC8, 8}, {0xBC3BE0, 8}, {0xBC3BF0, 8},
+        {0xBC3BF8, 8}, {0xBC3C00, 8}, {0xBC3C08, 8},
+        {0xBC3C10, 8}, {0xBC3C18, 8}, {0xBC3C20, 8},
+        {0xBA88A8, 8}, {0xBA962C, 4}, {0x990AF8, 8},
+        {0x981F58, 8}, {0x982090, 4}, {0xC1BF90, 2},
+        {0xC1D938, 2}, {0xC1DE20, 2},
+        {0xB666E0 + 400 * 8, 8},
+    };
+    unsigned char* origBase7 = nullptr;
+    unsigned char savedOrig7[sizeof kMode7OrigStats /
+                             sizeof kMode7OrigStats[0]][8] = {};
+    if (g_mode >= 7) {
+        if (unsigned char* anchor =
+                c.orig<unsigned char*>("TheCamera"))
+            origBase7 = anchor - 0xBBA8D0;
+        if (origBase7)
+            for (size_t i = 0;
+                 i < sizeof kMode7OrigStats /
+                         sizeof kMode7OrigStats[0];
+                 ++i)
+                std::memcpy(savedOrig7[i],
+                            origBase7 + kMode7OrigStats[i].addr,
+                            kMode7OrigStats[i].n);
+    }
+    auto origStat7 = [&](unsigned addr) -> unsigned char* {
+        return origBase7 ? origBase7 + addr : nullptr;
+    };
     auto seedVariantGlobals = [&](int side) {
         if (!variant) return;
         for (auto& g : savedGlobs)
@@ -1354,6 +1459,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (g_mode >= 6)
             for (auto& g : savedMode6)
+                if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        if (g_mode >= 7)
+            for (auto& g : savedMode7)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (targeted)
             for (auto& g : savedTarget)
@@ -1427,6 +1535,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              i < sizeof kMode6Globs / sizeof kMode6Globs[0]; ++i)
             if (std::strcmp(kMode6Globs[i].sym, sym) == 0)
                 return savedMode6[i].p[side];
+        for (size_t i = 0;
+             i < sizeof kMode7Globs / sizeof kMode7Globs[0]; ++i)
+            if (std::strcmp(kMode7Globs[i].sym, sym) == 0)
+                return savedMode7[i].p[side];
         for (size_t i = 0;
              i < sizeof kTargetGlobs / sizeof kTargetGlobs[0]; ++i)
             if (std::strcmp(kTargetGlobs[i].sym, sym) == 0)
@@ -2625,6 +2737,256 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             put<int32_t>(g_args[side][1], 0x48, 7);
         }
     };
+
+    // Batch64 mode-7 seeding (never-pass _ab only; runs after
+    // seedMode6, so mode-6 lanes stay). Broad roots above at
+    // kMode7Globs. Fixes TERAMATI vs _aa: building-pool
+    // mangling length, five unseeded pools, pedIntelligence
+    // stride 0x440 > mode-6 storage stride 0x100, assoc array
+    // 16 < ANIM_STD_PHONE_TALK 147, and orig file-static /
+    // non-dynsym lanes seeded by address (side 0 only; rev
+    // via glob names). BELUM TERBUKTI: callee berikutnya di
+    // rantai respawn/streaming sesudah lane ini.
+    auto seedMode7 = [&](int side, uint64_t* iargs,
+                         float* fargs) {
+        if (g_mode < 7) return;
+        unsigned char* scratch = g_scratch[side];
+        unsigned char* self = g_this[side];
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        unsigned char* ped = g_glob.playerPed[side];
+        // Twelve pools, stride-correct storage (Pools.h
+        // typedefs / VALIDATE_SIZE: ptrSingle 0x10, ptrDouble
+        // 0x18, entryInfo 0x28, building 0x60, colModel 0x38,
+        // event 88, pedIntelligence 0x440, pedAttractor 236;
+        // route/taskAllocator strides BELUM TERBUKTI, 0x100
+        // lane). 64 free slots each.
+        struct PoolDef7 { const char* sym; unsigned addr;
+                          size_t stride; };
+        static const PoolDef7 kPools7[12] = {
+            {"_ZN6CPools25ms_pPtrNodeSingleLinkPoolE", 0xBC3BA0, 0x10},
+            {"_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE", 0xBC3BA8, 0x18},
+            {"_ZN6CPools21ms_pEntryInfoNodePoolE", 0xBC3BB0, 0x28},
+            {"_ZN6CPools16ms_pBuildingPoolE", 0xBC3BC8, 0x60},
+            {"_ZN6CPools16ms_pColModelPoolE", 0xBC3BE0, 0x38},
+            {"_ZN6CPools13ms_pEventPoolE", 0xBC3BF0, 88},
+            {"_ZN6CPools18ms_pPointRoutePoolE", 0xBC3BF8, 0x100},
+            {"_ZN6CPools19ms_pPatrolRoutePoolE", 0xBC3C00, 0x100},
+            {"_ZN6CPools17ms_pNodeRoutePoolE", 0xBC3C08, 0x100},
+            {"_ZN6CPools21ms_pTaskAllocatorPoolE", 0xBC3C10, 0x100},
+            {"_ZN6CPools23ms_pPedIntelligencePoolE", 0xBC3C18, 0x440},
+            {"_ZN6CPools20ms_pPedAttractorPoolE", 0xBC3C20, 236},
+        };
+        alignas(16) static unsigned char poolStorage7[2][12][64 * 0x440];
+        static unsigned char poolFlags7[2][12][64];
+        static Pool poolObj7[2][12];
+        for (int i = 0; i < 12; ++i) {
+            std::memset(poolStorage7[side][i], 0,
+                        64 * kPools7[i].stride);
+            std::memset(poolFlags7[side][i], 0x80, 64);
+            poolObj7[side][i].storage = poolStorage7[side][i];
+            poolObj7[side][i].flags = poolFlags7[side][i];
+            poolObj7[side][i].size = 64;
+            poolObj7[side][i].freeIndex = 0;
+            poolObj7[side][i].owns = 0;
+            poolObj7[side][i].deal = 0;
+            std::memset(poolObj7[side][i].pad, 0, 6);
+            if (unsigned char* pp = glob(kPools7[i].sym))
+                put<void*>(pp, 0, &poolObj7[side][i]);
+            if (side == 0)
+                if (unsigned char* pp = origStat7(kPools7[i].addr))
+                    put<void*>(pp, 0, &poolObj7[side][i]);
+        }
+        std::memset(g_glob.poolFlags[side], 0x80, 64);
+        // Anim assoc groups v2: 192 static associations (covers
+        // ANIM_STD_PHONE_TALK 147) over one fake hierarchy
+        // (runCompressed + totalTime, numNodes 0), fake anim
+        // block bound (m_pAnimBlock was null in mode 6).
+        alignas(16) static unsigned char groups7[2][4 * 0x20];
+        alignas(16) static unsigned char assocs7[2][192 * 0x20];
+        alignas(16) static unsigned char hier7[2][0x80];
+        alignas(16) static unsigned char block7[2][0x20];
+        alignas(16) static unsigned char seqPtrs7[2][8 * 8];
+        alignas(16) static unsigned char seq7[2][0x10];
+        std::memset(groups7[side], 0, sizeof groups7[side]);
+        std::memset(assocs7[side], 0, sizeof assocs7[side]);
+        std::memset(hier7[side], 0, sizeof hier7[side]);
+        std::memset(block7[side], 0, sizeof block7[side]);
+        std::memset(seqPtrs7[side], 0, sizeof seqPtrs7[side]);
+        std::memset(seq7[side], 0, sizeof seq7[side]);
+        std::strcpy(reinterpret_cast<char*>(block7[side]), "ped");
+        block7[side][0x10] = 1; // m_loaded
+        put<int32_t>(block7[side], 0x18, 192); // m_numAnims
+        put<void*>(hier7[side], 0x08, seq7[side]);
+        hier7[side][0x13] = 1; // runCompressed
+        put<float>(hier7[side], 0x18, 1.0f); // totalTime
+        put<void*>(seqPtrs7[side], 0, seq7[side]);
+        for (int i = 0; i < 192; ++i) {
+            unsigned char* a = assocs7[side] + i * 0x20;
+            put<void*>(a, 0, g_vtable);
+            put<int16_t>(a, 0x0A, static_cast<int16_t>(i));
+            put<void*>(a, 0x10, seqPtrs7[side]);
+            put<void*>(a, 0x18, hier7[side]);
+        }
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* g = groups7[side] + i * 0x20;
+            put<void*>(g, 0x00, block7[side]);
+            put<void*>(g, 0x08, assocs7[side]);
+            put<int32_t>(g, 0x10, 192);
+            put<int32_t>(g, 0x18, i);
+        }
+        if (unsigned char* pp = glob(
+                "_ZN12CAnimManager19ms_aAnimAssocGroupsE"))
+            put<void*>(pp, 0, groups7[side]);
+        if (unsigned char* pp = glob("ClumpOffset"))
+            put<int32_t>(pp, 0, 0x40);
+        if (side == 0) {
+            if (unsigned char* pp = origStat7(0xBA88A8))
+                put<void*>(pp, 0, groups7[side]);
+            if (unsigned char* pp = origStat7(0xBA962C))
+                put<int32_t>(pp, 0, 0x40);
+            // Zone counts zero on orig too (mode 6 zeroed only
+            // the glob-resolved copies).
+            for (unsigned addr : {0xC1BF90u, 0xC1D938u, 0xC1DE20u})
+                if (unsigned char* pp = origStat7(addr))
+                    put<uint16_t>(pp, 0, 0);
+        }
+        // Clump data: empty association list, no bones.
+        unsigned char* clumpData = scratch + 0x7480;
+        std::memset(clumpData, 0, 0x40);
+        if (unsigned char* rw = get<unsigned char*>(ped, 0x20))
+            put<void*>(rw, 0x40, clumpData);
+        put<int32_t>(ped, 0x630, 0); // motionAnimGroup PED
+        // Intelligence: zeroed task slots, m_pPed bound, so
+        // GetEntityThatThisPedIsHolding returns nullptr.
+        if (unsigned char* intel =
+                get<unsigned char*>(ped, 0x538)) {
+            std::memset(intel, 0, 0x400);
+            put<void*>(intel, 0, ped);
+            put<void*>(intel, 0x60, ped);
+        }
+
+        if (has("IsEntityTouching3D")) {
+            // Box-reject as _aa, plus garage box re-seeded late
+            // and modelInfoPtrs[400] bound on orig by address
+            // (glob seeding may only have reached rev).
+            unsigned char* ent = g_args[side][0];
+            unsigned char* mi = scratch + 0x3400;
+            unsigned char* cm = scratch + 0x3600;
+            put<void*>(mi, 0, g_vtable);
+            put<void*>(mi, 0x30, cm);
+            put<float>(cm, 0x24, 1.0f);
+            put<void*>(cm, 0x30, scratch + 0x3640);
+            put<int16_t>(scratch + 0x3640, 0, 1);
+            put<void*>(scratch + 0x3640, 8, scratch + 0x3660);
+            put<float>(scratch + 0x3660, 0, 0.0f);
+            put<float>(scratch + 0x3660, 4, 0.0f);
+            put<float>(scratch + 0x3660, 8, 0.0f);
+            put<float>(scratch + 0x3660, 0xC, 1.0f);
+            if (modelPtrs[side]) modelPtrs[side][400] = mi;
+            if (side == 0)
+                if (unsigned char* pp =
+                        origStat7(0xB666E0 + 400 * 8))
+                    put<void*>(pp, 0, mi);
+            put<float>(self, 0x08, 10.0f);  // BaseZ
+            put<float>(self, 0x1C, 20.0f);  // CeilingZ
+            put<float>(self, 0x28, -50.0f); // MinX
+            put<float>(self, 0x2C, 50.0f);  // MaxX
+            put<float>(self, 0x30, -50.0f); // MinY
+            put<float>(self, 0x34, 50.0f);  // MaxY
+            put<int16_t>(ent, 0x32, 400);
+            ent[0x5A] = 2;
+            ent[0x5EF] = 0xFF;
+            put<float>(ent, 0x08, 1000.0f);
+            put<float>(ent, 0x0C, 1000.0f);
+            put<float>(ent, 0x10, 10.0f);
+            seedMatrix(scratch + 0x7680);
+            put<float>(scratch + 0x7680, 0x30, 1000.0f);
+            put<float>(scratch + 0x7680, 0x34, 1000.0f);
+            put<float>(scratch + 0x7680, 0x38, 10.0f);
+            put<void*>(ent, 0x18, scratch + 0x7680);
+        }
+        if (has("RequestObjectsInFrustum") ||
+            has("TransitionFinished")) {
+            // ms_spawnPoint = this on both sides (orig by
+            // address; _aa glob seeding may have reached rev
+            // only, leaving orig on its live/null spawn point).
+            put<float>(self, 0x20, 10.0f);
+            put<float>(self, 0x24, 20.0f);
+            put<float>(self, 0x28, 3.0f);
+            put<float>(self, 0x2C, 0.0f); // spawnrot
+            self[0x32] = 0; // areacode
+            if (unsigned char* pp = glob(
+                    "_ZN10CEntryExit13ms_spawnPointE"))
+                put<void*>(pp, 0, self);
+            if (side == 0)
+                if (unsigned char* pp = origStat7(0x981F58))
+                    put<void*>(pp, 0, self);
+        }
+        if (has("RequestObjectsInFrustum")) {
+            put<uint16_t>(self, 0x30, 0x4000);
+            put<float>(scratch + 0x7900, 0x90, 0.5f);
+            put<float>(scratch + 0x7900, 0x94, 0.375f);
+            put<float>(scratch + 0x7900, 0xAC, 50.0f);
+        }
+        if (has("TransitionFinished")) {
+            // State-2 return-false lane as _aa, exitEnterState
+            // bound on orig by address too.
+            iargs[1] = reinterpret_cast<uint64_t>(ped);
+            put<uint16_t>(self, 0x30, 0x6202);
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager17ms_exitEnterStateE"))
+                put<int32_t>(pp, 0, 2);
+            if (side == 0)
+                if (unsigned char* pp = origStat7(0x982090))
+                    put<int32_t>(pp, 0, 2);
+            if (g_glob.theCamera.ptr[side])
+                g_glob.theCamera.ptr[side][0x57] = 0;
+        }
+        if (has("SortOutStreamingAndMemory")) {
+            put<float>(g_args[side][0], 0, 10.0f);
+            put<float>(g_args[side][0], 4, 20.0f);
+            put<float>(g_args[side][0], 8, 3.0f);
+            fargs[0] = 0.0f;
+            if (g_glob.players.ptr[side])
+                put<void*>(g_glob.players.ptr[side], 0, nullptr);
+        }
+        if (has("ResetStuffUponResurrection") ||
+            has("RestorePlayerStuffDuringResurrection")) {
+            put<float>(ped, 0x6AC, 100.0f);
+            put<int32_t>(ped, 0x6B4, 0);
+            put<void*>(ped, 0x708, nullptr);
+            ped[0x585] &= static_cast<unsigned char>(~0x01);
+            put<void*>(ped, 0x900, nullptr);
+            if (has("RestorePlayerStuff")) {
+                iargs[0] = reinterpret_cast<uint64_t>(ped);
+                fargs[0] = 10.0f;
+                fargs[1] = 20.0f;
+                fargs[2] = 3.0f;
+                fargs[3] = 0.0f;
+            }
+        }
+        if (has("PhonePickUpCB")) {
+            // pCallBackPed bound on orig by address (file-static,
+            // not in dynsym: _aa alias fallback seeded rev only
+            // and orig dereferenced its own null static).
+            if (unsigned char* pp = glob("_ZL12pCallBackPed"))
+                put<void*>(pp, 0, ped);
+            if (side == 0)
+                if (unsigned char* pp = origStat7(0x990AF8))
+                    put<void*>(pp, 0, ped);
+            std::memset(g_args[side][0], 0, 0x100);
+            put<void*>(g_args[side][0], 0, g_vtable);
+            put<void*>(g_args[side][0], 0x28, hier7[side]);
+            put<float>(g_args[side][0], 0x30, 0.0f);
+            std::memset(g_args[side][1], 0, 0x100);
+            put<int32_t>(g_args[side][1], 0x48, 7);
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -2709,6 +3071,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             seedMode4(side, iargs, fargs);
             seedMode5(side, iargs, fargs);
             seedMode6(side, iargs, fargs);
+            seedMode7(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -2827,6 +3190,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 std::free(g.saved[side]);
             }
         }
+        for (auto& g : savedMode7) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
         for (auto& g : savedMode6) {
             for (int side = 0; side < 2; ++side) {
                 if (g.p[side] && g.saved[side])
@@ -2882,6 +3252,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (widgets[1] && widgets[1] != widgets[0])
             widgets[1][151] = savedWidget[1];
     }
+    if (origBase7)
+        for (size_t i = 0;
+             i < sizeof kMode7OrigStats /
+                     sizeof kMode7OrigStats[0];
+             ++i)
+            std::memcpy(origBase7 + kMode7OrigStats[i].addr,
+                        savedOrig7[i], kMode7OrigStats[i].n);
 }
 
 const Entry kEntries[] = {
@@ -5065,4 +5442,45 @@ DT_TEST(platform15, plat15_21_cgamelogic_5_aa,
 DT_TEST(platform15, plat15_37_freeosw_6_aa,
     "_Z13PhonePickUpCBP21CAnimBlendAssociationPv") {
     runEntry(c, kEntries[302], 6);
+}
+
+// ---- Batch64 mode-7 _ab variants (never-pass) ----
+// seedMode7 seeding on top of seedMode6; old non-pass
+// variants stay until an _ab pass is proven on device (then
+// retire them). No _ab for GivePlayerRemoteControlledCar /
+// TryToGenerateCopPed (deep Automobile/CopPed ctors) or
+// CShopping::Init / CRoadBlocks::Init (file fixtures).
+DT_TEST(platform15, plat15_12_cgarage_0_ab,
+    "_ZN7CGarage18IsEntityTouching3DEP7CEntity") {
+    runEntry(c, kEntries[96], 7);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_6_ab,
+    "_ZN10CEntryExit23RequestObjectsInFrustumEv") {
+    runEntry(c, kEntries[158], 7);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_7_ab,
+    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
+    runEntry(c, kEntries[159], 7);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_1_ab,
+    "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
+    runEntry(c, kEntries[169], 7);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_3_ab,
+    "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf") {
+    runEntry(c, kEntries[171], 7);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_5_ab,
+    "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
+    runEntry(c, kEntries[173], 7);
+}
+
+DT_TEST(platform15, plat15_37_freeosw_6_ab,
+    "_Z13PhonePickUpCBP21CAnimBlendAssociationPv") {
+    runEntry(c, kEntries[302], 7);
 }

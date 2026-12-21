@@ -1489,16 +1489,24 @@ int rec_osAppEvent(int type, void* p) {
     tryMutate({995});
     return 0;
 }
+void* g_boolInitMid = nullptr; // batch64: mid NVEventEGLInit
 int rec_callBoolean(void* env, void* obj, void* mid, ...) {
     RecGuard recGuard;
     va_list ap;
     va_start(ap, mid);
     int a0 = va_arg(ap, int);
     va_end(ap);
+    // Batch64 TERAMATI: Make/Unmake/Swap memanggil
+    // CallBooleanMethod tanpa argumen variadic; a0 yang
+    // terbaca recorder adalah residu register (orig
+    // -1232775560 vs rev 329466694). Hanya Init yang
+    // meneruskan argumen nyata (2). Normalisasi selain itu.
+    std::string a0s = mid == g_boolInitMid ? num(a0)
+                                           : std::string("asing");
     int r = g_ss.jniBool;
     recOut("CallBooleanMethod(env=" + ptrTag(env) +
            ",obj=" + ptrTag(obj) + ",mid=" + ptrTag(mid) +
-           ",a0=" + num(a0) + ")=" + num(r));
+           ",a0=" + a0s + ")=" + num(r));
     tryMutate({996});
     return r;
 }
@@ -1737,7 +1745,7 @@ bool resolveRevOnly(dt::Ctx& c, const char* revName, size_t size,
 }
 
 // ---------------------------------------------------------- gz
-void case_batch5_gz(dt::Ctx& c) {
+void case_batch5_gz(dt::Ctx& c, int family) {
     void *oChk, *rChk, *oDes, *rDes;
     bool ok = true;
     ok &= claimFn(c, "check_header", 0x2B0C44, oChk, rChk);
@@ -1796,6 +1804,7 @@ void case_batch5_gz(dt::Ctx& c) {
                 " inHash=" + hashBytes(inbuf, 64));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 7; ++k)
         script(c, {"chk kind=" + num(k), "fread("}, {},
                "check_header " + num(k), chkScript(k));
@@ -1823,6 +1832,7 @@ void case_batch5_gz(dt::Ctx& c) {
             out("des kind=" + num(kind) + " rc=" + num(r));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 5; ++k)
         script(c, {"des kind=" + num(k)}, {},
                "destroy " + num(k), desScript(k));
@@ -1869,7 +1879,7 @@ void case_batch5_decode(dt::Ctx& c) {
             at<long>(mh, 0x91c0) = 16384;      // ntom_val[0]
             at<long>(mh, 0x91c8) = 16384;
             at<long>(mh, 0x91d0) = 1000;       // ntom_step
-            at<int>(mh, 0x93e0) = 2;           // verbose
+            at<int>(mh, 0xb578) = 2;           // p.verbose (batch64)
             at<int>(mh, 0x9424) = kind == 1;   // lsf
             at<int>(mh, 0x9428) = 0;           // mpeg25
             at<int>(mh, 0x942c) = kind == 2 ? 3 : kind == 3 ? 5 : 0;
@@ -2013,7 +2023,7 @@ unsigned char* makeContext(Fab& fab, unsigned char* dev,
     at<void*>(ctx, 0xb0) = next;
     return ctx;
 }
-void case_batch5_alc(dt::Ctx& c) {
+void case_batch5_alc(dt::Ctx& c, int family) {
     void *oClean, *rClean, *oDeinit, *rDeinit, *oRel, *rRel, *oVer,
         *rVer;
     bool ok = true;
@@ -2092,6 +2102,7 @@ void case_batch5_alc(dt::Ctx& c) {
                 "/" + num(g.defCap.v<void*>(side) == nullptr));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 3; ++k)
         script(c, {"clean kind=" + num(k), "free("}, {},
                "alc_cleanup " + num(k), cleanScript(k));
@@ -2112,6 +2123,16 @@ void case_batch5_alc(dt::Ctx& c) {
             unsigned char* playB = (unsigned char*)fab.zeroObj(0x90);
             fillPattern(capB, 0x90, 3);
             fillPattern(playB, 0x90, 5);
+            // Batch64: node LoadedHrtfs dialokasi SEBELUM
+            // fabrikasi backend rev (5x0x20 ekstra) agar
+            // offset arena free() sama antar-sisi (firstFail
+            // deinit @14 free A+408 vs A+568 = selisih 0xa0).
+            unsigned char* node = (unsigned char*)fab.zeroObj(0x38);
+            at<void*>(node, 0x10) = fab.bytes(8);
+            at<void*>(node, 0x18) = fab.bytes(8);
+            at<void*>(node, 0x20) = fab.bytes(8);
+            at<void*>(node, 0x28) = fab.bytes(8);
+            at<void*>(node, 0x30) = nullptr;
             if (side == 0) {
                 std::memcpy((unsigned char*)g_origBase + 0x8B4030,
                             capB, 0x90);
@@ -2147,13 +2168,6 @@ void case_batch5_alc(dt::Ctx& c) {
                 g.revLoopback.v<void*>(side) = lb;
                 capB = capR; playB = playR;
             }
-            // LoadedHrtfs 1 node
-            unsigned char* node = (unsigned char*)fab.zeroObj(0x38);
-            at<void*>(node, 0x10) = fab.bytes(8);
-            at<void*>(node, 0x18) = fab.bytes(8);
-            at<void*>(node, 0x20) = fab.bytes(8);
-            at<void*>(node, 0x28) = fab.bytes(8);
-            at<void*>(node, 0x30) = nullptr;
             g.loadedHrtfs.v<void*>(side) = kind ? node : nullptr;
             g.thunkArray.v<void*>(side) = fab.bytes(64);
             g.thunkSize.v<unsigned>(side) = 7;
@@ -2177,6 +2191,7 @@ void case_batch5_alc(dt::Ctx& c) {
                 " logNull=" + num(g.logFile.v<void*>(side) == nullptr));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 2; ++k)
         script(c, {"deinit kind=" + num(k), "backendDeinit[0]",
                    "loopbackDeinit"},
@@ -2211,6 +2226,7 @@ void case_batch5_alc(dt::Ctx& c) {
                 " ref1=" + num(atc<unsigned>(ctx1, 0)));
         };
     };
+    if (family == 2)
     for (int k = 0; k < 3; ++k)
         script(c, {"verify kind=" + num(k), "release kind=" + num(k),
                    "Funcs.Lock"},
@@ -2241,20 +2257,26 @@ void case_batch5_echo(dt::Ctx& c, int onlyKind) {
             Fab fab{side};
             unsigned char* state = (unsigned char*)fab.zeroObj(0x90);
             fillPattern(state, 0x90, 9);
-            unsigned char* dev = (unsigned char*)fab.zeroObj(0x180);
+            // Batch64: device penuh 0x16220 (pelajaran
+            // dspDevice batch53), bukan 0x180.
+            unsigned char* dev =
+                (unsigned char*)fab.zeroObj(0x16220);
             at<unsigned>(dev, 0x34) = 44100;
-            // chanMap stereo + angles
+            // chanMap stereo + angles; kind3 diagnostik
+            // mono pan=0 (hwidth=pi, jalur sederhana
+            // ComputeAngleGains) untuk isolasi crash.
             at<int>(dev, 0x11c) = 0;
             at<int>(dev, 0x120) = 1;
-            at<float>(dev, 0x140) = -0.5f;
+            at<float>(dev, 0x140) = kind == 3 ? 0.0f : -0.5f;
             at<float>(dev, 0x144) = 0.5f;
-            at<unsigned>(dev, 0x164) = 2;
+            at<unsigned>(dev, 0x164) = kind == 3 ? 1 : 2;
             unsigned char* props = (unsigned char*)fab.zeroObj(0xe4);
             at<float>(props, 0x70) = 0.1f;
             at<float>(props, 0x74) = 0.05f;
             at<float>(props, 0x78) = kind == 1 ? 0.0f : 0.5f;
             at<float>(props, 0x7c) = 0.7f;
-            at<float>(props, 0x80) = kind == 2 ? -1.0f : 0.25f;
+            at<float>(props, 0x80) =
+                kind == 2 ? -1.0f : kind == 3 ? 0.0f : 0.25f;
             at<float>(props, 0xe0) = 0.8f;
             g_pre.mutateMode = 984;
             g_mutateHook = [&](int) { at<float>(props, 0xe0) = 0.4f; };
@@ -2690,7 +2712,7 @@ void rec_oldHandler(int sig, void* info, void* ctx) {
            ",ctx=" + ptrTag(ctx) + ")");
     tryMutate({1060});
 }
-void case_batch5_osnv(dt::Ctx& c) {
+void case_batch5_osnv(dt::Ctx& c, int family) {
     void *oDbg, *rDbg, *oMake, *rMake, *oUnmake, *rUnmake, *oSwap,
         *rSwap, *oInit, *rInit, *oOri, *rOri, *oRelTex, *rRelTex,
         *oSig, *rSig, *oSize, *rSize, *oClose, *rClose, *oTexel,
@@ -2809,6 +2831,7 @@ void case_batch5_osnv(dt::Ctx& c) {
         thiz.v<void*>(side) = fab.zeroObj(16);
         getOri.v<void*>(side) = fab.zeroObj(16);
         initEgl.v<void*>(side) = fab.zeroObj(16);
+        g_boolInitMid = initEgl.v<void*>(side);
         makeCur.v<void*>(side) = fab.zeroObj(16);
         unmakeCur.v<void*>(side) = fab.zeroObj(16);
         swapM.v<void*>(side) = fab.zeroObj(16);
@@ -2834,6 +2857,7 @@ void case_batch5_osnv(dt::Ctx& c) {
                 " ori=" + num(ro));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 3; ++k)
         script(c, {"egl kind=" + num(k)}, {},
                "NVEventEGL* " + num(k), eglScript(k));
@@ -2902,6 +2926,7 @@ void case_batch5_osnv(dt::Ctx& c) {
                 " texel=" + texOut);
         };
     };
+    if (family == 1)
     for (int k = 0; k < 2; ++k)
         script(c, {"misc kind=" + num(k),
                    "JNI.ReleaseByteArrayElements", "oldHandler(",
@@ -2928,12 +2953,13 @@ void case_batch5_osnv(dt::Ctx& c) {
             out("dbg kind=" + num(kind) + " trapped=" + num(trapped));
         };
     };
+    if (family == 2)
     script(c, {"dbg kind=0", "trapped=1", "HALT"}, {},
            "OS_DebugBreak", dbgScript(0));
 }
 
 // ---------------------------------------------------------- system
-void case_batch5_system(dt::Ctx& c) {
+void case_batch5_system(dt::Ctx& c, int family) {
     void *oAnd, *rAnd, *oCaps, *rCaps;
     bool ok = true;
     ok &= claimFn(c, "_Z20AND_SystemInitializev", 0x31F5F0, oAnd,
@@ -3047,6 +3073,7 @@ void case_batch5_system(dt::Ctx& c) {
                 " hash=" + hashBytes(caps, 0x32c));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 2; ++k)
         script(c, {"caps kind=" + num(k), "fopen("}, {},
                "nvGetSystemCapabilities " + num(k), capsScript(k));
@@ -3087,6 +3114,7 @@ void case_batch5_system(dt::Ctx& c) {
                 strTag((const char*)buildinfo.p[side] + 512));
         };
     };
+    if (family == 1)
     for (int k = 0; k < 2; ++k)
         script(c, {"and kind=" + num(k), "CallIntMethod(",
                    "CallObjectMethod("},
@@ -3505,6 +3533,11 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             at<int>(j.cinfo, 0x1f0) = 63;
             at<unsigned>(j.cinfo, 0x15c) = 4;
             fillPattern(j.entropy, 0x130, 6);
+            // Batch64: dc/ac_derived_tbls (+0x38..0x78)
+            // wajib null agar make_d_derived_tbl alloc;
+            // pola fabrikasi di slot itu dipakai sebagai
+            // pointer tabel -> crash sig11 kedua sisi.
+            std::memset(j.entropy + 0x38, 0, 0x40);
             at<void*>(j.entropy, 0) = (void*)jpegEntropyStart;
             g_jpegArmed = 1;
             int err = 0;
@@ -3597,7 +3630,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 " err=" + num(err) + " " + jpegSnap(j));
         };
     };
-    if (family == 1)
+    if (family == 2)
     for (int k = 0; k < 2; ++k)
             script(c, {"restart kind=" + num(k)}, {},
                "read_restart_marker " + num(k), restartScript(k));
@@ -3659,7 +3692,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 " " + jpegSnap(j));
         };
     };
-    if (family == 1)
+    if (family == 3)
     for (int k = 0; k < 4; ++k)
             script(c, {"consume kind=" + num(k),
                    "marker.read_markers"},
@@ -3745,10 +3778,11 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             }
         };
     };
-    if (family == 2)
-    for (int k = 0; k < 3; ++k)
-            script(c, {"comp kind=" + num(k), "RsGrabScreen("}, {},
-               "JPegCompress* " + num(k), compScript(k));
+    if (family >= 4 && family <= 6)
+            script(c, {"comp kind=" + num(family - 4),
+                       "RsGrabScreen("}, {},
+               "JPegCompress* " + num(family - 4),
+               compScript(family - 4));
     auto vramScript = [&](int kind) {
         return [&, kind](int side) {
             Fab fab{side};
@@ -3776,24 +3810,36 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 hashBytes((unsigned char*)scanline.p[side], 0xA00));
         };
     };
-    if (family == 3)
-    for (int k = 0; k < 2; ++k)
-            script(c, {"vram kind=" + num(k)}, {},
-               "JPegDecompressToVramFromBuffer " + num(k),
-               vramScript(k));
+    if (family >= 7)
+            script(c, {"vram kind=" + num(family - 7)}, {},
+               "JPegDecompressToVramFromBuffer " +
+                   num(family - 7),
+               vramScript(family - 7));
 }
 
 } // namespace batch5lib
 
-DT_TEST(batch5, case_batch5_gz, "check_header", "destroy") {
-    batch5lib::case_batch5_gz(c);
+// Batch64: split per-simbol; case gabungan lama
+// dipensiunkan agar satu simbol gagal tidak memveto
+// simbol lain yang sudah cocok (veto apply_verified).
+DT_TEST(batch5, case_batch5_gz_chk, "check_header") {
+    batch5lib::case_batch5_gz(c, 0);
+}
+DT_TEST(batch5, case_batch5_gz_des, "destroy") {
+    batch5lib::case_batch5_gz(c, 1);
 }
 DT_TEST(batch5, case_batch5_decode, "decode_the_frame") {
     batch5lib::case_batch5_decode(c);
 }
-DT_TEST(batch5, case_batch5_alc, "alc_cleanup", "alc_deinit",
-        "ReleaseContext", "VerifyContext") {
-    batch5lib::case_batch5_alc(c);
+DT_TEST(batch5, case_batch5_alc_clean, "alc_cleanup") {
+    batch5lib::case_batch5_alc(c, 0);
+}
+DT_TEST(batch5, case_batch5_alc_deinit, "alc_deinit") {
+    batch5lib::case_batch5_alc(c, 1);
+}
+DT_TEST(batch5, case_batch5_alc_ctx, "ReleaseContext",
+        "VerifyContext") {
+    batch5lib::case_batch5_alc(c, 2);
 }
 DT_TEST(batch5, case_batch5_echo0, "EchoUpdate") {
     batch5lib::case_batch5_echo(c, 0);
@@ -3804,6 +3850,9 @@ DT_TEST(batch5, case_batch5_echo1, "EchoUpdate") {
 DT_TEST(batch5, case_batch5_echo2, "EchoUpdate") {
     batch5lib::case_batch5_echo(c, 2);
 }
+DT_TEST(batch5, case_batch5_echo3, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 3);
+}
 DT_TEST(batch5, case_batch5_backend, "alc_audiotrack_deinit",
         "SetRTPriority", "MOB_ConfigValueStr_KeyStr",
         "null_start_playback") {
@@ -3813,20 +3862,29 @@ DT_TEST(batch5, case_batch5_opensl, "opensl_open_playback",
         "opensl_reset_playback", "opensl_start_playback") {
     batch5lib::case_batch5_opensl(c);
 }
-DT_TEST(batch5, case_batch5_osnv, "_Z13OS_DebugBreakv",
+DT_TEST(batch5, case_batch5_osnv_egl,
         "_Z21NVEventEGLMakeCurrentv",
         "_Z23NVEventEGLUnmakeCurrentv",
         "_Z21NVEventEGLSwapBuffersv", "_Z14NVEventEGLInitv",
-        "_Z21NVEventGetOrientationv",
+        "_Z21NVEventGetOrientationv") {
+    batch5lib::case_batch5_osnv(c, 0);
+}
+DT_TEST(batch5, case_batch5_osnv_misc,
         "_Z25NVEventReleaseTextureDataPvPh",
         "_Z17android_sigactioniP7siginfoPv", "_Z9NvAPKSizePv",
         "_Z10NvAPKClosePv", "_ZL16TexelToColor8888Pv",
         "Java_com_wardrumstudios_utils_WarMedia_NativeNotifyNetworkChange") {
-    batch5lib::case_batch5_osnv(c);
+    batch5lib::case_batch5_osnv(c, 1);
 }
-DT_TEST(batch5, case_batch5_system, "_Z20AND_SystemInitializev",
+DT_TEST(batch5, case_batch5_osnv_dbg, "_Z13OS_DebugBreakv") {
+    batch5lib::case_batch5_osnv(c, 2);
+}
+DT_TEST(batch5, case_batch5_caps,
         "_Z23nvGetSystemCapabilitiesP10_NvSysCapsb") {
-    batch5lib::case_batch5_system(c);
+    batch5lib::case_batch5_system(c, 0);
+}
+DT_TEST(batch5, case_batch5_and, "_Z20AND_SystemInitializev") {
+    batch5lib::case_batch5_system(c, 1);
 }
 DT_TEST(batch5, case_batch5_menu, "_ZN10MenuScreen6OnBackEv",
         "_ZN10FlowScreen6OnBackEv") {
@@ -3836,20 +3894,36 @@ DT_TEST(batch5, case_batch5_jpeg_huff,
         "_ZL23start_pass_huff_decoderP22jpeg_decompress_struct") {
     batch5lib::case_batch5_jpeg(c, 0);
 }
-DT_TEST(batch5, case_batch5_jpeg_markers,
-        "_ZL15consume_markersP22jpeg_decompress_struct",
-        "_ZL12read_markersP22jpeg_decompress_struct",
-        "_ZL19read_restart_markerP22jpeg_decompress_struct") {
+DT_TEST(batch5, case_batch5_jpeg_read,
+        "_ZL12read_markersP22jpeg_decompress_struct") {
     batch5lib::case_batch5_jpeg(c, 1);
 }
-DT_TEST(batch5, case_batch5_jpeg_comp,
-        "_Z26JPegCompressScreenToBufferP8RwCameraPPcPj",
-        "_Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr",
-        "_Z15HDSkipInputDataP22jpeg_decompress_structl",
-        "_Z24JPegCompressScreenToFileP8RwCameraPKc") {
+DT_TEST(batch5, case_batch5_jpeg_restart,
+        "_ZL19read_restart_markerP22jpeg_decompress_struct") {
     batch5lib::case_batch5_jpeg(c, 2);
 }
-DT_TEST(batch5, case_batch5_jpeg_vram,
-        "_Z30JPegDecompressToVramFromBufferP8RwRasterPPc") {
+DT_TEST(batch5, case_batch5_jpeg_consume,
+        "_ZL15consume_markersP22jpeg_decompress_struct") {
     batch5lib::case_batch5_jpeg(c, 3);
+}
+DT_TEST(batch5, case_batch5_jpeg_comp0,
+        "_Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr") {
+    batch5lib::case_batch5_jpeg(c, 4);
+}
+DT_TEST(batch5, case_batch5_jpeg_comp1,
+        "_Z26JPegCompressScreenToBufferP8RwCameraPPcPj") {
+    batch5lib::case_batch5_jpeg(c, 5);
+}
+DT_TEST(batch5, case_batch5_jpeg_comp2,
+        "_Z24JPegCompressScreenToFileP8RwCameraPKc",
+        "_Z15HDSkipInputDataP22jpeg_decompress_structl") {
+    batch5lib::case_batch5_jpeg(c, 6);
+}
+DT_TEST(batch5, case_batch5_jpeg_vram0,
+        "_Z30JPegDecompressToVramFromBufferP8RwRasterPPc") {
+    batch5lib::case_batch5_jpeg(c, 7);
+}
+DT_TEST(batch5, case_batch5_jpeg_vram1,
+        "_Z30JPegDecompressToVramFromBufferP8RwRasterPPc") {
+    batch5lib::case_batch5_jpeg(c, 8);
 }

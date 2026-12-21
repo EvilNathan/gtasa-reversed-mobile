@@ -19,8 +19,9 @@
 // GetCurrentlyInUse, ... AESoundManager.h:120-275) have no
 // out-of-line symbol in the locked build (inlined at call
 // sites), so they are not declared here. The default ctor
-// (AESoundManager.h:93) also has no symbol; it is defaulted
-// inline. Note the repo CVector zero-initialises its members,
+// (AESoundManager.h:93) also has no symbol; it is inlined and
+// zeroes m_pPhysicalEntity only (see the ctor below). Note
+// the repo CVector zero-initialises its members,
 // so a default-constructed CAESound has zeroed positions where
 // the original leaves them uninitialised (deviation, inherited
 // from Core/Vector.h; BELUM TERBUKTI whether any caller reads
@@ -60,7 +61,14 @@ class CEntity;
 
 class CAESound {
 public:
-    CAESound() = default; // AESoundManager.h:93, no symbol
+    // AESoundManager.h:93, no symbol; inlined in the original
+    // and NOT trivial (TERAMATI disasm batch64): it zeroes
+    // m_pPhysicalEntity (+0x10) only -- StartVehicleEngineSound
+    // 0x491964 / PlayReverseSound 0x491A64 `str xzr,[sp,#0x10]`
+    // on the stack scratch at entry. A trivial/defaulted ctor
+    // left stack garbage there and ~CAESound dereferenced it
+    // on non-Initialise paths (device crash batch62+63).
+    CAESound() : m_pPhysicalEntity(nullptr) {}
     CAESound(int16 bankSlot, int16 sound, CAEAudioEntity* audioEntity,
              CVector position, float volume, float rollOff,
              float frequency, float doppler, uint8 frameDelay,

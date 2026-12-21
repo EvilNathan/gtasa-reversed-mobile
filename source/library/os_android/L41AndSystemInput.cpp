@@ -346,7 +346,12 @@ void AND_SystemInitialize() {
         flag325 = caps.flag325; flag326 = caps.flag326;
         flag327 = caps.flag327;
     } else {
-        _NvSysCaps caps{};
+        // Batch64 TERAMATI: caps stack orig tak
+        // terinisialisasi (0x31f61c sp+0x18 langsung);
+        // caps{} rev menambah memset 812 ekstra sebelum
+        // memset di nvGetSystemCapabilities (firstFail
+        // system @1 orig eglGetDisplay rev memset).
+        _NvSysCaps caps;
         nvGetSystemCapabilities(&caps, true);
         flag325 = caps.bytes[0x325]; flag326 = caps.bytes[0x326];
         flag327 = caps.bytes[0x327];

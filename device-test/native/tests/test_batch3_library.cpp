@@ -2091,7 +2091,7 @@ void imageSnap(unsigned char* image) {
         " msg=" + strTag((const char*)image + 0x24));
 }
 
-void case_batch3_png(dt::Ctx& c) {
+void case_batch3_png(dt::Ctx& c, int family) {
     void *oDirect, *rDirect, *oCmap, *rCmap, *oCmapped,
         *rCmapped, *oAndMap, *rAndMap, *oComp, *rComp, *oBg,
         *rBg;
@@ -2342,6 +2342,7 @@ void case_batch3_png(dt::Ctx& c) {
     // orig-nya (direct1 w4 malloc50 = panjang IDAT
     // persis; kind7 w8 IDAT86, kind8 gray IDAT26).
     // Urutan skrip saja, jumlah check sama.
+    if (family == 0)
     for (int k : {7, 8, 0, 1, 2, 3, 4, 5, 6})
         script(c, {"direct kind=" + num(k)}, {},
                "png direct " + num(k), directScript(k));
@@ -2397,6 +2398,7 @@ void case_batch3_png(dt::Ctx& c) {
             freeFn[side](x.image);
         };
     };
+    if (family == 1)
     for (int k = 0; k < 6; ++k)
         script(c, {"colormap kind=" + num(k)}, {},
                "png colormap " + num(k), cmapScript(k));
@@ -2529,6 +2531,7 @@ void case_batch3_png(dt::Ctx& c) {
             freeFn[side](x.image);
         };
     };
+    if (family == 2)
     for (int k = 0; k < 6; ++k)
         script(c, {"colormapped kind=" + num(k)}, {},
                "png colormapped " + num(k), cmappedScript(k));
@@ -2614,9 +2617,14 @@ void case_batch3_png(dt::Ctx& c) {
             freeFn[side](x.image);
         };
     };
-    for (int k = 0; k < 7; ++k)
+    // Batch64 split row: and_map 0-2, composite 3,
+    // background 4-6.
+    for (int k = 0; k < 7; ++k) {
+        int fam = k <= 2 ? 3 : k == 3 ? 4 : 5;
+        if (family != fam) continue;
         script(c, {"row kind=" + num(k)}, {},
                "png row " + num(k), rowScript(k));
+    }
 }
 
 // ---------------------------------------------------------- mpg123
@@ -4598,10 +4606,19 @@ void case_batch3_android(dt::Ctx& c) {
 
 } // namespace batch3lib
 
-DT_TEST(batch3, case_batch3_png,
-        "png_image_read_direct", "png_image_read_colormap",
-        "png_image_read_colormapped", "png_image_read_and_map",
-        "png_image_read_composite", "png_image_read_background") { batch3lib::case_batch3_png(c); }
+// Batch64: split per-simbol, pensiun veto gabungan png.
+DT_TEST(batch3, case_batch3_png_direct,
+        "png_image_read_direct") { batch3lib::case_batch3_png(c, 0); }
+DT_TEST(batch3, case_batch3_png_colormap,
+        "png_image_read_colormap") { batch3lib::case_batch3_png(c, 1); }
+DT_TEST(batch3, case_batch3_png_colormapped,
+        "png_image_read_colormapped") { batch3lib::case_batch3_png(c, 2); }
+DT_TEST(batch3, case_batch3_png_andmap,
+        "png_image_read_and_map") { batch3lib::case_batch3_png(c, 3); }
+DT_TEST(batch3, case_batch3_png_composite,
+        "png_image_read_composite") { batch3lib::case_batch3_png(c, 4); }
+DT_TEST(batch3, case_batch3_png_background,
+        "png_image_read_background") { batch3lib::case_batch3_png(c, 5); }
 DT_TEST(batch3, case_batch3_mpg123,
         "INT123_init_layer3", "INT123_read_frame",
         "get_next_frame", "INT123_do_layer1", "INT123_do_layer2",

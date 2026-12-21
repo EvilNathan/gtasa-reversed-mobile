@@ -62,11 +62,20 @@ class CAEAudioEntity;
 // CAESound (Audio/AESoundManager.h:86, size 0x80). Not reversed
 // yet (37 ledger symbols); layout-true declaration with only
 // the methods this class calls. No default-ctor symbol exists
-// in the original (ScratchSound is trivially constructed), so
-// the default ctor is defaulted inline.
+// in the original, but the inlined default ctor is NOT trivial
+// (TERAMATI disasm batch64): StartVehicleEngineSound 0x491964,
+// PlayReverseSound 0x491A64 and PlaySkidSound 0x4898A8 all
+// store xzr into the stack scratch's m_pPhysicalEntity (+0x10)
+// unconditionally at entry, before any branch. Everything else
+// (positions included) is left uninitialised. Modelling the
+// ctor as trivial left that field as stack garbage in rev, and
+// ~CAESound (0x483524: CleanUpOldReference on a non-null
+// m_pPhysicalEntity) crashed on paths that never Initialise
+// the scratch (StartVehicleEngineSound early-return /
+// already-playing; device crash batch62+63).
 class CAESound {
 public:
-    CAESound() {} // trivial in original; positions uninitialised
+    CAESound() : m_pPhysicalEntity(nullptr) {}
     CAESound(int16 bankSlot, int16 sound, CAEAudioEntity* audioEntity,
              CVector position, float volume, float rollOff,
              float frequency, float doppler, uint8 frameDelay,

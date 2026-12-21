@@ -1,3 +1,45 @@
+// Batch64 hud frontier (HEAD acce3f9, verified
+// 15,890; batch63 hud_wave15: 1,635 case = 1,194
+// pass / 12 fail / 429 crash, 656 simbol; e596
+// _ar/_as pass tetap sesudah pensiun veto 23,
+// e401 _at FAIL bukan crash lagi -- checks 29,
+// failures 2, firstFail "mode23 sinks GOT").
+// TERAMATI: mode-25 bekerja, badan OnSocialClub
+// kedua sisi jalan sampai selesai tanpa crash dan
+// tanpa diff log/memori (2 failure itu persis cek
+// install lama): installMode23/24 masih mem-patch
+// EnterSocialCLub sisi rev sebagai
+// rev__Z15EnterSocialCLubv yang mustahil ada (UND,
+// nama polos; akar batch63) lalu c.check bits
+// penuh -- cek itu mustahil pass, dan di _ar/_as
+// tertutup crash badan. Mode-25 sendiri tidak
+// jadi firstFail dan tidak ada failure ketiga,
+// jadi patch nama polos + badan cocok.
+// Fix batch64 (adapter saja, source tidak diubah):
+// patchBoth mode-23/24 dapat fallback nama polos
+// sisi rev khusus EnterSocialCLub (pola
+// SigningOutfromApp), jadi cek bits kedua mode
+// kini jujur dan _ar/_as/_at diharapkan pass.
+// Mode-26 (_au, runCase mode 26) 1 case e401:
+// installMode26 mem-patch ulang keempat sink +
+// data-GOT SigningOutfromApp kedua sisi dengan
+// nama yang benar (EnterSocialCLub polos kedua
+// sisi, tiga sink lain rev_ di sisi rev) ke fake
+// marker mode-24, satu c.check bits==0x3FF +
+// marker mode26_patch<bits>/mode26_pre<o|r><iter>
+// -- klaim pass bertumpu mode terbaru yang
+// membuktikan semua patch mendarat. Tidak ada
+// pensiun veto: e401 belum pernah pass (satu-
+// satunya simbol reversed HUD; 655 lain verified,
+// cek ledger x jsonl), 23 varian crash lama
+// (50_1/50_1_v/50_0_v_w + e401_x.._aq) tetap veto
+// sampai _au pass, pensiun batch berikut (pola
+// batch sebelumnya). Case 1,635 -> 1,636 (+1).
+// Plafon klaim batch64 +0 (veto e401 masih ada);
+// pass _au membuka pensiun 23 -> +1 batch65.
+// Bukan klaim verified: kenaikan hanya rerun A/B
+// perangkat. Rincian: proposals/batch64/hud.md.
+//
 // Batch63 hud frontier (HEAD 88871f5, verified
 // 15,864; batch62 hud_wave15: 1,657 case = 1,194
 // pass / 16 fail / 447 crash, 656 simbol; _as:
@@ -6139,7 +6181,15 @@ struct Guards {
     void installMode23(dt::Ctx& c, const char* sym) {
         if (mode23Installed) return;
         mode23Installed = true;
-        auto patchBoth = [&](const char* name, void* fn) {
+        // plainFallback (batch64): UND imports keep
+        // their plain name in the rev DSO (only
+        // defined symbols get the rev_ prefix), so
+        // EnterSocialCLub must fall back to the plain
+        // name on the rev side; without it this
+        // installer's bits check can never pass
+        // (batch63 _at failures=2, firstFail here).
+        auto patchBoth = [&](const char* name, void* fn,
+                             bool plainFallback = false) {
             bool okO = patchGot(
                 reinterpret_cast<void*>(initPerFrameFn[0]),
                 name, fn);
@@ -6149,6 +6199,11 @@ struct Guards {
             bool okR = patchGot(
                 reinterpret_cast<void*>(initPerFrameFn[1]),
                 revName, fn);
+            if (!okR && plainFallback)
+                okR = patchGot(
+                    reinterpret_cast<void*>(
+                        initPerFrameFn[1]),
+                    name, fn);
             return (okO ? 1 : 0) | (okR ? 2 : 0);
         };
         if (sym && std::strstr(sym, "FlowScreen")) {
@@ -6182,7 +6237,8 @@ struct Guards {
             bits |= patchBoth(
                 "_Z15EnterSocialCLubv",
                 reinterpret_cast<void*>(
-                    &fakeEnterSocialClub)) << 6;
+                    &fakeEnterSocialClub),
+                true) << 6;
             static unsigned char signingOut23 = 0;
             bool okO = patchDataGot(
                 reinterpret_cast<void*>(initPerFrameFn[0]),
@@ -6252,7 +6308,9 @@ struct Guards {
         if (sandboxOk)
             std::snprintf(markerDir24, sizeof markerDir24,
                           "%s", sandboxDir[0]);
-        auto patchBoth = [&](const char* name, void* fn) {
+        // plainFallback: see installMode23 (batch64).
+        auto patchBoth = [&](const char* name, void* fn,
+                             bool plainFallback = false) {
             bool okO = patchGot(
                 reinterpret_cast<void*>(initPerFrameFn[0]),
                 name, fn);
@@ -6262,6 +6320,11 @@ struct Guards {
             bool okR = patchGot(
                 reinterpret_cast<void*>(initPerFrameFn[1]),
                 revName, fn);
+            if (!okR && plainFallback)
+                okR = patchGot(
+                    reinterpret_cast<void*>(
+                        initPerFrameFn[1]),
+                    name, fn);
             return (okO ? 1 : 0) | (okR ? 2 : 0);
         };
         int bits = 0;
@@ -6280,7 +6343,8 @@ struct Guards {
         bits |= patchBoth(
             "_Z15EnterSocialCLubv",
             reinterpret_cast<void*>(
-                &fakeEnterSocialClub24)) << 6;
+                &fakeEnterSocialClub24),
+            true) << 6;
         c.check(bits == 0xFF, "mode24 sinks GOT");
         if (sandboxOk) {
             char path[1024];
@@ -6382,6 +6446,96 @@ struct Guards {
         char path[1024];
         std::snprintf(path, sizeof path,
                       "%s/mode25_pre%c%d", sandboxDir[0],
+                      origSide ? 'o' : 'r', iter);
+        writeWholeFile(path, "x", 1);
+    }
+    // ---- Mode-26 (_au) frontier (batch64 header) ----
+    // Batch63 _at: body ran to completion both sides
+    // (fail, not crash; failures=2 = the mode23/24
+    // bits checks that demanded the impossible
+    // rev__Z15EnterSocialCLubv patch, now fixed with
+    // the plain-name fallback in those installers).
+    // Mode-26 is the claim variant: one installer
+    // re-patches all four sinks + the
+    // SigningOutfromApp data GOT on both sides with
+    // the correct names (EnterSocialCLub plain on
+    // both sides -- UND import; the three defined
+    // sinks rev_-prefixed on the rev side) to the
+    // mode-24 marker fakes, one checked bits==0x3FF
+    // plus sandbox markers, so a pass proves every
+    // patch landed and both bodies then matched.
+    bool mode26Installed = false;
+    void installMode26(dt::Ctx& c, const char* sym) {
+        if (mode26Installed) return;
+        mode26Installed = true;
+        if (!sym || !std::strstr(sym, "OnSocialClub"))
+            return;
+        if (sandboxOk)
+            std::snprintf(markerDir24, sizeof markerDir24,
+                          "%s", sandboxDir[0]);
+        auto patchSink = [&](const char* name, void* fn,
+                             bool plainRev) {
+            bool okO = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[0]),
+                name, fn);
+            char revName[192];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", name);
+            bool okR = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[1]),
+                plainRev ? name : revName, fn);
+            return (okO ? 1 : 0) | (okR ? 2 : 0);
+        };
+        int bits = 0;
+        bits |= patchSink(
+            "_Z11AddMenuStat8MenuStati",
+            reinterpret_cast<void*>(
+                &fakeAddMenuStat24), false) << 0;
+        bits |= patchSink(
+            "_Z16SetAndroidPausedi",
+            reinterpret_cast<void*>(
+                &fakeSetAndroidPaused24), false) << 2;
+        bits |= patchSink(
+            "_Z18IsSCCloudAvailablev",
+            reinterpret_cast<void*>(
+                &fakeIsSCCloud24), false) << 4;
+        bits |= patchSink(
+            "_Z15EnterSocialCLubv",
+            reinterpret_cast<void*>(
+                &fakeEnterSocialClub24), true) << 6;
+        static unsigned char signingOut26 = 0;
+        if (patchDataGot(reinterpret_cast<void*>(
+                             initPerFrameFn[0]),
+                         "SigningOutfromApp",
+                         &signingOut26))
+            bits |= 1 << 8;
+        bool okR = patchDataGot(
+            reinterpret_cast<void*>(initPerFrameFn[1]),
+            "SigningOutfromApp", &signingOut26);
+        if (!okR)
+            okR = patchDataGot(
+                reinterpret_cast<void*>(
+                    initPerFrameFn[1]),
+                "rev_SigningOutfromApp", &signingOut26);
+        if (okR) bits |= 1 << 9;
+        c.check(bits == 0x3FF, "mode26 sinks GOT");
+        if (sandboxOk) {
+            char path[1024];
+            std::snprintf(path, sizeof path,
+                          "%s/mode26_patch%03x",
+                          sandboxDir[0], bits);
+            writeWholeFile(path, "x", 1);
+        }
+    }
+    void seedVariant26(bool origSide, unsigned char* aux,
+                       const char* sym, int iter) {
+        (void)aux;
+        if (!sandboxOk || !sym ||
+            !std::strstr(sym, "OnSocialClub"))
+            return;
+        char path[1024];
+        std::snprintf(path, sizeof path,
+                      "%s/mode26_pre%c%d", sandboxDir[0],
                       origSide ? 'o' : 'r', iter);
         writeWholeFile(path, "x", 1);
     }
@@ -6528,6 +6682,8 @@ struct Guards {
             seedVariant24(origSide, s.auxBuf, sym, iter);
         if (mode >= 25)
             seedVariant25(origSide, s.auxBuf, sym, iter);
+        if (mode >= 26)
+            seedVariant26(origSide, s.auxBuf, sym, iter);
     }
 };
 
@@ -6630,6 +6786,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 23) g.installMode23(c, e.sym);
     if (mode >= 24) g.installMode24(c, e.sym);
     if (mode >= 25) g.installMode25(c, e.sym);
+    if (mode >= 26) g.installMode26(c, e.sym);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -18654,4 +18811,9 @@ DT_TEST(hud_wave15, hud_w15_e596_as,
 DT_TEST(hud_wave15, hud_w15_e401_at,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 25);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_au,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 26);
 }

@@ -130,12 +130,16 @@ void SurfaceInfos_c::LoadSurfaceInfos() {
             info.tyreGrip = static_cast<int8>(tyreGrip * 10.0f);
             info.wetMult = static_cast<int8>(wetMult * 100.0f);
 
-            // SANDY/MUDDY swapped vs eSkidmarkType (see header).
+            // Loader stores the eSkidmarkType values directly
+            // (batch64: A/B batch63 init GRASS_SHORT_LUSH MUDDY
+            // entry byte+2 orig 0x2B = adhesion 3 | skid 1<<3 |
+            // friction 1<<5, rev lama 0x33 skid 2; klaim lama
+            // "SANDY=1/MUDDY=2 swapped" terbukti keliru).
             if (!std::strcmp(skidmark, "DEFAULT"))
                 info.skidmarkType = 0;
-            else if (!std::strcmp(skidmark, "SANDY"))
-                info.skidmarkType = 1;
             else if (!std::strcmp(skidmark, "MUDDY"))
+                info.skidmarkType = 1;
+            else if (!std::strcmp(skidmark, "SANDY"))
                 info.skidmarkType = 2;
 
             if (!std::strcmp(friction, "NONE"))

@@ -1051,3 +1051,35 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch63/.
 Frontier batch64: hud crash 429, vehicle crash 73, platform
 crash 52, animation crash 23, renderware fail 22/crash 22,
 save crash 5/fail 7, library 410.
+
+## 2026-12-22 batch64 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud mode-26 e401 plain-name fallback (1198/1636, crash 427;
+e401 _ar/_as/_at/_au pass, pensiun 23 veto batch65 membuka +1),
+vehicle mode-21 _ap + Heli SearchLightCone clip-z/CrossProduct
+b×a + ms_pArrayBase mangling (525/604, crash 74), platform mode-7
+_ab pool/assoc/anchor seed (317/375, crash 58), save mode-7 _ab
+poison/WAIT/clump sentinel (353/358, crash 3 fail 2), animation
+_rwStreamModuleOpen _Z19_ + clothes desc (624/639, crash 11),
+renderware GOT libc RealLibc + extent PT_LOAD + fault guard +
+RtBmp bfSize (18/51, fail 22 crash 9), library split per-simbol
+dsp/png/batch5 + check_header rc + decode_the_frame verbose +
+AND_SystemInitialize caps (batch2 13/32, batch3 17/58, batch4
+23/34, batch5 12/27), coremath CStore pad + SurfaceInfos
+skidmark + wave55 mirror rev sync (batch2_coremath 9/10,
+batch3_coremath 6/8, wave55 9/13), audio CAESound ctor nolkan
+m_pPhysicalEntity (301/301 tuntas), dorman pensiun 3 veto wave25
+outright + chat m_pTaskEventResponse + fire mangling 27
+(events 77/77, models 23/23 tuntas). Ped 493/493, wave15 503/503
+tetap tuntas. APK cases=14643 signer 4027eaca, install
+terverifikasi lastUpdateTime 2026-12-22 07:34:41, rerun SM-A5560
+31 grup (hud jsonl disanitasi utf-8). Apply veto 31 file:
+raised=89, verified 15.890 -> 15.979/18.265 (87,49%); game
+14.261, library 1.718. Vetoed 6.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch64/.
+Frontier batch65: hud crash 427 (pensiun veto e401 +1), vehicle
+crash 74, platform crash 58, animation crash 11, renderware
+fail 22/crash 9, save crash 3/fail 2, library 390.

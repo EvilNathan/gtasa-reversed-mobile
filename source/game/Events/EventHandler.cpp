@@ -779,10 +779,14 @@ void CEventHandler::ComputeChatPartnerResponse(CEvent* event, CTask*,
     if (!event)
         return;
     void* partner = At<void*>(event, 0x10);
-    if (!partner)
+    // Orig 0x456078/0x456090: partner null dan task chat yang
+    // sudah ada sama-sama mengosongkan m_pTaskEventResponse
+    // (STR xzr,[x19,#0x40] di 0x456094); event null tidak.
+    if (!partner ||
+        CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x4B4)) {
+        m_pTaskEventResponse = nullptr;
         return;
-    if (CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x4B4))
-        return;
+    }
     (void)std::rand(); // result discarded (quirk, TERAMATI)
     void* t = NewTask(0x90);
     Vec3 zero{0.0f, 0.0f, 0.0f};

@@ -2720,6 +2720,12 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
         return;
     c.check(true, "init checkpoint sesudah setupCase");
     using VoidFn = void (*)(void*);
+    // batch64: baris surfinfo dilengkapi 29 int (format
+    // sscanf LoadSurfaceInfos). Baris lama TARMAC 25 int /
+    // GRASS 27 int: sscanf berhenti di token bullet,
+    // sisa lokal (canClimb/bullet) sampah stack beda sisi
+    // (batch63 fabdiff F0+0xa0 canClimb orig 1 rev 0).
+    // Skidmark MUDDY orig=1 juga difix di SurfaceInfos.cpp.
     std::vector<Script> scripts = {
         {"init surface+pedstats #0 SurfaceInfos_c::Init",
          [] {
@@ -2730,9 +2736,9 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                  nullptr,
                  "# surface",
                  "TARMAC ROAD 0.9 1.0 DEFAULT NONE 0 0 0 0 0 0 0 0 "
-                 "0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 SPARKS",
+                 "0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 SPARKS",
                  "GRASS_SHORT_LUSH LOOSE 0.5 0.8 MUDDY SPARKS 1 0 "
-                 "1 0 0 1 0 0 0 0 1 1 2 0 1 0 0 0 0 0 0 0 0 WOOD",
+                 "1 0 0 1 0 0 0 0 1 1 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 WOOD",
                  nullptr,
                  "TARMAC 1 0 0 0 0 0 0 0 0",
                  "GRASS_SHORT_LUSH 0 1 0 0 0 0 0 1 0",
@@ -2761,9 +2767,9 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                  nullptr,
                  "# surface",
                  "TARMAC ROAD 0.9 1.0 DEFAULT NONE 0 0 0 0 0 0 0 0 "
-                 "0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 SPARKS",
+                 "0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 SPARKS",
                  "GRASS_SHORT_LUSH LOOSE 0.5 0.8 MUDDY SPARKS 1 0 "
-                 "1 0 0 1 0 0 0 0 1 1 2 0 1 0 0 0 0 0 0 0 0 WOOD",
+                 "1 0 0 1 0 0 0 0 1 1 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 WOOD",
                  nullptr,
                  "TARMAC 1 0 0 0 0 0 0 0 0",
                  "GRASS_SHORT_LUSH 0 1 0 0 0 0 0 1 0",

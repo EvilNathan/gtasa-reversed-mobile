@@ -696,18 +696,27 @@ int check_header(GzStream* s) {
     // z_err = (avail_in == 0); method/flags rusak -> -3;
     // akhir z_err = z_eof ? -3 : 0. transparent tidak
     // dinolkan di jalur sukses (tidak ada store orig).
-    // Batch63 TERAMATI: fungsi orig efektif void; w0 sisa
-    // = avail_in sesudah byte terakhir terbaca (bukan
-    // z_err), dan caller mengabaikannya. Mismatch:
-    // avail SEBELUM rewind. FHCRC: byte kedua menyimpan
+    // Batch63/64 TERAMATI: fungsi orig efektif void; w0
+    // sisa bukan z_err dan caller mengabaikannya.
+    // Mismatch: w0 = avail_in SEBELUM byte mismatch
+    // dikonsumsi (0x2b0c84 ldr w0,avail; get_byte inline
+    // menyimpan avail-1 tanpa mengubah w0; exit mismatch
+    // 0x2b0d24 tidak menyentuh w0) -- batch63 rerun kind2
+    // plain-data orig rc10 rev9 membuktikan model lama
+    // (avail sesudah konsumsi, sebelum rewind) salah.
+    // EOF mismatch: w0 = hasil ferror (0 di fixture).
+    // FHCRC: byte kedua menyimpan
     // avail-1 tanpa mengurangi w0 (0x2b11ac), jadi return
     // = avail tersimpan + 1. Sudut EOF+ferror (w0 = hasil
     // ferror) BELUM TERBUKTI di fixture (ferror=0).
     static constexpr int kGzMagic[2] = {0x1f, 0x8b};
     for (int len = 0; len < 2; ++len) {
+        int availBefore = int(s->stream.avail_in);
         int c = gz_get_byte(s);
         if (c != kGzMagic[len]) {
-            int avail = int(s->stream.avail_in);
+            // EOF: w0 orig = hasil ferror; fixture ferror=0
+            // dan availBefore=0 pada jalur EOF itu.
+            int avail = c == EOF ? 0 : availBefore;
             if (len != 0) {
                 ++s->stream.avail_in;
                 --s->stream.next_in;

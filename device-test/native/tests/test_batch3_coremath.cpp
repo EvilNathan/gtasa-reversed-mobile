@@ -2645,9 +2645,54 @@ struct GotPatch {
         ok = false;
     }
 };
+// batch64: entry-hook pola wave55 untuk sink tanpa slot GOT
+// rev yang badan aslinya menulis pointer literal DSO ke fab
+// (AddRemap: m_remaps[index]=name, alamat literal beda
+// orig/rev -> fabdiff asing; batch63 loaders setupcommon
+// F5+0x6a8). Hook kedua sisi ke perekam sink yang sama:
+// log nama remap teramati, tidak ada tulis literal.
+struct EntryHook {
+    void* fn = nullptr;
+    unsigned char saved[16] = {};
+    bool ok = false;
+    bool writeBytes(const unsigned char* bytes) {
+        long ps = sysconf(_SC_PAGESIZE);
+        if (!fn || ps <= 0) return false;
+        uintptr_t page =
+            reinterpret_cast<uintptr_t>(fn) & ~(uintptr_t)(ps - 1);
+        size_t len = (size_t)ps + 16;
+        if (mprotect(reinterpret_cast<void*>(page), len,
+                     PROT_READ | PROT_WRITE) != 0)
+            return false;
+        std::memcpy(fn, bytes, 16);
+        __builtin___clear_cache(static_cast<char*>(fn),
+                                static_cast<char*>(fn) + 16);
+        return mprotect(reinterpret_cast<void*>(page), len,
+                        PROT_READ | PROT_EXEC) == 0;
+    }
+    bool apply(void* target, void* value) {
+        fn = target;
+        if (!fn) return false;
+        std::memcpy(saved, fn, 16);
+        unsigned char bytes[16];
+        uint32_t ldr = 0x58000050u; // ldr x16, #8
+        uint32_t br = 0xD61F0200u;  // br x16
+        std::memcpy(bytes, &ldr, 4);
+        std::memcpy(bytes + 4, &br, 4);
+        std::memcpy(bytes + 8, &value, 8);
+        ok = writeBytes(bytes);
+        return ok;
+    }
+    void restore() {
+        if (ok) writeBytes(saved);
+        ok = false;
+    }
+};
 struct PatchSet {
     std::vector<GotPatch> patches;
+    std::vector<EntryHook> hooks;
     ~PatchSet() {
+        for (auto& h : hooks) h.restore();
         for (auto& p : patches) p.restore();
     }
 };
@@ -2781,6 +2826,26 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
         for (const char* e : kNoRevSlot)
             if (std::strcmp(g_sinks[s].mangled, e) == 0)
                 excluded = true;
+        // batch64: AddRemap di-entry-hook kedua sisi (lihat
+        // EntryHook), bukan badan asli: 36 panggilan remap
+        // SetupCommonData semua ke fab5 yang sama, badan
+        // asli menulis literal name ke m_remaps[4] di
+        // F5+0x6a8 dengan alamat beda per DSO.
+        if (excluded &&
+            !std::strcmp(g_sinks[s].mangled,
+                         "_ZN17CVehicleModelInfo8AddRemapEPKc")) {
+            void* targets[2] = {
+                reinterpret_cast<void*>(base + 0x4606D0),
+                c.revNamedFn(
+                    "rev__ZN17CVehicleModelInfo8AddRemapEPKc")};
+            for (int side = 0; side < 2; ++side) {
+                patches.hooks.emplace_back();
+                if (!patches.hooks.back().apply(targets[side],
+                                                g_recFn[s]))
+                    ok = false;
+            }
+            continue;
+        }
         if (excluded) continue;
         int found[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
@@ -3518,6 +3583,13 @@ DT_TEST(batch3_coremath, batch3_coremath_renderer,
               // (render/visibility sudah lulus).
               virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
               virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+              // batch64: batch63 crash kedua sisi sesudah
+              // VIRT@48(F5,ret=1) = slot6 GetTimeInfo
+              // allVirt(1): ShouldModelBeStreamed (callback
+              // RequestObjectsInFrustum) deref time=1.
+              // Preset null: model tanpa time info, lanjut
+              // ke m_pColModel fab6 ter-seed radius 2.
+              virtPreset(6, {Preset{0, -1, 0, nullptr, 0, {0, 0, 0}}});
               // batch63: batch62 crash kedua sisi
               // last=CALL ScanWorld, want CWorldScan sink
               // hilang. ScanWorld membaca RwCamera dari
@@ -4105,7 +4177,9 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
              callClaimVoid("CVehicleModelInfo::SetupCommonData", f[7], [](void* fn){ reinterpret_cast<V>(fn)(); });
              return std::string("ok");
          },
-         {"CALL CVehicleModelInfo::SetupCommonData"}, {}},
+         // batch64: AddRemap entry-hook (bukan badan asli)
+         {"CALL CVehicleModelInfo::SetupCommonData",
+          "CVehicleModelInfo::AddRemap[sink]"}, {}},
         {"loaders objectdata",
          [seed] {
              seed();

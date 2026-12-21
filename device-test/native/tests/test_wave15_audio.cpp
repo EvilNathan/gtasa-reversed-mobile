@@ -518,36 +518,14 @@ void seedThis(unsigned char* obj, const Entry& e) {
             put<float>(obj, 0xEC, -10.f);  // m_fEventVolume
             put<int16_t>(obj, 0xF0, 1);    // m_DummyEngineBank
             put<int16_t>(obj, 0xF4, 1);    // m_DummySlot
-            if (symHas("23StartVehicleEngineSound")) {
-                // Batch63: this case passed batch60+61 on
-                // the full RequestNewSound path, then
-                // crashed batch62 (signal 11) -- the only
-                // audio15 crash, symbol already verified.
-                // Root BELUM TERBUKTI: the batch62 adapter
-                // changes touching this case are the
-                // 1-byte killLoaderThread seed (was 8 B;
-                // rev BSS neighbours linker-ordered) and
-                // rev-lib layout shifts from other slices;
-                // either can expose an uninitialised/live
-                // read in the full path (scratch CAESound
-                // fields Initialise leaves untouched,
-                // SetPosition -> TheCamera, manager/
-                // hardware globals). The sibling Play*
-                // _w cases still exercise that same
-                // Initialise+RequestNewSound path and
-                // passed batch62, so seed the already-
-                // playing branch here instead:
-                // m_EngineSounds[0..2].SoundPtr (0xF8 +
-                // i*0x10 + 0x08, header TERAMATI) at the
-                // arena CAESound, so each tuple only
-                // writes m_RelativeFrequency/
-                // m_EmittedVolume. Bounded-domain
-                // narrowing of an already-verified
-                // symbol, not new coverage.
-                for (int i = 0; i < 3; ++i)
-                    put<void*>(obj, 0xF8 + i * 0x10 + 0x08,
-                               a + 0x2000);
-            }
+            // Batch64: StartVehicleEngineSound runs the
+            // full path again (SoundPtr null). The batch63
+            // already-playing seed is retired: the crash
+            // root was the rev CAESound default ctor not
+            // zeroing m_pPhysicalEntity (orig str xzr at
+            // 0x491964), so ~CAESound dereferenced stack
+            // garbage on the early-return/already-playing
+            // paths. Fixed in the CAESound headers.
         }
     }
     switch (e.preset) {

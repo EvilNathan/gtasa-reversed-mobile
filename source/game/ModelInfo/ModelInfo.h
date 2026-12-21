@@ -56,11 +56,16 @@ using Bool8 = uint8;
 // CStore<T, N> (Templates/Store.h in the original; layout
 // TERAMATI from every Add*Model/ShutDown loop: int32 count at
 // +0x00, elements at +0x08). Only the layout is reproduced; the
-// original's inline helpers are not needed here.
+// original's inline helpers are not needed here. The pad is
+// explicit (batch64): without it a T with alignment 4 (e.g.
+// C2dEffect) puts m_items at +0x04, but the original store
+// always starts elements at +0x08 (A/B batch63 loaders
+// Load2dEffect: orig effect store+4104 vs rev store+4100).
 template <typename T, int N>
 class CStore {
 public:
     int32 m_count; // 0x00
+    int32 m_pad04; // 0x04
     T m_items[N];  // 0x08
 };
 
@@ -91,6 +96,11 @@ VALIDATE_SIZE(C2dEffect, 0x40);
 VALIDATE_OFFSET(C2dEffect, m_posn, 0x0);
 VALIDATE_OFFSET(C2dEffect, m_type, 0xC);
 VALIDATE_OFFSET(C2dEffect, attr, 0x10);
+// batch64: elemen store 2d-effect mulai +0x08 walau
+// alignment C2dEffect 4 (pad eksplisit di CStore).
+using C2dEffectStore = CStore<C2dEffect, 100>;
+VALIDATE_OFFSET(C2dEffectStore, m_items, 0x8);
+VALIDATE_SIZE(C2dEffectStore, 0x1908);
 
 
 

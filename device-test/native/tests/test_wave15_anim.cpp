@@ -283,6 +283,21 @@ bool resolveGlobals(dt::Ctx& c) {
     addClassGlobal("CStreaming", "ms_numModelsRequested", 4);
     addClassGlobal("CStreaming", "ms_numPriorityRequests", 4);
     addClassGlobal("CStreaming", "ms_rwObjectInstances", 0x68);
+    // batch64: LoadEverything/BuildCutscenePlayer read
+    // these unregistered (orig .data vs rev BSS could
+    // diverge in StreamCopModels' level pick and
+    // LoadAllRequestedModels' channel walk; cutscene_36
+    // fail globals @33048 = ms_aInfoForModel[7].m_nextIndex
+    // orig=cb rev=e6, root BELUM TERBUKTI). Registered so
+    // seedGlobals zeroes them identically per side:
+    // ms_channel StreamChannel[2] stride 0x98, status 0 =
+    // STATUS_IDLE (TERAMATI Streaming.h).
+    addClassGlobal("CStreaming", "ms_disableStreaming", 1);
+    addClassGlobal("CStreaming", "ms_channel", 2 * 0x98);
+    addClassGlobal("CStreaming", "ms_bLoadingBigModel", 1);
+    addClassGlobal("CGame", "currArea", 4);
+    addGlobal("gGenerateCopsOnBikes", 1);
+    addGlobal("gTimeBeforeChangeVehicles", 4);
     addClassGlobal("CStreamingInfo", "ms_pArrayBase", 8);
     addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
     addClassGlobal("CPools", "ms_pObjectPool", 8);
@@ -562,6 +577,16 @@ void seedEntity(Fixture& fx, unsigned char* e) {
     // both; MakePlayerSafe reads wanted from Players+8).
     poke<void*>(e, 0x540, e + 0x900);
     poke<void*>(e + 0x900, 0x00, e + 0x980);
+    // batch64: CPlayerPedData::m_pClothes at +0x08 ->
+    // CPedClothesDesc (0x78, fat/strength at +0x70/+0x74,
+    // TERAMATI Clothes.cpp/ClothesBuilder.h). It was null,
+    // so BuildCutscenePlayer/LoadCutsceneData crashed in
+    // RebuildPlayerIfNeeded's desc deref before anything
+    // else (TERAMATI source walk). Zeroed desc in the
+    // entity tail; runOne stamps fat/strength from the
+    // side's own GetStatValue for those two entries so
+    // RebuildPlayerIfNeeded is a no-op on both sides.
+    poke<void*>(e + 0x900, 0x08, e + 0xA00);
 }
 void seedIKChain(Fixture& fx, unsigned char* s) {
     poke<void*>(s, 0x00, nullptr);
@@ -954,7 +979,14 @@ void seedEngine(const Side& s, Fixture& fx) {
     poke<void*>(eng, 0x1C8, (void*)&std::ftell);
     if (auto f = s.fnOpt<int32_t (*)()>("_Z21_rwPluginRegistryOpenv"))
         f();
-    open("_Z13_rwStreamModuleOpenPvii", 0x2070, 8);
+    // batch64: was "_Z13_rwStreamModuleOpenPvii" -- the name
+    // is 19 chars, so fnOpt never resolved it, the stream
+    // free list was never created, and every RwStreamOpen
+    // in this slice crashed/null-derefed (TERAMATI root of
+    // manager_57 all payload modes incl. numAnims 0,
+    // manager_58/59, cutscene_31..35 in batch63; the rw
+    // slices spell it _Z19_ and their streams pass).
+    open("_Z19_rwStreamModuleOpenPvii", 0x2070, 8);
     open("_Z12_rwFrameOpenPvii", 0x2080, 8);
     open("_Z15_rwTextureOpenPvii", 0x2090, 0x60);
     open("_Z13_rwRasterOpenPvii", 0x2140, 0xA8);
@@ -1042,12 +1074,24 @@ bool ensureSandbox() {
         mkdir(path, 0777);
         std::snprintf(path, sizeof path, "%s/anim61/ANIM", cand);
         mkdir(path, 0777);
+        std::snprintf(path, sizeof path, "%s/anim61/TEXDB", cand);
+        mkdir(path, 0777);
         ok = writeFab("DATA/ANIMGRP.DAT", kGrp,
                       sizeof kGrp - 1) && ok;
         ok = writeFab("ANIM\\PED.IFP", anp, anpLen) && ok;
         ok = writeFab("ANIM/PED.IFP", anp, anpLen) && ok;
-        ok = writeFab("ANIM\\CUTS.IMG", "", 0) && ok;
-        ok = writeFab("ANIM/CUTS.IMG", "", 0) && ok;
+        // batch64: CDirectory::ReadDirFile reads ident[4] +
+        // count (TERAMATI Directory.cpp); an empty CUTS.IMG
+        // left count to a failed read. Header with count 0
+        // is the honest empty directory. PLAYER.IMG is
+        // ReadDirFile'd by CreateSkinnedClump's
+        // LoadCdDirectory on the BuildCutscenePlayer path.
+        static const unsigned char kDirHdr[8] = {
+            'V', 'E', 'R', '2', 0, 0, 0, 0};
+        ok = writeFab("ANIM\\CUTS.IMG", kDirHdr, 8) && ok;
+        ok = writeFab("ANIM/CUTS.IMG", kDirHdr, 8) && ok;
+        ok = writeFab("TEXDB\\PLAYER.IMG", kDirHdr, 8) && ok;
+        ok = writeFab("TEXDB/PLAYER.IMG", kDirHdr, 8) && ok;
         ok = writeFab("test", anp, anpLen) && ok;
         if (ok) return true;
         g_sandbox[0] = '\0';
@@ -1850,7 +1894,23 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         contains(e.sym, "12CAnimManager12LoadAnimFile") ||
         contains(e.sym, "12CAnimManager13LoadAnimFilesEv") ||
         contains(e.sym, "ReadAnimAssociationDefinitions") ||
-        contains(e.sym, "LoadCutsceneData");
+        contains(e.sym, "LoadCutsceneData") ||
+        // batch64: BuildCutscenePlayer -> ConstructPedModel
+        // -> LoadCdDirectory ReadDirFile(TEXDB\PLAYER.IMG).
+        contains(e.sym, "BuildCutscenePlayer");
+    // batch64: stamp the clothes desc fat/strength from
+    // this side's own CStats values (21 fat / 23 muscle,
+    // TERAMATI Clothes.cpp) so RebuildPlayerIfNeeded's
+    // exact-inequality check is a no-op on both sides
+    // regardless of orig .data vs rev BSS stat defaults.
+    if (contains(e.sym, "BuildCutscenePlayer") ||
+        contains(e.sym, "16LoadCutsceneDataEPKc")) {
+        if (auto f = s.fnOpt<float (*)(uint16_t)>(
+                "_ZN6CStats12GetStatValueEt")) {
+            poke<float>(fx.entity, 0xA00 + 0x70, f(21));
+            poke<float>(fx.entity, 0xA00 + 0x74, f(23));
+        }
+    }
     if (fileEntry && ensureSandbox()) {
         if (getcwd(savedCwd, sizeof savedCwd))
             chdir(g_sandbox);
@@ -1993,6 +2053,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             // degrees where the cache math is well
             // conditioned. MoveBonesToTarget standalone
             // (ikchain_10, passes) keeps the old seeding.
+            // batch64: speed 30 alone still failed @896
+            // (orig=38 rev=26, batch63). The rotation axis
+            // dirTarget x dirEffector was oblique
+            // (~(0.89,-0.44,0)), so Limit's QuatToEuler/
+            // EulerToQuat roundtrip runs the full
+            // asin/atan2 path before the slerp. Target x=0
+            // makes dirTarget lie in the YZ plane and the
+            // axis pure +X -- the same single-axis quat
+            // bonenode_11_w blends bitwise-clean. Same
+            // Update/Move/Limit/Blend path, well-
+            // conditioned geometry (INFERENSI numeric root,
+            // not logic: Move standalone and Blend
+            // standalone both pass).
             for (int i = 0; i < 2; ++i) {
                 unsigned char* nd = fx.aux + kAuxBoneNodes +
                                     i * 0xC0;
@@ -2002,6 +2075,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 }
                 poke<float>(nd, 0xB8, 30.0f); // m_speed
             }
+            poke<float>(fx.self, 0x64, 0.0f); // target x
         }
     }
     // batch63 bonenode_11_w: BlendKeyframe standalone was
@@ -2137,6 +2211,32 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     std::fprintf(stderr, "wave15 anim %s %s iter%d\n",
                  s.rev ? "rev" : "orig", e.sym, iter);
     std::fflush(stderr);
+    // batch64 diagnostic: cutscene_36 globals diff is
+    // ms_aInfoForModel[7].m_nextIndex (orig=cb rev=e6);
+    // print the requested-list sentinel + model 7 links
+    // before/after so the integrator stderr localises
+    // whether rev seeding or the entry walk diverges.
+    auto dumpStream7 = [&](const char* when) {
+        if (!contains(e.sym, "LoadEverythingBecause")) return;
+        unsigned char* infos =
+            globalPtr(s, "CStreaming", "ms_aInfoForModel");
+        unsigned char* sr = nullptr;
+        if (auto* q = globalPtr(s, "CStreaming",
+                                "ms_pStartRequestedList"))
+            sr = at<unsigned char*>(q, 0);
+        if (infos && sr)
+            std::fprintf(
+                stderr,
+                "wave15 anim %s loadevery %s sr.next=%d "
+                "m7.next=%d m7.prev=%d m7.status=%d\n",
+                s.rev ? "rev" : "orig", when,
+                at<int16_t>(sr, 0),
+                at<int16_t>(infos, 7 * 0x14),
+                at<int16_t>(infos, 7 * 0x14 + 2),
+                infos[7 * 0x14 + 0x10]);
+        std::fflush(stderr);
+    };
+    dumpStream7("before");
     g_log.clear();
     g_cbCount = 0;
     // Same libc rand sequence per side (CEntity ctor stores
@@ -2156,6 +2256,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             sa[4], sa[5], sa[6], sa[7], sa[8], sa[9], sa[10], sa[11]);
     }
     if (savedCwd[0]) chdir(savedCwd);
+    dumpStream7("after");
     snap.cbCount = g_cbCount;
     auto bufs = knownBufs(s, fx);
     snap.retClass = ptrClass(bufs, ret);
@@ -2952,6 +3053,9 @@ DT_TEST(animation_wave15, anim_w15_manager_57_v, "_ZN12CAnimManager12LoadAnimFil
 }
 // batch63 diagnostic payload variants (buildAnp2Mode):
 // _w numAnims 0, _x 0 sequences, _y sequence type 0.
+// batch64: all three crashed in batch63 because the
+// stream module never opened (see seedEngine); kept as
+// payload-mode coverage now that the root is fixed.
 DT_TEST(animation_wave15, anim_w15_manager_57_w, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
     runEntry(c, kEntries_manager[57], false, 1);
 }

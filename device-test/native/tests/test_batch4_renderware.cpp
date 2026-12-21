@@ -101,6 +101,8 @@
 #include "../framework.h"
 #include <cstdarg>
 #include <cstdint>
+#include <csignal>
+#include <csetjmp>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -114,10 +116,28 @@
 #include <vector>
 namespace batch4rw {
 
+extern bool g_inRecorder;
+struct FlagGuard {
+    bool sv;
+    FlagGuard() : sv(g_inRecorder) { g_inRecorder = true; }
+    ~FlagGuard() { g_inRecorder = sv; }
+};
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
-std::string num(long long v) { return std::to_string(v); }
+void out(const std::string& s) {
+    bool sv_ = g_inRecorder;
+    g_inRecorder = true;
+    g_out.push_back(s);
+    g_inRecorder = sv_;
+}
+std::string num(long long v) {
+    bool sv_ = g_inRecorder;
+    g_inRecorder = true;
+    std::string r = std::to_string(v);
+    g_inRecorder = sv_;
+    return r;
+}
 std::string hex32(uint32_t v) {
+    FlagGuard fg_;
     char buf[16];
     std::snprintf(buf, sizeof buf, "%08x", v);
     return buf;
@@ -144,6 +164,27 @@ int g_mutAt = 1;
 int g_mutMode = 0;
 bool g_mutated = false;
 uintptr_t g_base[3] = {};
+uintptr_t g_extent[3] = {};
+uintptr_t g_stackTop = 0;
+// Batch64: rentang DSO lama 0xE00000 jauh lebih kecil
+// dari libGTASA (~50MB) dan libdtrev (~111MB), jadi
+// pointer fungsi/global/vtable DSO ditag "asing" dan
+// kata pointer DSO di snap tidak ternormalisasi
+// (snapdiff). Extent asli dari PT_LOAD di setup;
+// pointer stack claim ditag STACK, bukan asing.
+bool inDso(uintptr_t v) {
+    for (int s = 0; s < 3; ++s) {
+        uintptr_t ext = g_extent[s] ? g_extent[s] : 0xE00000;
+        if (g_base[s] && v >= g_base[s] &&
+            v < g_base[s] + ext)
+            return true;
+    }
+    return false;
+}
+bool inStack(uintptr_t v) {
+    return g_stackTop && v + 0x80000 >= g_stackTop &&
+           v <= g_stackTop + 0x10000;
+}
 
 unsigned char* fab(int side, int i) { return g_fab[side][i]; }
 
@@ -181,6 +222,7 @@ std::string globTag(const void* p) {
     return "";
 }
 std::string ptrTag(const void* p) {
+    FlagGuard fg_;
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
     if (v < 0x10000) return "int" + num((long long)v);
@@ -197,13 +239,12 @@ std::string ptrTag(const void* p) {
     for (int i = 0; i < g_nClaim; ++i)
         if (p == g_claimFn[g_side][i])
             return "claim" + num(i);
-    for (int s = 0; s < 3; ++s)
-        if (g_base[s] && v >= g_base[s] &&
-            v < g_base[s] + 0xE00000)
-            return "DSO";
+    if (inStack(v)) return "STACK";
+    if (inDso(v)) return "DSO";
     return "asing";
 }
 std::string strTag(const char* s) {
+    FlagGuard fg_;
     if (!s) return "NULL";
     std::string r = "\"";
     for (int i = 0; i < 64 && s[i]; ++i)
@@ -214,6 +255,7 @@ std::string strTag(const char* s) {
 // (termasuk queueEnd fabrikasi+ukuran antrean, jangkauan
 // diperluas 0x200000), global, atau DSO diganti kode tag.
 std::string hashTag(const unsigned char* p, size_t n) {
+    FlagGuard fg_;
     std::vector<unsigned char> buf(p, p + n);
     for (size_t off = 0; off + 8 <= n; off += 8) {
         uintptr_t v;
@@ -235,10 +277,10 @@ std::string hashTag(const unsigned char* p, size_t n) {
                       ((uint64_t)(i + 1) << 32) |
                       (uint32_t)(v - base);
         }
-        for (int s = 0; s < 3 && !tag; ++s)
-            if (g_base[s] && v >= g_base[s] &&
-                v < g_base[s] + 0xE00000)
-                tag = 0xD000000000000000ull | (uint64_t)(s + 1);
+        if (!tag && inStack(v))
+            tag = 0x5700000000000000ull;
+        if (!tag && inDso(v))
+            tag = 0xD000000000000000ull;
         if (tag) std::memcpy(buf.data() + off, &tag, 8);
     }
     uint64_t h = 1469598103934665603ull;
@@ -252,6 +294,7 @@ std::string hashTag(const unsigned char* p, size_t n) {
     return tmp;
 }
 std::string snap() {
+    FlagGuard fg_;
     std::string s = "g[";
     for (int i = 0; i < g_nGlob; ++i) {
         size_t sn = g_gdesc[i].snapSize ? g_gdesc[i].snapSize
@@ -391,6 +434,119 @@ struct RecGuard {
     RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
     ~RecGuard() { g_inRecorder = saved; }
 };
+
+// Batch64 akar GOT-libc lanjutan: sink allocator/format
+// (malloc/free/operator new/delete/snprintf/sscanf/
+// printf/rand/qsort/__cxa_guard) mem-patch GOT libdtrev
+// yang sama dengan adapter. Recorder lama jalur inactive
+// return nullptr/0/no-op, jadi alokasi std::string/vector
+// adapter di setup/script/logSink (snap) dan snprintf
+// hex32/hashTag/stage rusak -> crash agregat + firstFail
+// kosong (brw3_buildrq). Fungsi libc asli ditangkap via
+// dlsym sebelum patch (setup) dan dipakai jalur inactive;
+// free/delete pointer heap asing (temporer adapter) juga
+// real-free tanpa log, free fabrikasi/global tetap log.
+struct RealLibc {
+    void* (*mallocFn)(size_t) = nullptr;
+    void (*freeFn)(void*) = nullptr;
+    void* (*opNewFn)(size_t) = nullptr;
+    void (*opDeleteFn)(void*) = nullptr;
+    int (*vsnprintfFn)(char*, size_t, const char*,
+                       va_list) = nullptr;
+    int (*vsscanfFn)(const char*, const char*,
+                     va_list) = nullptr;
+    int (*vprintfFn)(const char*, va_list) = nullptr;
+    int (*randFn)() = nullptr;
+    void (*srandFn)(unsigned) = nullptr;
+    void (*qsortFn)(void*, size_t, size_t,
+                    int (*)(const void*, const void*)) =
+        nullptr;
+    int (*guardAcquireFn)(void*) = nullptr;
+    void (*guardReleaseFn)(void*) = nullptr;
+    bool ready = false;
+};
+RealLibc g_real;
+void initRealLibc() {
+    if (g_real.ready) return;
+    g_real.ready = true;
+    void* libc = dlopen("libc.so", RTLD_NOW | RTLD_NOLOAD);
+    void* cxx =
+        dlopen("libc++_shared.so", RTLD_NOW | RTLD_NOLOAD);
+    auto sym = [](void* h, const char* n) -> void* {
+        void* p = h ? dlsym(h, n) : nullptr;
+        return p ? p : dlsym(RTLD_DEFAULT, n);
+    };
+    g_real.mallocFn =
+        (void* (*)(size_t))sym(libc, "malloc");
+    g_real.freeFn = (void (*)(void*))sym(libc, "free");
+    g_real.opNewFn =
+        (void* (*)(size_t))sym(cxx, "_Znwm");
+    g_real.opDeleteFn =
+        (void (*)(void*))sym(cxx, "_ZdlPv");
+    g_real.vsnprintfFn =
+        (int (*)(char*, size_t, const char*, va_list))sym(
+            libc, "vsnprintf");
+    g_real.vsscanfFn =
+        (int (*)(const char*, const char*, va_list))sym(
+            libc, "vsscanf");
+    g_real.vprintfFn =
+        (int (*)(const char*, va_list))sym(libc, "vprintf");
+    g_real.randFn = (int (*)())sym(libc, "rand");
+    g_real.srandFn =
+        (void (*)(unsigned))sym(libc, "srand");
+    g_real.qsortFn =
+        (void (*)(void*, size_t, size_t,
+                  int (*)(const void*, const void*)))sym(
+            libc, "qsort");
+    g_real.guardAcquireFn =
+        (int (*)(void*))sym(cxx, "__cxa_guard_acquire");
+    g_real.guardReleaseFn =
+        (void (*)(void*))sym(cxx, "__cxa_guard_release");
+}
+void* realMalloc(size_t n) {
+    initRealLibc();
+    return g_real.mallocFn ? g_real.mallocFn(n) : nullptr;
+}
+void realFree(void* p) {
+    if (!p) return;
+    initRealLibc();
+    if (g_real.freeFn) g_real.freeFn(p);
+}
+void* realOpNew(size_t n) {
+    initRealLibc();
+    return g_real.opNewFn ? g_real.opNewFn(n)
+                          : realMalloc(n);
+}
+void realOpDelete(void* p) {
+    if (!p) return;
+    initRealLibc();
+    if (g_real.opDeleteFn)
+        g_real.opDeleteFn(p);
+    else
+        realFree(p);
+}
+bool isHeapPtr(const void* p) {
+    return p && ptrTag(p) == "asing";
+}
+// Batch64 fault guard: crash agregat multi-simbol diubah
+// jadi baris FAULT claim=<idx> di log (script wajib fail
+// bila ada FAULT, jadi tidak ada verified dari fault);
+// entry/script berikutnya tetap jalan untuk diag.
+sigjmp_buf g_faultJmp[4];
+volatile sig_atomic_t g_faultDepth = 0;
+volatile sig_atomic_t g_faultArmed = 0;
+volatile sig_atomic_t g_faultSig = 0;
+void* volatile g_faultAddr = nullptr;
+void faultHandler(int sig, siginfo_t* info, void*) {
+    if (g_faultArmed && g_faultDepth > 0) {
+        g_faultSig = sig;
+        g_faultAddr = info ? info->si_addr : nullptr;
+        g_faultArmed = 0;
+        siglongjmp(g_faultJmp[g_faultDepth - 1], 1);
+    }
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
 size_t realStrlen(const char* s) {
     RecGuard guard;
     size_t n = 0;
@@ -504,33 +660,74 @@ int realAtoi(const char* s) {
     return (int)(sign * v);
 }
 template <typename Fn> void invokeClaim(int idx, Fn&& fn) {
-    // Batch63 breadcrumb crash: baris terakhir di logcat
-    // menamai entry+side yang fault (agregat multi-simbol).
-    std::fprintf(stderr, "b63crumb claim=%d side=%d\n", idx,
+    // Batch64 breadcrumb + fault guard (lihat faultHandler).
+    std::fprintf(stderr, "b64crumb claim=%d side=%d\n", idx,
                  g_side);
     std::fflush(stderr);
-    bool saved = g_inClaim;
+    volatile bool savedClaim = g_inClaim;
+    volatile bool savedRec = g_inRecorder;
+    volatile int depth = (int)g_faultDepth;
+    g_stackTop =
+        (uintptr_t)__builtin_frame_address(0);
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    volatile bool haveHandlers =
+        depth < 4 &&
+        sigaction(SIGSEGV, &sa, &oldSegv) == 0 &&
+        sigaction(SIGBUS, &sa, &oldBus) == 0;
+    volatile sig_atomic_t savedArmed = g_faultArmed;
+    if (haveHandlers &&
+        sigsetjmp(g_faultJmp[depth], 1) != 0) {
+        g_faultDepth = depth;
+        g_faultArmed = savedArmed;
+        g_inClaim = savedClaim;
+        g_inRecorder = savedRec;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        out("FAULT claim=" + num(idx) +
+            " sig=" + num((int)g_faultSig) +
+            " addr=" + ptrTag(g_faultAddr));
+        return;
+    }
+    if (haveHandlers) {
+        g_faultDepth = depth + 1;
+        g_faultArmed = 1;
+    }
     g_inClaim = true;
+    g_inRecorder = false;
     fn(g_claimFn[g_side][idx]);
-    g_inClaim = saved;
+    g_inClaim = savedClaim;
+    g_inRecorder = savedRec;
+    if (haveHandlers) {
+        g_faultArmed = savedArmed;
+        g_faultDepth = depth;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+    }
 }
 void maybeMutate(int sink) {
     if (g_mutated || !g_mutMode || sink != g_mutSink ||
         g_count[sink] != g_mutAt || !g_mutFn)
         return;
     g_mutated = true;
+    bool sv_ = g_inRecorder;
     g_inRecorder = true;
     out("mutasi(mode=" + num(g_mutMode) + ")");
-    g_inRecorder = false;
     g_mutFn(g_mutMode);
+    g_inRecorder = sv_;
 }
 void logSink(int sink, const std::string& args) {
+    bool sv_ = g_inRecorder;
     g_inRecorder = true;
     out(std::string(kSinkName[sink]) + "[sink](" + args + "," +
         snap() + ")");
-    g_inRecorder = false;
+    g_inRecorder = sv_;
 }
 void dumpState() {
+    FlagGuard fg_;
     std::string s = "state";
     for (int i = 0; i < kNumSinks; ++i)
         if (g_count[i])
@@ -549,85 +746,152 @@ void setMutate(int sink, int at, int mode,
     g_mutFn = std::move(fn);
 }
 
+
+// Batch64 recorder khusus allocator/free/guard/rand:
+// jalur inactive dan free heap asing memakai semantik
+// nyata tanpa log (lihat RealLibc di atas).
+template <int S> void rec_Free(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_ || isHeapPtr(p)) {
+        if (isHeapPtr(p)) realFree(p);
+        return;
+    }
+    ++g_count[S];
+    logSink(S, "p=" + ptrTag(p));
+    maybeMutate(S);
+}
+template <int S> int rec_GuardAcquire(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_) {
+        initRealLibc();
+        return g_real.guardAcquireFn
+                   ? g_real.guardAcquireFn(p)
+                   : 0;
+    }
+    ++g_count[S];
+    int ret = retInt(S);
+    logSink(S, "p=" + ptrTag(p) + ",ret=" + num(ret));
+    maybeMutate(S);
+    return ret;
+}
+template <int S> void rec_GuardRelease(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_) {
+        initRealLibc();
+        if (g_real.guardReleaseFn)
+            g_real.guardReleaseFn(p);
+        return;
+    }
+    ++g_count[S];
+    logSink(S, "p=" + ptrTag(p));
+    maybeMutate(S);
+}
+template <int S> void* rec_AllocPU(unsigned long n) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_) return realMalloc((size_t)n);
+    ++g_count[S];
+    void* ret = retPtr(S);
+    logSink(S, "n=" + num((long long)n) +
+                   ",ret=" + ptrTag(ret));
+    maybeMutate(S);
+    return ret;
+}
+template <int S> int rec_RandSink() {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_) {
+        initRealLibc();
+        return g_real.randFn ? g_real.randFn() : 0;
+    }
+    ++g_count[S];
+    int ret = retInt(S);
+    logSink(S, "ret=" + num(ret));
+    maybeMutate(S);
+    return ret;
+}
 // Recorder generik per signature. Hasil preset ditangkap
 // sebelum mutasi; log sesudah semantik tulis sink.
 template <int S> void recV0() {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "");
     maybeMutate(S);
 }
 template <int S> void recVU(uint32_t a) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num(a));
     maybeMutate(S);
 }
 template <int S> void recVI(int a) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num(a));
     maybeMutate(S);
 }
 template <int S> void recVP(void* p) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "p=" + ptrTag(p));
     maybeMutate(S);
 }
 template <int S> void recVPP(void* p, void* q) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "p=" + ptrTag(p) + ",q=" + ptrTag(q));
     maybeMutate(S);
 }
 template <int S> void recVPU(void* p, uint32_t a) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "p=" + ptrTag(p) + ",a=" + num(a));
     maybeMutate(S);
 }
 template <int S> void recVII(int a, int b) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num(a) + ",b=" + num(b));
     maybeMutate(S);
 }
 template <int S> void recVIII(int a, int b, int c) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num(a) + ",b=" + num(b) + ",c=" + num(c));
     maybeMutate(S);
 }
 template <int S> void recVFFFF(float a, float b, float c,
                                float d) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + fhex(a) + ",b=" + fhex(b) + ",c=" +
                    fhex(c) + ",d=" + fhex(d));
     maybeMutate(S);
 }
 template <int S> void recVFFF(float a, float b, float c) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + fhex(a) + ",b=" + fhex(b) + ",c=" +
                    fhex(c));
     maybeMutate(S);
 }
 template <int S> void recVFF(float a, float b) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + fhex(a) + ",b=" + fhex(b));
     maybeMutate(S);
 }
 template <int S> void recVF(float a) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + fhex(a));
     maybeMutate(S);
 }
 template <int S> int recI0() {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[S];
     int ret = retInt(S);
     logSink(S, "ret=" + num(ret));
@@ -635,7 +899,7 @@ template <int S> int recI0() {
     return ret;
 }
 template <int S> int recIP(void* p) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[S];
     int ret = retInt(S);
     logSink(S, "p=" + ptrTag(p) + ",ret=" + num(ret));
@@ -643,7 +907,7 @@ template <int S> int recIP(void* p) {
     return ret;
 }
 template <int S> int recIPP(void* p, void* q) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[S];
     int ret = retInt(S);
     logSink(S, "p=" + ptrTag(p) + ",q=" + ptrTag(q) +
@@ -652,7 +916,7 @@ template <int S> int recIPP(void* p, void* q) {
     return ret;
 }
 template <int S> void* recP0() {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[S];
     void* ret = retPtr(S);
     logSink(S, "ret=" + ptrTag(ret));
@@ -660,7 +924,7 @@ template <int S> void* recP0() {
     return ret;
 }
 template <int S> void* recPP(void* p) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[S];
     void* ret = retPtr(S);
     logSink(S, "p=" + ptrTag(p) + ",ret=" + ptrTag(ret));
@@ -668,7 +932,7 @@ template <int S> void* recPP(void* p) {
     return ret;
 }
 template <int S> void* recPU(unsigned long n) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[S];
     void* ret = retPtr(S);
     logSink(S, "n=" + num((long long)n) +
@@ -677,7 +941,7 @@ template <int S> void* recPU(unsigned long n) {
     return ret;
 }
 template <int S> float recF0() {
-    if (!recActive()) return 0.0f;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0.0f;
     ++g_count[S];
     float ret = 0.125f * (float)(retInt(S) + 1);
     logSink(S, "ret=" + fhex(ret));
@@ -685,20 +949,20 @@ template <int S> float recF0() {
     return ret;
 }
 template <int S> void recVL(uint64_t a) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num((long long)a));
     maybeMutate(S);
 }
 template <int S> void recVLU(uint64_t a, uint32_t b) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[S];
     logSink(S, "a=" + num((long long)a) + ",b=" + num(b));
     maybeMutate(S);
 }
 void rec_FogSetup(float a, float b, float c, float d,
                   float e) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kFogSetup];
     logSink(kFogSetup, "a=" + fhex(a) + ",b=" + fhex(b) +
                            ",c=" + fhex(c) + ",d=" + fhex(d) +
@@ -706,7 +970,7 @@ void rec_FogSetup(float a, float b, float c, float d,
     maybeMutate(kFogSetup);
 }
 void rec_RTSelect(void* p, bool b) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kRTSelect];
     logSink(kRTSelect,
             "p=" + ptrTag(p) + ",b=" + num(b ? 1 : 0));
@@ -714,7 +978,7 @@ void rec_RTSelect(void* p, bool b) {
 }
 void rec_RTClear(uint32_t flags, float* color, float depth,
                  int stencil) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kRTClear];
     std::string cs = color ? fhex(color[0]) + "/" +
                                  fhex(color[1]) + "/" +
@@ -727,7 +991,7 @@ void rec_RTClear(uint32_t flags, float* color, float depth,
     maybeMutate(kRTClear);
 }
 void* rec_Memset(void* dst, int v, size_t n) {
-    if (!recActive()) return realMemset(dst, v, n);
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return realMemset(dst, v, n);
     ++g_count[kMemset];
     if (dst && n) realMemset(dst, v, n);
     logSink(kMemset, "dst=" + ptrTag(dst) + ",v=" + num(v) +
@@ -737,7 +1001,7 @@ void* rec_Memset(void* dst, int v, size_t n) {
 }
 void* rec_ThreadLaunch(void* fn, void* arg, uint32_t stack,
                        const char* name, int a, int prio) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kThreadLaunch];
     void* ret = retPtr(kThreadLaunch);
     logSink(kThreadLaunch,
@@ -750,7 +1014,7 @@ void* rec_ThreadLaunch(void* fn, void* arg, uint32_t stack,
     return ret;
 }
 void* rec_MutexCreate(const char* name) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kMutexCreate];
     void* ret = retPtr(kMutexCreate);
     logSink(kMutexCreate, "name=" + strTag(name) +
@@ -759,7 +1023,7 @@ void* rec_MutexCreate(const char* name) {
     return ret;
 }
 void* rec_StalacTite(uint32_t size) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kStalacTite];
     ++g_stalacCount;
     void* ret = nullptr;
@@ -775,7 +1039,7 @@ void* rec_StalacTite(uint32_t size) {
     return ret;
 }
 void* rec_StalacMite(uint32_t size) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kStalacMite];
     ++g_stalacCount;
     void* ret = nullptr;
@@ -791,7 +1055,7 @@ void* rec_StalacMite(uint32_t size) {
     return ret;
 }
 int rec_RwError(int code, ...) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[kRwError];
     int ret = retInt(kRwError);
     // Argumen variadic (nama fabrikasi/int) sengaja tidak
@@ -801,7 +1065,7 @@ int rec_RwError(int code, ...) {
     return ret;
 }
 void rec_RwErrorSet(void* p) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kRwErrorSet];
     int plugin = 0, code = 0;
     if (p) {
@@ -814,7 +1078,7 @@ void rec_RwErrorSet(void* p) {
 }
 void rec_RadixSort(void* base, uint32_t n, uint32_t sz,
                    uint32_t a, uint32_t b, uint32_t c) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kRadixSort];
     // Sink seberang tidak diklaim; urutan tidak diubah
     // (skrip memakai <=1 entri kepala / urutan seed).
@@ -825,7 +1089,7 @@ void rec_RadixSort(void* base, uint32_t n, uint32_t sz,
     maybeMutate(kRadixSort);
 }
 void* rec_EngineRealloc(void* p, size_t n) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kEngineRealloc];
     void* ret = retPtr(kEngineRealloc);
     logSink(kEngineRealloc, "p=" + ptrTag(p) +
@@ -835,7 +1099,7 @@ void* rec_EngineRealloc(void* p, size_t n) {
     return ret;
 }
 void rec_GetPNGFilename(char* buf, const char* name) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kGetPNGFilename];
     if (buf) std::strcpy(buf, "tex.png");
     logSink(kGetPNGFilename, "buf=" + ptrTag(buf) +
@@ -843,7 +1107,7 @@ void rec_GetPNGFilename(char* buf, const char* name) {
     maybeMutate(kGetPNGFilename);
 }
 void* rec_RtPNGRead(const char* name) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kRtPNGRead];
     void* ret = retPtr(kRtPNGRead);
     logSink(kRtPNGRead, "name=" + strTag(name) +
@@ -853,7 +1117,7 @@ void* rec_RtPNGRead(const char* name) {
 }
 int rec_FindRasterFormat(void* img, int type, int* w, int* h,
                          int* d, int* f) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[kFindRasterFormat];
     int ret = retInt(kFindRasterFormat);
     if (w) *w = 4;
@@ -867,7 +1131,7 @@ int rec_FindRasterFormat(void* img, int type, int* w, int* h,
     return ret;
 }
 void* rec_RasterCreate(int w, int h, int d, int f) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kRasterCreate];
     void* ret = retPtr(kRasterCreate);
     logSink(kRasterCreate,
@@ -877,21 +1141,21 @@ void* rec_RasterCreate(int w, int h, int d, int f) {
     return ret;
 }
 void rec_TextureSetName(void* p, const char* name) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kTextureSetName];
     logSink(kTextureSetName, "p=" + ptrTag(p) +
                                  ",name=" + strTag(name));
     maybeMutate(kTextureSetName);
 }
 void rec_GrassCam(const float* v) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kGrassCam];
     logSink(kGrassCam, "v=" + fhex(v[0]) + "/" + fhex(v[1]) +
                            "/" + fhex(v[2]));
     maybeMutate(kGrassCam);
 }
 void rec_MatrixMulVec(float* out, void* mat, const float* v) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kMatrixMulVec];
     if (out)
         for (int i = 0; i < 3; ++i) out[i] = g_centre[i];
@@ -903,7 +1167,7 @@ void rec_MatrixMulVec(float* out, void* mat, const float* v) {
 }
 void rec_TransformPoint(float* out, void* tr,
                         const float* v) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kTransformPoint];
     if (out)
         for (int i = 0; i < 3; ++i) out[i] = g_centre[i];
@@ -915,7 +1179,7 @@ void rec_TransformPoint(float* out, void* tr,
 }
 int rec_StreamFindChunk(void* s, uint32_t type, uint32_t* len,
                         uint32_t* ver) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[kStreamFindChunk];
     int ret = retInt(kStreamFindChunk);
     if (len) *len = g_chunkLen;
@@ -927,7 +1191,7 @@ int rec_StreamFindChunk(void* s, uint32_t type, uint32_t* len,
     return ret;
 }
 uint32_t rec_StreamRead(void* s, void* buf, uint32_t n) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[kStreamRead];
     uint32_t ret = (uint32_t)seqRead(buf, n);
     logSink(kStreamRead,
@@ -939,7 +1203,7 @@ uint32_t rec_StreamRead(void* s, void* buf, uint32_t n) {
 }
 void rec_DrawStoredSep(uint64_t a, uint64_t b, uint32_t c,
                        uint32_t d, uint32_t e) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kDrawStoredSep];
     logSink(kDrawStoredSep,
             "a=" + num((long long)a) +
@@ -949,7 +1213,7 @@ void rec_DrawStoredSep(uint64_t a, uint64_t b, uint32_t c,
 }
 int rec_Reinstance(void* obj, void* mesh, void* inst, int a,
                    void* cb) {
-    if (!recActive()) return 0;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
     ++g_count[kReinstance];
     int ret = retInt(kReinstance);
     logSink(kReinstance,
@@ -962,7 +1226,7 @@ int rec_Reinstance(void* obj, void* mesh, void* inst, int a,
 // Callback virtual fabrikasi: satu perekam per slot vtable.
 template <int Slot>
 void* rec_Virt(void* self, long a, long b) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kVirt];
     void* ret = g_virtInt
                     ? reinterpret_cast<void*>(
@@ -999,7 +1263,7 @@ void initVtable() {
 // Callback perintah RenderQueue fabrikasi: majukan kursor
 // payload sebesar g_cbAdvance (semantik dinyatakan).
 void rec_Cb(char*& p) {
-    if (!recActive()) return;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kCb];
     logSink(kCb, "p=" + ptrTag(p));
     p += g_cbAdvance;
@@ -1007,7 +1271,7 @@ void rec_Cb(char*& p) {
 }
 // Callback render atomic fabrikasi.
 void* rec_AtomicCb(void* a) {
-    if (!recActive()) return nullptr;
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[kCb];
     logSink(kCb, "atomic=" + ptrTag(a));
     maybeMutate(kCb);
@@ -1075,6 +1339,23 @@ uintptr_t dsoBase(void* fnPtr) {
     Dl_info info{};
     if (!fnPtr || !dladdr(fnPtr, &info)) return 0;
     return reinterpret_cast<uintptr_t>(info.dli_fbase);
+}
+uintptr_t dsoExtent(uintptr_t base) {
+    if (!base) return 0;
+    const auto* eh =
+        reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
+        return 0;
+    uintptr_t ext = 0;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_LOAD) {
+            uintptr_t end = ph->p_vaddr + ph->p_memsz;
+            if (end > ext) ext = end;
+        }
+    }
+    return ext;
 }
 struct GotPatch {
     void** slot = nullptr;
@@ -1181,6 +1462,9 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
     g_base[0] = dsoBase(g_claimFn[0][0]);
     g_base[1] = dsoBase(g_claimFn[1][0]);
     g_base[2] = dsoBase(reinterpret_cast<void*>(&setup));
+    for (int s_ = 0; s_ < 3; ++s_)
+        g_extent[s_] = dsoExtent(g_base[s_]);
+    initRealLibc();
     ok = g_base[0] != 0 && g_base[1] != 0;
     for (int i = 0; i < nClaim && ok; ++i)
         if (reinterpret_cast<uintptr_t>(g_claimFn[0][i]) !=
@@ -1418,6 +1702,14 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
             " rev=" + stripSnap(lr) + snapDiff(lo, lr);
         c.check(false, msg.c_str());
         return;
+    }
+    for (const std::string& line : logs[0]) {
+        if (line.rfind("FAULT claim=", 0) == 0) {
+            c.check(false, (std::string(what) +
+                            " fault: " + line)
+                               .c_str());
+            return;
+        }
     }
     std::string joined;
     for (const std::string& line : logs[0]) joined += line + "\n";
@@ -1938,7 +2230,7 @@ void runGraphics(dt::Ctx& c) {
          0x31B5A0},
         {"_Z15OS_MutexReleasePv", (void*)&recVP<kMutexRelease>,
          0x31B5B4},
-        {"_Znwm", (void*)&recPU<kOpNew>, 0},
+        {"_Znwm", (void*)&rec_AllocPU<kOpNew>, 0},
         {"_Z15OS_ThreadLaunchPFjPvES_jPKci16OSThreadPriority",
          (void*)&rec_ThreadLaunch, 0x321B78},
         {"_Z18OS_SemaphoreCreatev",
@@ -1947,7 +2239,7 @@ void runGraphics(dt::Ctx& c) {
          0x31B4C0},
         {"_Z15IsLowSpecDevicev", (void*)&recI0<kIsLowSpec>,
          0x285130},
-        {"malloc", (void*)&recPU<kMalloc>, 0}};
+        {"malloc", (void*)&rec_AllocPU<kMalloc>, 0}};
     static const RDesc rd[] = {
         {"_ZN11RenderQueue7ProcessEv", 0x2677D4, true},
         {"_ZN11RenderQueue5ResetEv", 0x267730, false},
@@ -2707,9 +2999,9 @@ void runPlant(dt::Ctx& c) {
          (void*)&recVP<kProcTriRemoved>, 0x540808},
         {"_ZN17CPlantSurfPropMgr17GetSurfPropertiesEt",
          (void*)&recPU<kSurfProps>, 0x6C0880},
-        {"rand", (void*)&recI0<kRand>, 0},
-        {"__cxa_guard_acquire", (void*)&recIP<kGuardAcquire>, 0},
-        {"__cxa_guard_release", (void*)&recVP<kGuardRelease>,
+        {"rand", (void*)&rec_RandSink<kRand>, 0},
+        {"__cxa_guard_acquire", (void*)&rec_GuardAcquire<kGuardAcquire>, 0},
+        {"__cxa_guard_release", (void*)&rec_GuardRelease<kGuardRelease>,
          0}};
     static const RDesc rd[] = {
         {"_ZN9CPlantMgr20CalculateWindBendingEv", 0x38F860,

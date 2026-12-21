@@ -684,6 +684,16 @@ Global g_globals[] = {
     {"WS_TRAC_FRAC_LIMIT", 0x88DD04, 4, false},
     {"WindTabel", 0x885CD8, 64, true},
     {"Windyness", 0x88EDC0, 92, false},
+    // batch64: statik file Cam.cpp vecPedPosEst/Trend
+    // (nm orig 0xBBB740/0xBBB74C) belum ter-seed: nilai
+    // sisa script sebelumnya beda orig/rev -> cabang snap
+    // CCam::Process beda (batch63 cam logdiff@1 orig
+    // AllocateMatrix vs rev GetInputType). Masuk tabel:
+    // seedGlobalsDefault menolkan tiap script.
+    {"_ZL12vecPedPosEst", 0xBBB740, 12, false,
+     "rev__ZL12vecPedPosEst"},
+    {"_ZL14vecPedPosTrend", 0xBBB74C, 12, false,
+     "rev__ZL14vecPedPosTrend"},
     {"ZOOM_ONE_DISTANCE", 0x885470, 20, false},
     {"ZOOM_THREE_DISTANCE", 0x885498, 20, false},
     {"ZOOM_TWO_DISTANCE", 0x885484, 20, false},
@@ -4999,11 +5009,16 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // Badan asli mengembalikan &Pads[0] yang sama kedua sisi.
     // batch63: sink 580/581 GetTaskSwim/Climb dilepas
     // + seed intel valid (g_seedIntel, commonSeed).
-    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
+    // batch64: sink 583 GetTaskJetPack ikut dilepas
+    // (batch63 camdw logdiff@1 orig JetPack(F21,ret=F22)
+    // vs rev Normalise; intel valid -> badan asli null
+    // kedua sisi, bukan preset fab22 non-null palsu).
+    // vecPedPosEst/Trend kini ter-seed nol (tabel global).
+    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,584,585,586,587,592,593,594,597,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 107, "cam")) return;
+                   sinkIds, 106, "cam")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5394,12 +5409,13 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     // batch56: sink 338 CPad::GetPad tidak dipatch, alasan
     // sama case cam (batch55 logdiff@1 orig GetPad vs rev -).
     // batch63: sink 580/581 dilepas + intel valid,
-    // pola cam.
-    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,583,585,586,587,592,593,594,598,600,602,607};
+    // pola cam. batch64: 583 GetTaskJetPack dilepas
+    // (logdiff@1 batch63, alasan sama case cam).
+    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,585,586,587,592,593,594,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 70, "camdw")) return;
+                   sinkIds, 69, "camdw")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5774,10 +5790,17 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
     // (inline/absen). Badan asli Pads nol + widget
     // null -> false, sama ret preset 0; cabang beda
     // bila widget hidup tetap teramati state/log.
-    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,40,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,106,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,333,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
+    // batch64: sink 40 FindPlayerVehicle + 106
+    // IsCoopGameGoingOn dilepas: batch63 camera #3
+    // logdiff@6 orig FindPlayerVehicle(-1,0,ret=F16)
+    // vs rev IsCoop(ret=0); satu sisi inline/absen
+    // untuk masing-masing. Badan asli: Players pPed
+    // fab15 m_pVehicle nol -> null (bukan preset fab16),
+    // coop global nol -> false, sama kedua sisi.
+    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,333,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 151, "camera")) return;
+                   sinkIds, 149, "camera")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -6146,10 +6169,15 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     // worldphys #0 logdiff@3 orig operator*(mat,vec)
     // vs rev ApplyTurnSpeed (rev inline). Badan asli
     // menghitung hasil sama kedua sisi.
-    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,590,593,607};
+    // batch64: sink 590 CEntity::GetIsTouching dilepas:
+    // batch63 worldphys #0 logdiff@3/484,8 orig
+    // GetIsTouching(F2,vec,2.0,ret=0) vs rev
+    // ApplyTurnSpeed (rev inline GetIsTouching).
+    // Badan asli menghitung dari seed sama kedua sisi.
+    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,593,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 69, "worldphys")) return;
+                   sinkIds, 68, "worldphys")) return;
     g_dropVirt80Log = true; // batch59, lihat virtRectStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,

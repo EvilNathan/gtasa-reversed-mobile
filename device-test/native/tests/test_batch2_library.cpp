@@ -3615,7 +3615,7 @@ unsigned char* dspDevice(Fab& fab, int numChan) {
     }
     return dev;
 }
-void case_batch2_dsp(dt::Ctx& c) {
+void case_batch2_dsp(dt::Ctx& c, int family) {
     void *oAngle, *rAngle, *oPan, *rPan, *oRev, *rRev, *oEax,
         *rEax;
     bool ok = true;
@@ -3699,6 +3699,7 @@ void case_batch2_dsp(dt::Ctx& c) {
             out("angleGains " + floatDump(gains, 9));
         };
     };
+    if (family == 0) {
     script(c, {"angleGains"}, {}, "ComputeAngleGains mono",
            angleScript(0));
     script(c, {"angleGains"}, {}, "ComputeAngleGains interp",
@@ -3713,6 +3714,7 @@ void case_batch2_dsp(dt::Ctx& c) {
            angleScript(5));
     script(c, {"angleGains"}, {}, "ComputeAngleGains neg",
            angleScript(6));
+    }
 
     auto panScript = [&](int kind) {
         return [&, kind](int side) {
@@ -3741,6 +3743,7 @@ void case_batch2_dsp(dt::Ctx& c) {
     const char* panNames[] = {"mono", "stereo", "quad", "5.1",
                               "6.1",  "7.1",    "side51", "rear",
                               "unknown"};
+    if (family == 1)
     for (int k = 0; k < 9; ++k)
         script(c, {"panning numChan="}, {},
                std::string("aluInitPanning ") + panNames[k],
@@ -3820,6 +3823,7 @@ void case_batch2_dsp(dt::Ctx& c) {
                 " gainsPtr=" + floatDump(gainsPtr, 9));
         };
     };
+    if (family == 2) {
     script(c, {"reverb process=fn:VerbProcess"}, {},
            "ReverbUpdate verb", revScript(0));
     script(c, {"reverb process=fn:EAXVerbProcess", "atan2f(y="}, {},
@@ -3834,6 +3838,7 @@ void case_batch2_dsp(dt::Ctx& c) {
            revScript(5));
     script(c, {"reverb process=fn:EAXVerbProcess"}, {},
            "ReverbUpdate eax-pan-norm", revScript(6));
+    }
 
     auto eaxScript = [&](int kind) {
         return [&, kind](int side) {
@@ -3918,7 +3923,10 @@ void case_batch2_dsp(dt::Ctx& c) {
                     reinterpret_cast<float*>(state + 0x58), 1));
         };
     };
-    script(c, {"eax out=", "offset=500"}, {"cosf(x="},
+    // Batch64: model lama "eax out=" basi sesudah dump
+    // chanHead batch63 -> failure zero palsu (model hilang).
+    if (family == 3) {
+    script(c, {"eax chanHead=", "offset=500"}, {"cosf(x="},
            "EAXVerbProcess zero", eaxScript(0));
     script(c, {"cosf(x=", "offset=501"}, {},
            "EAXVerbProcess one", eaxScript(1));
@@ -3926,6 +3934,7 @@ void case_batch2_dsp(dt::Ctx& c) {
            eaxScript(2));
     script(c, {"offset=564"}, {}, "EAXVerbProcess impulse",
            eaxScript(3));
+    }
 }
 
 // ---------------------------------------------------------- png
@@ -4486,11 +4495,19 @@ DT_TEST(batch2, case_batch2_mpg123,
         "do_the_seek",
         "buffered_fullread",
         "icy_fullread") { batch2lib::case_batch2_mpg123(c); }
-DT_TEST(batch2, case_batch2_dsp,
-        "ComputeAngleGains",
-        "aluInitPanning",
-        "ReverbUpdate",
-        "EAXVerbProcess") { batch2lib::case_batch2_dsp(c); }
+// Batch64: split per-simbol, pensiun veto gabungan dsp.
+DT_TEST(batch2, case_batch2_dsp_angle, "ComputeAngleGains") {
+    batch2lib::case_batch2_dsp(c, 0);
+}
+DT_TEST(batch2, case_batch2_dsp_pan, "aluInitPanning") {
+    batch2lib::case_batch2_dsp(c, 1);
+}
+DT_TEST(batch2, case_batch2_dsp_rev, "ReverbUpdate") {
+    batch2lib::case_batch2_dsp(c, 2);
+}
+DT_TEST(batch2, case_batch2_dsp_eax, "EAXVerbProcess") {
+    batch2lib::case_batch2_dsp(c, 3);
+}
 DT_TEST(batch2, case_batch2_png,
         "png_image_write_memory",
         "png_image_write_main",

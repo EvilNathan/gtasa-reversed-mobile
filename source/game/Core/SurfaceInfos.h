@@ -16,9 +16,9 @@
 // header defines it yet; move to Types.h when another class needs it.
 using bool8 = uint8;
 
-// eSkidmarkType (Renderer/Skidmarks.h:28, DWARF). Note the loader
-// stores SANDY=1 / MUDDY=2, swapped vs these enumerators (TERAMATI
-// 0x500254..0x5002B8); the quirk is kept as-is.
+// eSkidmarkType (Renderer/Skidmarks.h:28, DWARF). The loader
+// stores these values directly (MUDDY=1 TERAMATI A/B batch63
+// init; klaim lama swapped SANDY=1/MUDDY=2 keliru, batch64).
 enum eSkidmarkType {
     SKIDMARKTYPE_DEFAULT = 0,
     SKIDMARKTYPE_MUDDY = 1,
