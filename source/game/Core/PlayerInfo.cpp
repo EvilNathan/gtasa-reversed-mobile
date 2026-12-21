@@ -753,7 +753,11 @@ void CPlayerInfo::EvaluateCarPosition(CEntity* entity, CPed* ped,
     while (diff < -3.1415927f) diff += 6.2831855f;
     float score = std::fabs(diff) / -6.2831855f * (10.0f - distance) +
                   (10.0f - distance);
-    if (score < *bestScore) {
+    // batch47 disasm 0x4F02D8: fcmp score,best; b.lt ret
+    // — pintu dicari bila score >= best (skor lebih
+    // besar lebih baik), rev lama terbalik (batch46
+    // playercam: orig score tetap 1000, rev jadi 0).
+    if (score >= *bestScore) {
         CVector doorPos;
         int32 doorIndex = 0;
         if (CCarEnterExit::GetNearestCarDoor(

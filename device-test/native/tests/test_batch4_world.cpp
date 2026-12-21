@@ -3084,7 +3084,9 @@ void seedFabGeneric(int side) {
 }
 void seedCommonGlobals(int variant) {
     int mi=globIdx("_ZN10CModelInfo16ms_modelInfoPtrsE");
-    if(mi>=0) for(int i=0;i<1000;++i) globPtr(g_side,mi,i*8,13);
+    // batch47: 20000 entri (model 1000 ter-seed status
+    // loaded dulu menunjuk mi null di batas 1000).
+    if(mi>=0) for(int i=0;i<20000;++i) globPtr(g_side,mi,i*8,13);
     gVec("TheCamera",8,{10.0f,20.0f,30.0f}); gPtr("TheCamera",0x18,15); gF32("TheCamera",0xF4,1.0f);
     gVec("TheCamera",0xE0,{0.0f,1.0f,0.0f}); gPtr("TheCamera",0x930,21); gF32("TheCamera",0x980,0.0f); gF32("TheCamera",0x984,1.0f);
     gI32("_ZN6CTimer22m_snTimeInMillisecondsE",0,100000); gI32("_ZN6CTimer14m_FrameCounterE",0,variant?101:100);
@@ -3105,6 +3107,16 @@ void seedStreamGlobals(int variant){
     gI32("_ZN10CStreaming18ms_memoryAvailableE",0,25600000); gI32("_ZN10CStreaming24desiredNumVehiclesLoadedE",0,12);
     gU8("_ZL29bLoadVehiclesWhenLoadingScene",0,1);
     int info=globIdx("_ZN10CStreaming16ms_aInfoForModelE");
+    // batch47: inisialisasi SELURUH array info seperti
+    // seed wave23 yang pass (next/prev/nextModelOnCd=-1,
+    // cdPosn=i*10, cdSize=1, status=0). Nol sisa seedAll
+    // = next=0/nextModelOnCd=0 untuk entri tak ter-seed:
+    // rantai model-on-CD dan scan list berjalan ke
+    // model 0 berulang. Seed khusus di bawah menimpa.
+    if(info>=0)for(int i=0;i<26316;++i){unsigned char* e=glob(g_side,info)+i*0x14;
+      *reinterpret_cast<int16_t*>(e)=-1;*reinterpret_cast<int16_t*>(e+2)=-1;
+      *reinterpret_cast<int16_t*>(e+4)=-1;*reinterpret_cast<uint32_t*>(e+8)=(uint32_t)(i*10);
+      *reinterpret_cast<uint32_t*>(e+0xC)=1;e[0x10]=0;}
     // batch46: sentinel list adalah 4 entri terakhir array
     // (26312..26315 dari 26316, sama seperti seed wave23),
     // BUKAN model 0..3. Seed lama menjadikan model 0/1
@@ -3140,6 +3152,48 @@ void seedStreamGlobals(int variant){
     int files=globIdx("_ZN10CStreaming8ms_filesE");
     if(files>=0){std::strcpy((char*)glob(g_side,files),"TEXDB\\GTA3.IMG");*reinterpret_cast<int32_t*>(glob(g_side,files)+0x2C)=111;}
     gI32("_ZL15gGta3ImageIndex",0,0); gPtr("_ZN9CPopCycle15m_pCurrZoneInfoE",0,19);
+    // batch47: pointer global yang selama ini nol.
+    // renderQueue: FlushChannels deref *renderQueue
+    // tanpa cek null (queue di fab18: byte 0x3E8=1
+    // melewati Process sink, ptr 0x400/0x418/0x420 ke
+    // fab20 agar cek flush 0x418+0x400>0x400 false).
+    gPtr("renderQueue",0,18);
+    fab(g_side,18)[0x3E8]=1; fab(g_side,18)[0x3E9]=0;
+    fAt<void*>(g_side,18,0x400)=fab(g_side,20)+0x2000;
+    fAt<void*>(g_side,18,0x418)=fab(g_side,20);
+    fAt<void*>(g_side,18,0x420)=fab(g_side,20);
+    fabI32(g_side,18,0x428,0);
+    // ms_rwObjectInstances: sentinel + store 16 link di
+    // fab18+0x800 (AddEntity/RenderEntity/DeleteRwObjects
+    // berjalan di list ini; nol = GetFirstFreeLink
+    // membaca next null sebagai link).
+    {int inst=globIdx("_ZN10CStreaming20ms_rwObjectInstancesE");
+     if(inst>=0){unsigned char* b=glob(g_side,inst);
+       unsigned char* store=fab(g_side,18)+0x800;
+       auto put=[&](unsigned char* q,size_t off,void* v){*reinterpret_cast<void**>(q+off)=v;};
+       put(b,0x10,b+0x18); put(b+0x18,0x08,b);
+       put(b+0x30,0x10,store); put(store,0x08,b+0x30);
+       for(int i=0;i<16;++i){unsigned char* l=store+i*0x18;
+         put(l,0,nullptr);
+         put(l,0x10,i<15?(void*)(store+(i+1)*0x18):(void*)(b+0x48));
+         if(i>0)put(l,0x08,store+(i-1)*0x18);}
+       put(b+0x48,0x08,store+15*0x18); put(b,0x60,store);}}
+    // vehiclesLoaded/pedsLoaded: nol = model 0 termuat
+    // 23x/8x; isi -1 + ped contoh, numPedsLoaded=3 di
+    // atas tetap (7,123,290).
+    {int vl=globIdx("_ZN10CStreaming17ms_vehiclesLoadedE");
+     if(vl>=0)for(int i=0;i<23;++i)*reinterpret_cast<int16_t*>(glob(g_side,vl)+i*2)=-1;
+     int pl=globIdx("_ZN10CStreaming13ms_pedsLoadedE");
+     if(pl>=0){const int peds[8]={7,123,290,-1,-1,-1,-1,-1};
+       for(int i=0;i<8;++i)*reinterpret_cast<int32_t*>(glob(g_side,pl)+i*4)=peds[i];}}
+    // Image offsets/sizes + files lsn semua slot +
+    // channel bufferOffset (nol semua sebelumnya).
+    for(int i=0;i<6;++i){gI32("_ZN10CStreaming15ms_imageOffsetsE",i*4,i*100000);
+      gI32("_ZN10CStreaming13ms_imageSizesE",i*4,100000);}
+    gI32("_ZN10CStreaming12ms_imageSizeE",0,100000);
+    if(files>=0)for(int i=0;i<8;++i)*reinterpret_cast<int32_t*>(glob(g_side,files)+i*0x30+0x2C)=111*(i+1);
+    if(ch>=0)for(int c=0;c<2;++c){unsigned char* q=glob(g_side,ch)+c*0x98;
+      for(int i=0;i<16;++i)*reinterpret_cast<int32_t*>(q+0x40+i*4)=i*2048;}
 }
 
 void seedInteriorB4(int variant){

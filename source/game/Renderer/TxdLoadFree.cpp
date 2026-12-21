@@ -62,7 +62,7 @@ uint16* ext_CTextGet(void* text, const char* key)
 // ---- globals ------------------------------------------------------
 float texLoadTime;  // 0xD2854C
 int32 texNumLoaded; // 0xD28550
-static int32 numberTextures;  // 0x88F620 (_ZL14numberTextures)
+static int32 numberTextures = -1; // 0x88F620, .data init -1
 static uint32 streamPosition; // 0xD28560 (_ZL14streamPosition)
 
 // Stream word at +0x10 saved by Read1 / diffed by Read2 (TERAMATI

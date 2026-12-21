@@ -254,13 +254,20 @@ std::string fbits(float f) {
 // lama dipulihkan sesudahnya. Bukan klaim verified:
 // crash tetap fail, hanya terlokalisasi.
 sigjmp_buf g_crashJmp;
+sigjmp_buf g_crashJmpCompare; // batch47 armed=2
 volatile sig_atomic_t g_crashArmed = 0;
 volatile sig_atomic_t g_crashSig = 0;
 char g_crashLast[192] = {};
 void crashHandler(int sig) {
     if (g_crashArmed) {
         g_crashSig = sig;
-        siglongjmp(g_crashJmp, sig);
+        // batch47: armed=2 fase compare runScripts
+        // (exit/abort di komparasi/teardown antar-skrip
+        // dulu unarmed -> crash case tanpa nama, mis.
+        // batch46 batch2_coremath_init sig6).
+        siglongjmp(g_crashArmed == 2 ? g_crashJmpCompare
+                                     : g_crashJmp,
+                   sig);
     }
     // batch45: crash di luar armed (snapState/komparasi/
     // teardown sesudah invoke) JANGAN _exit(128+sig):
@@ -1208,7 +1215,8 @@ Sink g_sinks[] = {
     {"_ZN10CMemoryMgr6MallocEm", "CMemoryMgr::Malloc", "l", 'I', "", "", ""},
     {"_ZN10CModelInfo11AddPedModelEi", "CModelInfo::AddPedModel", "i", 'I', "", "", ""},
     {"_ZN10CModelInfo12AddTimeModelEi", "CModelInfo::AddTimeModel", "i", 'I', "", "", ""},
-    {"_ZN10CModelInfo12GetModelInfoEPKcPi", "CModelInfo::GetModelInfo#id", "sq", 'P', "getmodelinfo", "", ""},
+    // batch47 spec sp bukan sq: &id out-param murni, q membaca slot belum terinisialisasi
+    {"_ZN10CModelInfo12GetModelInfoEPKcPi", "CModelInfo::GetModelInfo#id", "sp", 'P', "getmodelinfo", "", ""},
     {"_ZN10CModelInfo12GetModelInfoEPKcii", "CModelInfo::GetModelInfo#range", "sii", 'P', "getmodelinfo2", "", ""},
     {"_ZN10CModelInfo13AddClumpModelEi", "CModelInfo::AddClumpModel", "i", 'I', "", "", ""},
     {"_ZN10CModelInfo14AddAtomicModelEi", "CModelInfo::AddAtomicModel", "i", 'I', "", "", ""},
@@ -2504,7 +2512,15 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
     } else if (sink.ret == 'M') {
         cap.retX = cap.sret;
         line += ",ret=" + ptrTag((const void*)(uintptr_t)cap.retX);
-    } else {
+    } else if (sink.ret != 'P' && sink.ret != 'S') {
+        // batch47: rantai else-if kedua ini dulu menimpa
+        // retX preset 'P'/'S' di atas dengan preset.i
+        // (0): log menulis ret=F15/F23 tetapi badan
+        // menerima null (batch46 batch5 entity
+        // RpSkinGeometryGetSkin tak terpanggil,
+        // render2d DisplayTargettingDebug(null);
+        // batch4 crash dua sisi dari ptr sink null).
+        // batch2/3 satu rantai, tidak kena.
         cap.retX = (uint64_t)preset.i;
         line += ",ret=" + num((long long)(int32_t)preset.i);
     }
@@ -4307,6 +4323,48 @@ std::string snapState() {
     return s + ")";
 }
 
+// batch47: statefields hanya hash fab (batch46 batch2
+// fileloader F3/physical F1 tak bisa ditriase).
+// Salin fab per sisi sesudah invoke, sebut kata
+// 8-byte ternormalisasi (sama hashNorm) yang beda.
+alignas(16) unsigned char g_fabSnap[2][kFabCount][kFabSize];
+uint64_t normWordDiff(uint64_t q) {
+    std::string t = ptrTag((const void*)(uintptr_t)q);
+    if (t == "asing" || q < 0x10000) return q;
+    uint64_t th = 1469598103934665603ull;
+    for (char c : t) {
+        th ^= (unsigned char)c;
+        th *= 1099511628211ull;
+    }
+    return th ^ 0x9e3779b97f4a7c15ull;
+}
+std::string fabDiff() {
+    std::string r = " fabdiff[";
+    int shown = 0, total = 0;
+    for (int i = 0; i < kFabCount; ++i)
+        for (size_t off = 0; off + 8 <= kFabSize; off += 8) {
+            uint64_t a, b;
+            std::memcpy(&a, g_fabSnap[0][i] + off, 8);
+            std::memcpy(&b, g_fabSnap[1][i] + off, 8);
+            a = normWordDiff(a);
+            b = normWordDiff(b);
+            if (a == b) continue;
+            ++total;
+            if (shown < 6) {
+                if (shown) r += ";";
+                char buf[96];
+                std::snprintf(buf, sizeof buf,
+                              "F%d+0x%zx:%016llx/%016llx", i,
+                              off, (unsigned long long)a,
+                              (unsigned long long)b);
+                r += buf;
+                ++shown;
+            }
+        }
+    if (total > shown) r += ";+" + num(total - shown);
+    return r + "]";
+}
+
 // ------------------------------------------------------------ runner
 struct Script {
     const char* name;
@@ -4373,6 +4431,8 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 crashStage("snapState");
                 logs[side] = g_out;
                 states[side] = snapState();
+                std::memcpy(g_fabSnap[side], g_fab,
+                            sizeof g_fab);
                 g_crashArmed = 0;
             } else {
                 // batch44: crash terlokalisasi, tetap fail.
@@ -4386,6 +4446,9 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 states[side] = "crash";
             }
         }
+        crashStage((std::string("compare ") + script.name).c_str());
+        if (sigsetjmp(g_crashJmpCompare, 1) == 0) {
+        g_crashArmed = 2;
         bool ok = logs[0] == logs[1] && rets[0] == rets[1] &&
                   states[0] == states[1] && !crashSigSide[0] &&
                   !crashSigSide[1];
@@ -4440,11 +4503,24 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                           (i < logs[1].size() ? logs[1][i] : "-");
             if (states[0] != states[1] && !crashSigSide[0] &&
                 !crashSigSide[1])
-                detail += stateFieldDiff(states[0], states[1]);
+                detail += stateFieldDiff(states[0], states[1]) +
+                          fabDiff();
             detail += reasons;
             c.check(false, detail.c_str());
         } else {
             c.check(true, script.name);
+        }
+        g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            c.check(false,
+                    (std::string(what) + " " + script.name +
+                     " crash compare sig" +
+                     num((long long)g_crashSig) +
+                     " last=" + g_crashLast)
+                        .c_str());
         }
     }
     crashRestore();
@@ -5149,10 +5225,17 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
         {"_ZN16cHandlingDataMgr16LoadHandlingDataEv", 0x55F898},
         {"_ZN11CWeaponInfo14LoadWeaponDataEv", 0x560EA8},
     };
-    static const int sinkIds[] = {6,11,15,20,21,25,29,32,33,43,46,61,67,71,81,82,84,87,91,92,95,100,103,104,108,109,110,111,112,113,114,115,116,117,118,119,120,121,138,139,142,151,152,156,157,158,159,160,161,172,174,175,176,198,200,201,202,205,209,210,212,213,214,222,232,236,237,240,243,244,245,246,247,248,251,252,253,254,255,256,273,274,275,283,284,294,404,417,443,450,463,465,476,482,483,484,485,486,487,491,497,498,512,513,514,515,516,517,518,519,520,521,522,524,525,526,527,528,529,530,536,537,539,540,541,562,563,564,565,567,568,569,570,571,603,604,605,606};
+    // batch47: sink 160 LoadLine TIDAK dipatch di case
+    // ini: klaim LoadLevel/ObjectTypes/Scene/2dEffect
+    // se-TU dengan LoadLine di rev (panggilan direct/
+    // inline -> ReadLine sink), sedangkan orig lewat
+    // GOT -> LoadLine sink; log asimetris (batch46
+    // logdiff LoadLine vs ReadLine). Tanpa patch,
+    // LoadLine asli dua sisi sama-sama ke ReadLine sink.
+    static const int sinkIds[] = {6,11,15,20,21,25,29,32,33,43,46,61,67,71,81,82,84,87,91,92,95,100,103,104,108,109,110,111,112,113,114,115,116,117,118,119,120,121,138,139,142,151,152,156,157,158,159,161,172,174,175,176,198,200,201,202,205,209,210,212,213,214,222,232,236,237,240,243,244,245,246,247,248,251,252,253,254,255,256,273,274,275,283,284,294,404,417,443,450,463,465,476,482,483,484,485,486,487,491,497,498,512,513,514,515,516,517,518,519,520,521,522,524,525,526,527,528,529,530,536,537,539,540,541,562,563,564,565,567,568,569,570,571,603,604,605,606};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 10, patches, grestore,
-                   sinkIds, 138, "loaders")) return;
+                   sinkIds, 137, "loaders")) return;
     std::vector<Script> scripts0 = {{"loaders utama", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;

@@ -2723,9 +2723,29 @@ void case_batch2_nv(dt::Ctx& c) {
     };
     auto snapQueue = [&](int side) {
         unsigned char* q = static_cast<unsigned char*>(gQueue.p[side]);
+        // Batch47: mask ekor NVEvent (24 byte) yang tidak
+        // dipakai tipe-nya. Orig membangun event di stack
+        // tanpa inisialisasi penuh lalu menyalin 24 byte;
+        // rev NVEvent ev{} ternolkan. Byte ekor orig =
+        // sampah stack tak tentu (batch46 key down-repeat-up
+        // next/head sama, eventsHash beda), bukan perilaku.
+        // Data terpakai di +4: key/touch/accel 12, char 4,
+        // multi 20, size 8, quit/pause/resume/lomem 0.
+        unsigned char evs[0x1800];
+        std::memcpy(evs, q + 0xa8, sizeof evs);
+        for (int i = 0; i < 256; ++i) {
+            unsigned char* ev = evs + i * 24;
+            int type = atc<int>(ev, 0);
+            int used = type == 4 ? 20
+                       : type == 1 || type == 3 || type == 5 ? 12
+                       : type == 6 ? 8
+                       : type == 2 ? 4
+                                   : 0;
+            std::memset(ev + 4 + used, 0, 24 - 4 - used);
+        }
         out("queue next=" + num(atc<int>(q, 0)) +
             " head=" + num(atc<int>(q, 4)) + " eventsHash=" +
-            hashNorm(q + 0xa8, 0x1800) +
+            hashBytes(evs, sizeof evs) +
             " caps=" + num(gCaps.v<unsigned char>(side)) +
             " finishing=" +
             num(gFinishing.v<unsigned char>(side)));
@@ -3278,8 +3298,15 @@ void case_batch2_mpg123(dt::Ctx& c) {
             g_pre.tellRet = 0;
             g_pre.skipRet = kind == 2 ? -1 : 0;
             if (kind == 1) g_pre.skipRet = 100 + 417 * 5;
-            if (kind == 3) g_pre.skipRet = 0;
-            long frame = kind == 0 ? 5 : 5;
+            // Batch47: kind3 frame=5 -> tocpos=0, framepos=0,
+            // num=2>=framepos sehingga jalur read_frame
+            // langsung, skip_bytes tidak pernah dipanggil
+            // (model hilang batch46, log kedua sisi sama).
+            // Frame 500: tocpos=50, framepos=500>num,
+            // bytepos=toc[50]/256*417000=81445; skipRet
+            // harus sama bytepos agar seek lanjut.
+            if (kind == 3) g_pre.skipRet = 81445;
+            long frame = kind == 3 ? 500 : 5;
             int r = callClaim(
                 [&] { return seekFn[side](mh, frame); });
             out("seekFrame rc=" + num(r));

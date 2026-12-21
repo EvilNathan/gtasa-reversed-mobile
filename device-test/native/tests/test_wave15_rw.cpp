@@ -645,30 +645,39 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
                     contains(sym, "KeyFrameStream");
         bool interp = contains(sym, "RtAnimInterpolator");
         if (anim || interp) {
+            // Batch47: real keyframe sizes (hanim 0x30,
+            // uvanim 0x28; stream-write stride TERAMATI
+            // 0x256EC8/0x25FD28). The old 0x20 stride made
+            // frame[1] reads land on frame[2]'s prev pointer,
+            // leaking per-side heap low bytes into stream
+            // bytes (hanim_33 @44, uvanim_19 @92).
+            const int kfSize = fam == kHAnim ? 0x30 : 0x28;
             unsigned char* info = v + 0x400;
             poke<int32_t>(info, 0x00, 0);     // typeID
-            poke<int32_t>(info, 0x04, 0x20);  // interpKeyFrameSize
-            poke<int32_t>(info, 0x08, 0x20);  // animKeyFrameSize
+            poke<int32_t>(info, 0x04, kfSize); // interpKeyFrameSize
+            poke<int32_t>(info, 0x08, kfSize); // animKeyFrameSize
             for (int i = 0; i < 6; ++i)
                 poke<void*>(info, 0x10 + 8 * i,
                             (void*)&genericCb);
             poke<int32_t>(info, 0x50, 0x44);  // customDataSize
             unsigned char* an = interp ? v + 0x480 : v;
             poke<void*>(an, 0x00, info);      // interpInfo
-            poke<int32_t>(an, 0x08, 2);       // numFrames
+            poke<int32_t>(an, 0x08, 4);       // numFrames (2 nodes x 2)
             poke<int32_t>(an, 0x0C, 0);       // flags
             poke<float>(an, 0x10, 1.0f);      // duration
             poke<void*>(an, 0x18, v + 0x540); // pFrames
-            poke<void*>(an, 0x20, v + 0x5C0); // customData
-            std::memcpy(v + 0x5C0, "test", 5);
-            poke<int32_t>(v, 0x600, 2); // customData refCount
-            // Anim keyframes (2 nodes x 2 frames, stride 0x20):
-            // prev-frame pointer at +0x00, time at +0x08 --
+            poke<void*>(an, 0x20, v + 0x620); // customData
+            std::memcpy(v + 0x620, "test", 5);
+            poke<int32_t>(v, 0x660, 2); // customData refCount (+0x40)
+            // Anim keyframes (2 nodes x 2 times, real stride):
+            // prev-frame pointer at +0x00 (loop: t0 prev is the
+            // node's t1 frame), time at +0x08 --
             // AddAnimTime/SetCurrentTime walk both unchecked.
             for (int i = 0; i < 4; ++i) {
-                unsigned char* fr = v + 0x540 + i * 0x20;
+                unsigned char* fr = v + 0x540 + i * kfSize;
                 poke<void*>(fr, 0x00,
-                            v + 0x540 + (i >= 2 ? i - 2 : i) * 0x20);
+                            v + 0x540 +
+                                (i >= 2 ? i - 2 : i + 2) * kfSize);
                 poke<float>(fr, 0x08, i >= 2 ? 1.0f : 0.0f);
                 // Batch21: keyframe payload was all-zero, so
                 // interpolation/blend of any formula gave
@@ -682,15 +691,15 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             if (interp) {
                 poke<void*>(v, 0x00, an);     // currentAnim
                 poke<float>(v, 0x08, 0.0f);   // currentTime
-                poke<void*>(v, 0x10, v + 0x540); // pNextFrame
+                poke<void*>(v, 0x10, v + 0x540 + 2 * kfSize); // pNextFrame
                 poke<void*>(v, 0x18, nullptr);
                 poke<void*>(v, 0x20, nullptr);
                 poke<float>(v, 0x28, -1.0f);
                 poke<void*>(v, 0x30, nullptr);
                 poke<void*>(v, 0x38, nullptr);
-                poke<int32_t>(v, 0x40, 0x20);
-                poke<int32_t>(v, 0x44, 0x20);
-                poke<int32_t>(v, 0x48, 0x20);
+                poke<int32_t>(v, 0x40, kfSize);
+                poke<int32_t>(v, 0x44, kfSize);
+                poke<int32_t>(v, 0x48, kfSize);
                 poke<int32_t>(v, 0x4C, 2);    // numNodes
                 poke<int32_t>(v, 0x50, 0);
                 poke<int32_t>(v, 0x54, 0);
@@ -701,10 +710,10 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
                 // Interpolated keyframes trail at +0x80, one
                 // per node: prev/next anim-frame pointers.
                 for (int i = 0; i < 2; ++i) {
-                    poke<void*>(v, 0x80 + i * 0x20,
-                                v + 0x540 + i * 0x20);
-                    poke<void*>(v, 0x88 + i * 0x20,
-                                v + 0x580 + i * 0x20);
+                    poke<void*>(v, 0x80 + i * kfSize,
+                                v + 0x540 + i * kfSize);
+                    poke<void*>(v, 0x88 + i * kfSize,
+                                v + 0x540 + (2 + i) * kfSize);
                 }
             }
         } else if (fam == kHAnim) { // RpHAnimHierarchy
@@ -730,19 +739,19 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             // +0x60 with stride at +0x44 and keyframes at
             // +0x80, all unchecked.
             unsigned char* interp = v + 0x480;
-            poke<int32_t>(interp, 0x40, 0x20);
-            poke<int32_t>(interp, 0x44, 0x20);
-            poke<int32_t>(interp, 0x48, 0x20);
+            poke<int32_t>(interp, 0x40, 0x30);
+            poke<int32_t>(interp, 0x44, 0x30);
+            poke<int32_t>(interp, 0x48, 0x30);
             poke<int32_t>(interp, 0x4C, 2);   // numNodes
             poke<void*>(interp, 0x58, interp);
             for (int i = 0; i < 4; ++i)
                 poke<void*>(interp, 0x60 + 8 * i,
                             (void*)&genericCb);
             for (int i = 0; i < 2; ++i) {
-                poke<void*>(interp, 0x80 + i * 0x20,
-                            interp + 0x80 + i * 0x20);
-                poke<void*>(interp, 0x88 + i * 0x20,
-                            interp + 0x80 + i * 0x20);
+                poke<void*>(interp, 0x80 + i * 0x30,
+                            interp + 0x80 + i * 0x30);
+                poke<void*>(interp, 0x88 + i * 0x30,
+                            interp + 0x80 + i * 0x30);
             }
         }
         // UVAnim keyframe views keep the float pattern.
@@ -1162,6 +1171,35 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     crumb(s, "seed-views");
     for (int i = 0; i < 4; ++i)
         seedView(fx.aux + i * 0x800, fam, sym, fx, i);
+    // Batch47: interpInfo stream callbacks were null (only
+    // apply..mulRecip got genericCb), so
+    // RtAnimAnimationStreamGetSize/Write crashed calling
+    // info+0x48/+0x40 unchecked (hanim_08/37). Install the
+    // family's real per-side stream callbacks; apply/blend/
+    // interpolate/add/mulRecip keep genericCb as before.
+    if ((fam == kHAnim || fam == kUvAnim) &&
+        (contains(sym, "RtAnimAnimation") ||
+         contains(sym, "RtAnimInterpolator") ||
+         contains(sym, "RpUVAnimAddRef") ||
+         contains(sym, "RpUVAnimDestroy") ||
+         contains(sym, "RpUVAnimGetName") ||
+         contains(sym, "KeyFrameStream"))) {
+        const char* rd = fam == kHAnim
+            ? "_Z25RpHAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation"
+            : "_Z26RpUVAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation";
+        const char* wr = fam == kHAnim
+            ? "_Z26RpHAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream"
+            : "_Z27RpUVAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream";
+        const char* sz = fam == kHAnim
+            ? "_Z28RpHAnimKeyFrameStreamGetSizePK15RtAnimAnimation"
+            : "_Z29RpUVAnimKeyFrameStreamGetSizePK15RtAnimAnimation";
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* info = fx.aux + i * 0x800 + 0x400;
+            if (void* f = s.sym(rd)) poke<void*>(info, 0x38, f);
+            if (void* f = s.sym(wr)) poke<void*>(info, 0x40, f);
+            if (void* f = s.sym(sz)) poke<void*>(info, 0x48, f);
+        }
+    }
     fx.stream = nullptr;
     fx.streamWrite = false;
     crumb(s, "seed-done");
@@ -1809,9 +1847,22 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
                        ? ptrClass(fx, (const void*)v)
                        : (long)v;
         };
+        // Batch47: stubFn records 4 registers, but the
+        // proven ABIs are narrower -- stdFunc slots 0..28
+        // are 3-arg (out,in,n; every EngineFn call site in
+        // RwRaster/RwImage/RwImRaster), fpRenderStateSet/Get
+        // 30/31 are 2-arg (orig tail-call 0x27D668/0x27D6B8
+        // sets only x0/x1). The remaining registers are
+        // caller residue, not arguments: DefinedState
+        // log size was 16/14 on BOTH sides (checks count)
+        // and only residue c differed (orig=16 rev=0);
+        // matfx bump log d residue changed per build
+        // (17847/39394/3120). Zero non-argument registers;
+        // every semantic argument still compares exact.
+        long cArg = le.id == 30 || le.id == 31 ? 0 : norm(le.c);
+        long dArg = le.id < 32 ? 0 : norm(le.d);
         snap.log.push_back(
-            {le.id, norm(le.a), norm(le.b), norm(le.c),
-             norm(le.d)});
+            {le.id, norm(le.a), norm(le.b), cArg, dArg});
     }
     return snap;
 }
@@ -1855,6 +1906,18 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
         c.expectEq<uint32_t>(o.streamPos, r.streamPos,
                              lab("streamPos"));
         expectNorm(c, o.streamBytes, r.streamBytes, lab("streamBytes"));
+        if (contains(en.sym, "RpUVAnimParamKeyFrameApply")) {
+            // Batch47: aux view0 is the output RwMatrixTag;
+            // pad1/pad2/pad3 (0x1C/0x2C/0x3C) are unwritten
+            // -- orig RwMatrixRotate memcpy's a stack result
+            // whose pads are residue (aux @44 orig=01),
+            // rev zero-inits them. Mask only those pads;
+            // right/up/at/pos/flags compare exact.
+            for (auto* aux : {&o.aux, &r.aux})
+                for (size_t off : {0x1Cu, 0x2Cu, 0x3Cu})
+                    if (off + 4 <= aux->size())
+                        std::memset(aux->data() + off, 0, 4);
+        }
         expectNorm(c, o.aux, r.aux, lab("aux"));
         expectNorm(c, o.mat, r.mat, lab("mat"));
         expectNorm(c, o.atomic, r.atomic, lab("atomic"));
@@ -1894,14 +1957,21 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
         // Recording-stub log: same calls, same normalised
         // args (batch21; render/defined-state entries were
         // previously compared on return class alone).
-        c.expectEq<size_t>(o.log.size(), r.log.size(), en.sym);
+        c.expectEq<size_t>(o.log.size(), r.log.size(),
+                           lab("logSize"));
         for (size_t i = 0;
              i < o.log.size() && i < r.log.size(); ++i) {
-            c.expectEq<int>(o.log[i].id, r.log[i].id, en.sym);
-            c.expectEq<long>(o.log[i].a, r.log[i].a, en.sym);
-            c.expectEq<long>(o.log[i].b, r.log[i].b, en.sym);
-            c.expectEq<long>(o.log[i].c, r.log[i].c, en.sym);
-            c.expectEq<long>(o.log[i].d, r.log[i].d, en.sym);
+            char field[64];
+            auto flab = [&](const char* f) -> const char* {
+                std::snprintf(field, sizeof field, "log[%zu].%s",
+                              i, f);
+                return lab(field);
+            };
+            c.expectEq<int>(o.log[i].id, r.log[i].id, flab("id"));
+            c.expectEq<long>(o.log[i].a, r.log[i].a, flab("a"));
+            c.expectEq<long>(o.log[i].b, r.log[i].b, flab("b"));
+            c.expectEq<long>(o.log[i].c, r.log[i].c, flab("c"));
+            c.expectEq<long>(o.log[i].d, r.log[i].d, flab("d"));
         }
         c.expectEq<int>(o.probeKind, r.probeKind, en.sym);
         if (o.probeKind == 1)
@@ -1986,6 +2056,17 @@ void attachPrereqs(const Side& s, Fam fam) {
     if (fam == kHandy) {
         crumb(s, "attach-skin-prereq");
         s.fn<AttachFn>("RpSkinPluginAttach")();
+        // Batch47: Get2DEffectAtomic reads the geometry
+        // 2d-effect plugin slot at g2dEffectPluginOffset;
+        // without the attach the rev offset is 0 (orig
+        // global is set by its own attach in-game) and the
+        // callback dereferences geometry+0 as a plugin
+        // block (handy_00 crash). Attach as unclaimed
+        // setup, like skin/hanim above.
+        crumb(s, "attach-2deffect-prereq");
+        if (auto attach = s.fnOpt<AttachFn>(
+                "_ZN9C2dEffect12PluginAttachEv"))
+            attach();
     }
 }
 // Raw WorldOpen return per side (diag s19): nullptr means

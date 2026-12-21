@@ -578,7 +578,7 @@ const RpMTEffect* RpMTEffectWrite(const RpMTEffect* effect) {
     RwStream* stream = RwStreamOpen(rwSTREAMFILENAME,
                                     rwSTREAMWRITE, effect->name);
     if (!stream)
-        return effect; // quirk: non-null on open failure
+        return nullptr; // orig 0x259750 cbz -> epilogue, x0=0
     const RpMTEffect* result =
         RpMTEffectStreamWrite(effect, stream);
     RwStreamClose(stream, nullptr);

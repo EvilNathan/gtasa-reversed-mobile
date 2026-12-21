@@ -1368,13 +1368,14 @@ ALCboolean alcCloseDevice(ALCdevice *device) {
 }
 
 ALCint alcGetDeviceReferenceCount(ALCdevice *device) {
-    // Batch46 (batch45 A/B): device capture terdaftar dan
-    // device tak terdaftar sama-sama return -1 di orig,
-    // tanpa LastError diset (strayErr orig 0, rev lama
-    // 0xa001 + return 0). Jadi tidak ketemu -> -1, tanpa
-    // error. Apakah capture memang ditolak (hanya
-    // playback yang dihitung) BELUM TERBUKTI; fixture
-    // batch2 kini memakai device playback untuk membedakan.
+    // Batch47 (batch46 A/B): device playback terdaftar
+    // return ref-nya (4,2 cocok), device tak terdaftar
+    // return -1 DAN LastNullDeviceError=0xa001 di orig
+    // (globals lastNull orig 0000a001, rev 0; satu-satunya
+    // failure case_batch2_alc). Batch45 strayErr yang
+    // dibaca adalah LastError device (+0x50), bukan error
+    // null global. Capture terdaftar juga -1 (batch45),
+    // jadi capture diperlakukan tidak ketemu.
     LockLists();
     ALCdevice *found = nullptr;
     for (ALCdevice *d = DeviceList; d; d = d->next)
@@ -1384,6 +1385,7 @@ ALCint alcGetDeviceReferenceCount(ALCdevice *device) {
         }
     ALCint ref = found ? (ALCint)found->ref : -1;
     UnlockLists();
+    if (!found) SetNullError(ALC_INVALID_DEVICE);
     return ref;
 }
 

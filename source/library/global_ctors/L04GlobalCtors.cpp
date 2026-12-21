@@ -394,7 +394,7 @@ void GlobalSubI_AEDataStream_cpp() {
 // registers its __cxx_global_array_dtor @ 0x234678 (bare ret)
 // with a null argument; no object is constructed (TERAMATI).
 // Which array it belongs to is BELUM TERBUKTI.
-void GlobalArrayDtor_AEPedSpeech() {}
+void GlobalArrayDtor_AEPedSpeech() { asm volatile("" ::: "memory"); }
 void GlobalSubI_AEPedSpeechAudioEntity_cpp() {
     AtexitArray(&GlobalArrayDtor_AEPedSpeech);
 }
@@ -492,11 +492,19 @@ void GlobalSubI_AudioEngine_cpp() {
 // Camera.cpp array dtors: @ 0x234884 CMatrix D1 on the matrix
 // subobject (+0x40) of gHandShaker[5..0] (stride 0xA0);
 // @ 0x2348D0 bare ret (registered last, null arg).
+// Batch47: badan dtor kosong diberi asm volatile kosong --
+// tanpa itu clang mengelisikan registrasi __cxa_atexit
+// dtor trivial/kosong (terbukti host clang -O2: reg_empty
+// jadi ret polos, reg_opaque tetap call __cxa_atexit),
+// sehingga batch46 orig mencatat atexit camColVars dan
+// rev tidak. Asm kosong tidak mengeluarkan instruksi;
+// badan tetap bare ret seperti orig. Pola sama untuk
+// dtor array kosong terdaftar lain di file ini + L06.
 void GlobalArrayDtor_Camera_handShaker() {
     for (int i = 5; i >= 0; --i)
         CMatrix_dtor(B(gHandShaker) + i * 0xA0 + 0x40);
 }
-void GlobalArrayDtor_Camera_camColVars() {}
+void GlobalArrayDtor_Camera_camColVars() { asm volatile("" ::: "memory"); }
 
 // _GLOBAL__sub_I_Camera.cpp @ 0x2348D4. In order (TERAMATI):
 // 1. gHandShaker[6] (stride 0xA0), inlined ctor per element:
@@ -748,7 +756,7 @@ void GlobalSubI_Main_cpp() {
 }
 
 // Pad.cpp array dtor @ 0x234F80: bare ret.
-void GlobalArrayDtor_Pad() {}
+void GlobalArrayDtor_Pad() { asm volatile("" ::: "memory"); }
 
 // _GLOBAL__sub_I_Pad.cpp @ 0x234F84: inlined ctors of the three
 // mouse states, vecMouseDelta/vecLastMouse, and Pads[2]
@@ -1023,7 +1031,7 @@ void GlobalSubI_loadingscreen_cpp() {
 
 // Radar.cpp array dtors: @ 0x235F34 bare ret; @ 0x235F38
 // CSprite2d D1 on RadarBlipSprites[63..0], stride 8.
-void GlobalArrayDtor_Radar_trivial() {}
+void GlobalArrayDtor_Radar_trivial() { asm volatile("" ::: "memory"); }
 void GlobalArrayDtor_Radar_blips() {
     for (int i = 63; i >= 0; --i)
         CSprite2d_dtor(B(RadarBlipSprites) + i * 8);

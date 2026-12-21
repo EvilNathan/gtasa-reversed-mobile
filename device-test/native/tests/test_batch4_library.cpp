@@ -1267,10 +1267,28 @@ ZFab makeZFab(Fab& fab, const unsigned char* input, size_t inLen,
     at<unsigned long>(st, 0x60) = 1;         // adler
     return z;
 }
-std::string zSnap(const ZFab& z, const char* tag) {
+std::string zSnap(const ZFab& z, const char* tag,
+                  bool maskInternal = false) {
     const unsigned char* s = z.s;
     const unsigned char* st = z.strm;
     int pending = atc<int>(s, 0x28);
+    // Batch47: sesudah _tr_flush_block+init_block, node
+    // internal dyn tree (>=elems: freq gabungan/dad) adalah
+    // state mati -- build_tree berikut menimpanya dari
+    // node=elems, dan init_block hanya mereset freq daun.
+    // Batch46 flush kind5: pending/pendHash/bi/eob/heapLen/
+    // heapMax/lmax/dmax/blmax/bl/blCount orig sama dengan
+    // simulasi rev host, dynL/dynD hash beda. Mask hanya
+    // node internal pada snap flush; daun freq/len,
+    // pending, heap, depth tetap dibandingkan penuh, dan
+    // snap build_tree kind3/4 tetap tanpa mask.
+    auto dynHash = [&](int off, int entries, int elems) {
+        if (!maskInternal) return hashNorm(s + off, entries * 4);
+        unsigned char buf[573 * 4];
+        std::memcpy(buf, s + off, entries * 4);
+        std::memset(buf + elems * 4, 0, (entries - elems) * 4);
+        return hashBytes(buf, entries * 4);
+    };
     unsigned long totalOut = atc<unsigned long>(st, 0x28);
     return std::string(tag) +
         " pending=" + num(pending) +
@@ -1310,9 +1328,9 @@ std::string zSnap(const ZFab& z, const char* tag) {
         " lmax=" + num(atc<int>(s, 0xb48)) +
         " dmax=" + num(atc<int>(s, 0xb60)) +
         " blmax=" + num(atc<int>(s, 0xb78)) +
-        " dynL=" + hashNorm(s + 0xbc, 573 * 4) +
-        " dynD=" + hashNorm(s + 0x9b0, 61 * 4) +
-        " bl=" + hashNorm(s + 0xaa4, 39 * 4) +
+        " dynL=" + dynHash(0xbc, 573, 286) +
+        " dynD=" + dynHash(0x9b0, 61, 30) +
+        " bl=" + dynHash(0xaa4, 39, 19) +
         " blCount=" + hashBytes(s + 0xb88, 32) +
         " heap=" + hashBytes(s + 0xba8, 573 * 4) +
         " depth=" + hashBytes(s + 0x14a4, 573) +
@@ -1498,7 +1516,7 @@ void case_batch4_zlib_trees(dt::Ctx& c) {
                 callClaimVoid([&] {
                     flushBlk[side](s, buf, slen, kind != 5 ? 1 : 0);
                 });
-                out(zSnap(z, "flush"));
+                out(zSnap(z, "flush", true));
             }
             out("trees kind=" + num(kind));
         };

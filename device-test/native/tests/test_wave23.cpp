@@ -2467,7 +2467,10 @@ DT_TEST(world_postfx, w23_wa03_font,
         "_ZN5CFont16RenderFontBufferEv",
         "_ZN5CFont12RenderStringEffPtS0_f",
         "_ZN5CFont21PrintStringFromBottomEffPt",
-        "_ZN5CFont22ProcessStringToDisplayEffPt") {
+        "_ZN5CFont22ProcessStringToDisplayEffPt",
+        "_ZN5CFont11PrintStringEffPt",
+        "_ZN5CFont20ProcessCurrentStringEhffPt",
+        "_ZN5CFont9PrintCharEfft") {
     Side o, r;
     if (!setupEngine(c, o, r)) return;
     FontSeed seed;
@@ -2525,6 +2528,28 @@ DT_TEST(world_postfx, w23_wa03_font,
         put<float>(d, 0x0C, 0.0f);
         flush();
         flush();  // kosong lagi
+        // batch47: klaim font_print wave18 yang kosong
+        // (TODO, checks=0) dipindah ke sini dengan replay
+        // nyata; case kosong itu dipensiun.
+        auto print = s.fn<void (*)(float, float, uint16_t*)>(
+            "_ZN5CFont11PrintStringEffPt");
+        auto ps = gxt("Print ~y~string 42");
+        print(120, 240, ps.data());
+        auto star = gxt("*skip");
+        print(120, 260, star.data());
+        print(120, 280, empty.data());
+        auto cur = s.fn<int16_t (*)(uint8_t, float, float,
+                                    uint16_t*)>(
+            "_ZN5CFont20ProcessCurrentStringEhffPt");
+        auto cs = gxt("Current string wrap test here");
+        (void)cur(1, 100, 320, cs.data());
+        (void)cur(0, 100, 340, cs.data());
+        auto pc = s.fn<void (*)(float, float, uint16_t)>(
+            "_ZN5CFont9PrintCharEfft");
+        pc(200, 400, (uint16_t)'A');
+        pc(220, 400, (uint16_t)'z');
+        pc(240, 400, (uint16_t)0x20);
+        flush();
         return std::vector<uint8_t>{};
     };
     replay(c, o, r, run, "wa03 font");
@@ -5632,10 +5657,16 @@ struct Fix {
     void seedAll(int side, const Cfg& cfg) {
         seedArena(cfg);
         seedPoolStore(cfg);
-        seedSide(0, cfg);
-        seedSide(1, cfg);
-        seedIpl(0, cfg, *c);
-        seedIpl(1, cfg, *c);
+        // batch47: seed HANYA sisi yang akan jalan. Arena
+        // bersama (g_linkStore/g_node) menyimpan pointer
+        // sentinel/head per-sisi; seedSide(0) lalu
+        // seedSide(1) membuat run orig meng-unlink lewat
+        // sentinel rev (firstFree orig tidak maju:
+        // render_links orig ffNext=store0, rev=store1,
+        // padahal disasm AddEntity 0x398CE4 meng-unlink
+        // prev->next). Capture hanya membaca sisi ini.
+        seedSide(side, cfg);
+        seedIpl(side, cfg, *c);
         g_miType = cfg.mi[0].type;
         g_miAnim = cfg.mi[0].anim;
         g_miTime = cfg.mi[0].time ? (void*)g_col[7] : nullptr;

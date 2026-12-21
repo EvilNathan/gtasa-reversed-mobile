@@ -90,6 +90,14 @@ extern "C" void INT123_frame_init_par(L23MpgHandle* fr, L23MpgPars* mp) {
     if (mp) std::memcpy(fr->raw + 0xb578, mp, 0x150);
     else default_pars(fr->raw + 0xb578);
     F<int32_t>(fr, 0x942c) = 0;
+    // Batch47: jsbound (0x9414) dinolkan di handle baru.
+    // Batch45/46 mh-pre sesudah get_next_frame layer1:
+    // orig jsbound=0, rev 32 warisan blok malloc handle
+    // layer2 sebelumnya yang ter-free (passthrough
+    // recorder di luar claim); do_layer1 memakai jsbound
+    // lokal dan tidak membaca field ini, do_layer2
+    // menimpanya. Tanpa penolan, nilai field tak tentu.
+    F<int32_t>(fr, 0x9414) = 0;
     frame_fixed_reset(fr);
     F<int64_t>(fr, 0x93f0) = 0;
     F<int64_t>(fr, 0x9400) = 0;

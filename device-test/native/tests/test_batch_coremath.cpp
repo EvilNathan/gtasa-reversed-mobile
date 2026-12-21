@@ -572,7 +572,11 @@ std::string ptrTag(const void* p) {
         }
     }
     for (int i = 0; i < 3; ++i)
-        if (p == g_callbackFn[i][g_side]) return kCallbackTag[i];
+        // batch47: callback rev nullptr (mangling salah
+        // 19SetRelated... di atas) membuat kata nol
+        // ter-tag callback di hashNorm/normWord.
+        if (p && p == g_callbackFn[i][g_side])
+            return kCallbackTag[i];
     {
         char marker = 0;
         uintptr_t sp = reinterpret_cast<uintptr_t>(&marker);
@@ -626,7 +630,7 @@ std::string hashNorm(const unsigned char* p, size_t n) {
                        (uint64_t)(q - base);
         }
         for (int i = 0; i < 3 && !code; ++i)
-            if ((const void*)q == g_callbackFn[i][g_side])
+            if (q && (const void*)q == g_callbackFn[i][g_side])
                 code = 0xFAB4000000000000ull | (uint64_t)i;
         if (code)
             std::memcpy(buf.data() + (a - lo), &code, 8);
@@ -1292,7 +1296,7 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
     g_callbackFn[0][1] = c.revNamedFn(
         "rev__ZN11CFileLoader22FindRelatedModelInfoCBEP8RpAtomicPv");
     g_callbackFn[1][1] = c.revNamedFn(
-        "rev__ZN11CFileLoader19SetRelatedModelInfoCBEP8RpAtomicPv");
+        "rev__ZN11CFileLoader21SetRelatedModelInfoCBEP8RpAtomicPv");
     g_callbackFn[2][0] = reinterpret_cast<void*>(base + 0x4D06D0);
     g_callbackFn[2][1] = c.revNamedFn(
         "rev__ZL25ClumpAtomicCloneAndAttachP8RpAtomicPv");
@@ -1529,7 +1533,7 @@ uint64_t normWord(int side, uint64_t w) {
                    (uint64_t)(q - base);
     }
     for (int i = 0; i < 3; ++i)
-        if ((const void*)q == g_callbackFn[i][side])
+        if (q && (const void*)q == g_callbackFn[i][side])
             return 0xFAB4000000000000ull | (uint64_t)i;
     return w;
 }

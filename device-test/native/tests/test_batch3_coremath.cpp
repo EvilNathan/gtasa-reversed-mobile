@@ -275,13 +275,20 @@ std::string fbits(float f) {
 // lama dipulihkan sesudahnya. Bukan klaim verified:
 // crash tetap fail, hanya terlokalisasi.
 sigjmp_buf g_crashJmp;
+sigjmp_buf g_crashJmpCompare; // batch47 armed=2
 volatile sig_atomic_t g_crashArmed = 0;
 volatile sig_atomic_t g_crashSig = 0;
 char g_crashLast[192] = {};
 void crashHandler(int sig) {
     if (g_crashArmed) {
         g_crashSig = sig;
-        siglongjmp(g_crashJmp, sig);
+        // batch47: armed=2 fase compare runScripts
+        // (exit/abort di komparasi/teardown antar-skrip
+        // dulu unarmed -> crash case tanpa nama, mis.
+        // batch46 batch2_coremath_init sig6).
+        siglongjmp(g_crashArmed == 2 ? g_crashJmpCompare
+                                     : g_crashJmp,
+                   sig);
     }
     // batch45: crash di luar armed (snapState/komparasi/
     // teardown sesudah invoke) JANGAN _exit(128+sig):
@@ -726,16 +733,19 @@ Sink g_sinks[] = {
     {"_Z25RpGeometryForAllMaterialsP10RpGeometryPFP10RpMaterialS2_PvES3_", "RpGeometryForAllMaterials", "pcp", 'I', "", "", ""},
     {"_Z25RpMatFXAtomicQueryEffectsP8RpAtomic", "RpMatFXAtomicQueryEffects", "p", 'I', "", "", ""},
     {"_Z35RpAnimBlendClumpGetFirstAssociationP7RpClump", "RpAnimBlendClumpGetFirstAssociation", "p", 'P', "", "", ""},
-    {"_Z6InvertRK7CMatrixRS_", "Invert", "mm", 'I', "invert", "", ""},
+    // batch47 Invert spec mp: arg2 out-param stack belum terinisialisasi
+    {"_Z6InvertRK7CMatrixRS_", "Invert", "mp", 'I', "invert", "", ""},
     {"_Z9OS_TimeMSv", "OS_TimeMS", "", 'I', "", "", ""},
     {"_ZN10CColSphere3SetEfRK7CVectorhhh", "CColSphere::Set", "pfVyyy", 'I', "", "", ""},
-    {"_ZN10CCollision16ProcessColModelsERK7CMatrixR9CColModelS2_S4_P9CColPointS6_Pfb", "CCollision::ProcessColModels", "pmpmpppro", 'I', "colmodels", "", ""},
+    // batch47 spec 8 char sesuai mangling; lama 9 char membaca stack sampah sebagai bool
+    {"_ZN10CCollision16ProcessColModelsERK7CMatrixR9CColModelS2_S4_P9CColPointS6_Pfb", "CCollision::ProcessColModels", "mpmpppro", 'I', "colmodels", "", ""},
     {"_ZN10CCollision16ProcessSphereBoxERK10CColSphereRK7CColBoxR9CColPointRf", "CCollision::ProcessSphereBox", "ppppr", 'I', "spherebox", "", ""},
     {"_ZN10CCullZones28FindTunnelAttributesForCoorsE7CVector", "CCullZones::FindTunnelAttributesForCoors", "v", 'I', "", "", ""},
     {"_ZN10CDirectory7AddItemERKNS_13DirectoryInfoE", "CDirectory::AddItem", "pp", 'P', "", "", ""},
     {"_ZN10CExplosion25RemoveAllExplosionsInAreaE7CVectorf", "CExplosion::RemoveAllExplosionsInArea", "vf", 'I', "", "", ""},
     {"_ZN10CGameLogic17IsCoopGameGoingOnEv", "CGameLogic::IsCoopGameGoingOn", "", 'I', "", "", ""},
-    {"_ZN10CModelInfo12GetModelInfoEPKcPi", "CModelInfo::GetModelInfo#id", "sq", 'P', "getmodelinfo", "", ""},
+    // batch47 spec sp bukan sq: &id out-param murni, q membaca slot belum terinisialisasi
+    {"_ZN10CModelInfo12GetModelInfoEPKcPi", "CModelInfo::GetModelInfo#id", "sp", 'P', "getmodelinfo", "", ""},
     {"_ZN10CModelInfo12GetModelInfoEPKcii", "CModelInfo::GetModelInfo#range", "sii", 'P', "getmodelinfo2", "", ""},
     {"_ZN10COcclusion22ProcessBeforeRenderingEv", "COcclusion::ProcessBeforeRendering", "", 'I', "", "", ""},
     {"_ZN10CPedGroups12GetPedsGroupEPK4CPed", "CPedGroups::GetPedsGroup", "p", 'P', "", "", ""},
@@ -2874,6 +2884,48 @@ std::string snapState() {
     return s + ")";
 }
 
+// batch47: statefields hanya hash fab (batch46 batch2
+// fileloader F3/physical F1 tak bisa ditriase).
+// Salin fab per sisi sesudah invoke, sebut kata
+// 8-byte ternormalisasi (sama hashNorm) yang beda.
+alignas(16) unsigned char g_fabSnap[2][kFabCount][kFabSize];
+uint64_t normWordDiff(uint64_t q) {
+    std::string t = ptrTag((const void*)(uintptr_t)q);
+    if (t == "asing" || q < 0x10000) return q;
+    uint64_t th = 1469598103934665603ull;
+    for (char c : t) {
+        th ^= (unsigned char)c;
+        th *= 1099511628211ull;
+    }
+    return th ^ 0x9e3779b97f4a7c15ull;
+}
+std::string fabDiff() {
+    std::string r = " fabdiff[";
+    int shown = 0, total = 0;
+    for (int i = 0; i < kFabCount; ++i)
+        for (size_t off = 0; off + 8 <= kFabSize; off += 8) {
+            uint64_t a, b;
+            std::memcpy(&a, g_fabSnap[0][i] + off, 8);
+            std::memcpy(&b, g_fabSnap[1][i] + off, 8);
+            a = normWordDiff(a);
+            b = normWordDiff(b);
+            if (a == b) continue;
+            ++total;
+            if (shown < 6) {
+                if (shown) r += ";";
+                char buf[96];
+                std::snprintf(buf, sizeof buf,
+                              "F%d+0x%zx:%016llx/%016llx", i,
+                              off, (unsigned long long)a,
+                              (unsigned long long)b);
+                r += buf;
+                ++shown;
+            }
+        }
+    if (total > shown) r += ";+" + num(total - shown);
+    return r + "]";
+}
+
 // ------------------------------------------------------------ runner
 struct Script {
     const char* name;
@@ -2940,6 +2992,8 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 crashStage("snapState");
                 logs[side] = g_out;
                 states[side] = snapState();
+                std::memcpy(g_fabSnap[side], g_fab,
+                            sizeof g_fab);
                 g_crashArmed = 0;
             } else {
                 // batch44: crash terlokalisasi, tetap fail.
@@ -2953,6 +3007,9 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 states[side] = "crash";
             }
         }
+        crashStage((std::string("compare ") + script.name).c_str());
+        if (sigsetjmp(g_crashJmpCompare, 1) == 0) {
+        g_crashArmed = 2;
         bool ok = logs[0] == logs[1] && rets[0] == rets[1] &&
                   states[0] == states[1] && !crashSigSide[0] &&
                   !crashSigSide[1];
@@ -3007,11 +3064,24 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                           (i < logs[1].size() ? logs[1][i] : "-");
             if (states[0] != states[1] && !crashSigSide[0] &&
                 !crashSigSide[1])
-                detail += stateFieldDiff(states[0], states[1]);
+                detail += stateFieldDiff(states[0], states[1]) +
+                          fabDiff();
             detail += reasons;
             c.check(false, detail.c_str());
         } else {
             c.check(true, script.name);
+        }
+        g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            c.check(false,
+                    (std::string(what) + " " + script.name +
+                     " crash compare sig" +
+                     num((long long)g_crashSig) +
+                     " last=" + g_crashLast)
+                        .c_str());
         }
     }
     crashRestore();
@@ -3750,7 +3820,7 @@ DT_TEST(batch3_coremath, batch3_coremath_playercam,
     std::vector<Script> scripts = {
         {"playercam evaluate+parachute+steal", seed,
          [](const std::vector<void*>& f) {
-             float score = 1000.0f; void* best = nullptr;
+             float score = -1.0f; void* best = nullptr; // batch47: skor 0 >= best memicu GetNearestCarDoor (kondisi orig >=, bukan <)
              callClaimVoid("CPlayerInfo::EvaluateCarPosition", f[0], [&](void* fn){ reinterpret_cast<void (*)(void*, void*, void*, float, float*, void**)>(fn)(fab(21), fab(16), fab(15), 10.0f, &score, &best); });
              callClaimVoid("CPlayerInfo::StreamParachuteWeapon", f[1], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)(fab(21), true); });
              void* obj = callClaim<void* (*)(void*, void*)>("CPlayerInfo::FindObjectToSteal", f[2], (void*)fab(21), (void*)fab(15));

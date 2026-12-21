@@ -1976,7 +1976,31 @@ void seedInfo(int side, int model, int status, int flags,
 void seedStream(int side, int variant) {
     seedPresets();
     seedModelInfo(side);
-    for (int i = 0; i < 1000; ++i) globPtr(side, 4, i * 8, 13);
+    // batch47: seluruh array info diinisialisasi seperti
+    // seed wave23 yang pass (next/prev/nextModelOnCd=-1,
+    // cdSize=1); nol sisa seedAll berarti next=0/
+    // nextModelOnCd=0 untuk 26309 entri tak ter-seed.
+    for (int i = 0; i < 26316; ++i) {
+        unsigned char* e = glob(side, 2) + i * 0x14;
+        *reinterpret_cast<int16_t*>(e) = -1;
+        *reinterpret_cast<int16_t*>(e + 2) = -1;
+        *reinterpret_cast<int16_t*>(e + 4) = -1;
+        *reinterpret_cast<uint32_t*>(e + 8) = (uint32_t)(i * 10);
+        *reinterpret_cast<uint32_t*>(e + 0xC) = 1;
+        e[0x10] = 0;
+    }
+    for (int i = 0; i < 20000; ++i) globPtr(side, 4, i * 8, 13);
+    // Channel: currentLoading -1 semua (nol = model 0
+    // sedang dimuat di kedua channel).
+    for (int ch = 0; ch < 2; ++ch) {
+        unsigned char* c = glob(side, 11) + ch * 0x98;
+        for (int i = 0; i < 16; ++i)
+            *reinterpret_cast<int32_t*>(c + i * 4) = -1;
+        *reinterpret_cast<int32_t*>(c) = 7;
+        *reinterpret_cast<int32_t*>(c + 0x80) = variant ? 1 : 0;
+        *reinterpret_cast<int32_t*>(c + 0x84) = -600;
+        *reinterpret_cast<int32_t*>(c + 0x8C) = 3;
+    }
     gAt<void*>(side, 3, 0) = glob(side, 2);
     // batch46: sentinel 4 entri terakhir array
     // (26312..26315), bukan info0/info1.
@@ -2013,9 +2037,15 @@ void seedStream(int side, int variant) {
     fabI32(side, 10, 0x10, 2);
     for (int e = 0; e < 2; ++e) {
         unsigned char* ent = fab(side, 11) + e * 0x60;
+        // batch47: entri pool stride 0x60 tidak punya
+        // vtable (hanya base fab yang di-seed setup);
+        // DeleteRwObject virtual RemoveBigBuildings
+        // deref sampah. Model 20001 juga di luar seed
+        // modelInfoPtrs lama (1000) -> mi null.
+        *reinterpret_cast<void**>(ent) = g_vt;
         *reinterpret_cast<int32_t*>(ent + 0x28) =
             e == 1 ? (1 << 8) : 0;
-        *reinterpret_cast<int16_t*>(ent + 0x32) = 20001;
+        *reinterpret_cast<int16_t*>(ent + 0x32) = 7;
         ent[0x5A] = 1;
         fab(side, 12)[e] = 0;
     }
@@ -2337,42 +2367,47 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
         {"_ZN10CStreaming11RemoveModelEi", 0x391FF0},
         {"_ZN10CStreaming14RemoveCarModelEi", 0x394F58}};
     const GDesc* gd = gdInterior;
-    int nGlob = 5;
+    // batch47: hitungan dari sizeof, bukan hardcoded.
+    // Batch46 menambah gdStream indeks 15..17 tapi
+    // nGlob tetap 15: seedStream menulis glob 15..17
+    // yang tidak terdaftar (null) -> 7 case stream
+    // crash di seed sebelum klaim.
+    int nGlob = (int)(sizeof(gdInterior) / sizeof(gdInterior[0]));
     const CalleeDesc* callees = calInterior;
-    int nCallee = 19;
+    int nCallee = (int)(sizeof(calInterior) / sizeof(calInterior[0]));
     const char* const* sinks = kInteriorSinks;
-    int nSink = 12;
+    int nSink = (int)(sizeof(kInteriorSinks) / sizeof(kInteriorSinks[0]));
     int group = 0; // 0 interior, 1 place, 2 group, 3 glass, 4 stream
     if (def.kind >= kPlaceFurn && def.kind <= kInCorner) {
         group = 1;
         callees = calPlace;
-        nCallee = 1;
+        nCallee = (int)(sizeof(calPlace) / sizeof(calPlace[0]));
         sinks = kPlaceSinks;
-        nSink = 22;
+        nSink = (int)(sizeof(kPlaceSinks) / sizeof(kPlaceSinks[0]));
     } else if (def.kind >= kGroupExit && def.kind <= kSetupPaths) {
         group = 2;
         gd = gdGroup;
-        nGlob = 6;
+        nGlob = (int)(sizeof(gdGroup) / sizeof(gdGroup[0]));
         callees = calGroup;
-        nCallee = 6;
+        nCallee = (int)(sizeof(calGroup) / sizeof(calGroup[0]));
         sinks = kGroupSinks;
-        nSink = 33;
+        nSink = (int)(sizeof(kGroupSinks) / sizeof(kGroupSinks[0]));
     } else if (def.kind >= kGlassCollision && def.kind <= kGlassBreak) {
         group = 3;
         gd = gdGlass;
-        nGlob = 8;
+        nGlob = (int)(sizeof(gdGlass) / sizeof(gdGlass[0]));
         callees = calGlass;
-        nCallee = 2;
+        nCallee = (int)(sizeof(calGlass) / sizeof(calGlass[0]));
         sinks = kGlassSinks;
-        nSink = 13;
+        nSink = (int)(sizeof(kGlassSinks) / sizeof(kGlassSinks[0]));
     } else if (def.kind >= kAddImage) {
         group = 4;
         gd = gdStream;
-        nGlob = 15;
+        nGlob = (int)(sizeof(gdStream) / sizeof(gdStream[0]));
         callees = calStream;
-        nCallee = 2;
+        nCallee = (int)(sizeof(calStream) / sizeof(calStream[0]));
         sinks = kStreamSinks;
-        nSink = 12;
+        nSink = (int)(sizeof(kStreamSinks) / sizeof(kStreamSinks[0]));
     }
     Sides s;
     SavedGlobals saved;

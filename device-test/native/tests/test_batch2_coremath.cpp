@@ -280,13 +280,20 @@ std::string fbits(float f) {
 // lama dipulihkan sesudahnya. Bukan klaim verified:
 // crash tetap fail, hanya terlokalisasi.
 sigjmp_buf g_crashJmp;
+sigjmp_buf g_crashJmpCompare; // batch47 armed=2
 volatile sig_atomic_t g_crashArmed = 0;
 volatile sig_atomic_t g_crashSig = 0;
 char g_crashLast[192] = {};
 void crashHandler(int sig) {
     if (g_crashArmed) {
         g_crashSig = sig;
-        siglongjmp(g_crashJmp, sig);
+        // batch47: armed=2 fase compare runScripts
+        // (exit/abort di komparasi/teardown antar-skrip
+        // dulu unarmed -> crash case tanpa nama, mis.
+        // batch46 batch2_coremath_init sig6).
+        siglongjmp(g_crashArmed == 2 ? g_crashJmpCompare
+                                     : g_crashJmp,
+                   sig);
     }
     // batch45: crash di luar armed (snapState/komparasi/
     // teardown sesudah invoke) JANGAN _exit(128+sig):
@@ -2132,6 +2139,48 @@ std::string snapState() {
     return s + ")";
 }
 
+// batch47: statefields hanya hash fab (batch46 batch2
+// fileloader F3/physical F1 tak bisa ditriase).
+// Salin fab per sisi sesudah invoke, sebut kata
+// 8-byte ternormalisasi (sama hashNorm) yang beda.
+alignas(16) unsigned char g_fabSnap[2][kFabCount][kFabSize];
+uint64_t normWordDiff(uint64_t q) {
+    std::string t = ptrTag((const void*)(uintptr_t)q);
+    if (t == "asing" || q < 0x10000) return q;
+    uint64_t th = 1469598103934665603ull;
+    for (char c : t) {
+        th ^= (unsigned char)c;
+        th *= 1099511628211ull;
+    }
+    return th ^ 0x9e3779b97f4a7c15ull;
+}
+std::string fabDiff() {
+    std::string r = " fabdiff[";
+    int shown = 0, total = 0;
+    for (int i = 0; i < kFabCount; ++i)
+        for (size_t off = 0; off + 8 <= kFabSize; off += 8) {
+            uint64_t a, b;
+            std::memcpy(&a, g_fabSnap[0][i] + off, 8);
+            std::memcpy(&b, g_fabSnap[1][i] + off, 8);
+            a = normWordDiff(a);
+            b = normWordDiff(b);
+            if (a == b) continue;
+            ++total;
+            if (shown < 6) {
+                if (shown) r += ";";
+                char buf[96];
+                std::snprintf(buf, sizeof buf,
+                              "F%d+0x%zx:%016llx/%016llx", i,
+                              off, (unsigned long long)a,
+                              (unsigned long long)b);
+                r += buf;
+                ++shown;
+            }
+        }
+    if (total > shown) r += ";+" + num(total - shown);
+    return r + "]";
+}
+
 // ------------------------------------------------------------ runner
 struct Script {
     const char* name;
@@ -2198,6 +2247,8 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 crashStage("snapState");
                 logs[side] = g_out;
                 states[side] = snapState();
+                std::memcpy(g_fabSnap[side], g_fab,
+                            sizeof g_fab);
                 g_crashArmed = 0;
             } else {
                 // batch44: crash terlokalisasi, tetap fail.
@@ -2211,6 +2262,9 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 states[side] = "crash";
             }
         }
+        crashStage((std::string("compare ") + script.name).c_str());
+        if (sigsetjmp(g_crashJmpCompare, 1) == 0) {
+        g_crashArmed = 2;
         bool ok = logs[0] == logs[1] && rets[0] == rets[1] &&
                   states[0] == states[1] && !crashSigSide[0] &&
                   !crashSigSide[1];
@@ -2265,11 +2319,24 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                           (i < logs[1].size() ? logs[1][i] : "-");
             if (states[0] != states[1] && !crashSigSide[0] &&
                 !crashSigSide[1])
-                detail += stateFieldDiff(states[0], states[1]);
+                detail += stateFieldDiff(states[0], states[1]) +
+                          fabDiff();
             detail += reasons;
             c.check(false, detail.c_str());
         } else {
             c.check(true, script.name);
+        }
+        g_crashArmed = 0;
+        } else {
+            g_crashArmed = 0;
+            g_inClaim = false;
+            g_inRecorder = false;
+            c.check(false,
+                    (std::string(what) + " " + script.name +
+                     " crash compare sig" +
+                     num((long long)g_crashSig) +
+                     " last=" + g_crashLast)
+                        .c_str());
         }
     }
     crashRestore();
@@ -2398,7 +2465,11 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
              return ptrTag(r0) + "," + ptrTag(r1) + "," + ptrTag(r2);
          },
          {"CALL CDummy::~CDummy", "CEntity::~CEntity[sink](F0+96",
-          "VIRT@72[sink](F1",
+          // batch47: D0 me-reset vptr ke vtable CEntity
+          // asli sebelum virt DeleteRwObject (disasm
+          // 0x4CA74C), jadi VIRT@72 stub tak pernah
+          // terpanggil; ResolveReferences sesudahnya.
+          "CEntity::ResolveReferences[sink](F1",
           "CPlaceable::~CPlaceable[sink](F1",
           "CMatrix::~CMatrix[sink](F3+", "_ZdlPv[sink](F3"},
          {}},

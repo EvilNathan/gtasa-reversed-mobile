@@ -612,8 +612,8 @@ void CAEVehicleAudioEntity::Initialise(CEntity* entity) {
     m_SirenSoundPtr = nullptr;
     m_FastSirenSoundPtr = nullptr;
     m_CurrentNitroRatio = -1.0f;
-    m_fFadeIn = 0.0f;  // PC has these two swapped; mobile
-    m_fFadeOut = 1.0f; // stores 0/1 (TERAMATI).
+    m_fFadeIn = 1.0f;  // Orig Initialise 0x489334/0x4893C4:
+    m_fFadeOut = 0.0f; // packed x10 store at +0x300 is 1/0.
     m_CurrentDummyEngineFrequency = -1.0f;
     m_fMovingPartSmoothedSpeed = 0.0f;
     m_CurrentRotorFrequency = -1.0f;

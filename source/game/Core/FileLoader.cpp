@@ -1737,18 +1737,22 @@ int32 CFileLoader::LoadAnimatedClumpObject(const char* line) {
     modelInfo->m_lodDistance = lodDistance;
     modelInfo->SetAnimFile(animName);
     uint16 modelFlags = modelInfo->m_flags;
+    // batch47 disasm 0x554DD4: csel ne memilih versi orr
+    // — empat flag pertama SET bila bit flags ada,
+    // CLEAR bila tidak (rev lama terbalik; batch46
+    // modeldef animated m_flags orig 0xfbb7 rev 0xfba9).
     modelFlags = (flags & 0xC)
-                     ? (modelFlags & ~0x2)
-                     : (modelFlags | 0x2);   // drawLast
+                     ? (modelFlags | 0x2)
+                     : (modelFlags & ~0x2);   // drawLast
     modelFlags = (flags & 0x8)
-                     ? (modelFlags & ~0x4)
-                     : (modelFlags | 0x4);   // drawAdditive
+                     ? (modelFlags | 0x4)
+                     : (modelFlags & ~0x4);   // drawAdditive
     modelFlags = (flags & 0x40)
-                     ? (modelFlags & ~0x8)
-                     : (modelFlags | 0x8);   // dontWriteZBuffer
+                     ? (modelFlags | 0x8)
+                     : (modelFlags & ~0x8);   // dontWriteZBuffer
     modelFlags = (flags & 0x80)
-                     ? (modelFlags & ~0x10)
-                     : (modelFlags | 0x10);  // dontCastShadowsOn
+                     ? (modelFlags | 0x10)
+                     : (modelFlags & ~0x10);  // dontCastShadowsOn
     modelFlags = (flags & 0x200000)
                      ? (modelFlags & ~0x40)
                      : (modelFlags | 0x40);  // isBackFaceCulled
@@ -2554,20 +2558,31 @@ void CFileLoader::LoadAudioZone(const char* line) {
     }
 }
 
-// 0x556B80. Urutan lurus (lihat LoadCullZone). A null
-// pool entry still receives the flag writes (quirk).
+// 0x556B80. Empat int sesudah name TIDAK lurus ke
+// AddOne: disasm sscanf menulis trailing (a,b,c,d) ke
+// slot sp+0x70/0x6c/0x68/0x64, lalu AddOne membaca
+// w2=[sp+0x70]=a, w3=[sp+0x68]=c, w4=[sp+0x64]=d,
+// w5=[sp+0x6c]=b (batch46 A/B: input "...24 1 2 3"
+// orig AddOne(...,24,2,3,1), rev lama 24,1,2,3).
+// Default slot: b=2, c=0, d=24; slot a tidak di-store
+// orig (uninit bila trailing absen) — rev pakai 0.
+// A null pool entry still receives the flag writes
+// (quirk).
 void CFileLoader::LoadEntryExit(const char* line) {
     float f[11];
     int32 flags;
     int32 unknown;
     char name[0x20];
-    int32 values[4] = {24, 0, 2, 0};
+    int32 extraColour = 0;
+    int32 numRandomPeds = 2;
+    int32 openTime = 0;
+    int32 shutTime = 24;
     std::sscanf(line,
                 "%f %f %f %f %f %f %f %f %f %f %f %d %d %s %d %d "
                 "%d %d",
                 &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6],
                 &f[7], &f[8], &f[9], &f[10], &flags, &unknown, name,
-                &values[0], &values[1], &values[2], &values[3]);
+                &extraColour, &numRandomPeds, &openTime, &shutTime);
     char* quote = std::strrchr(name, '"');
     const char* nameArg = nullptr;
     if (quote) {
@@ -2576,8 +2591,8 @@ void CFileLoader::LoadEntryExit(const char* line) {
     }
     int32 index = CEntryExitManager_AddOne(
         f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
-        f[9], f[10], flags, unknown, values[0], values[1],
-        values[2], values[3], nameArg);
+        f[9], f[10], flags, unknown, extraColour, openTime,
+        shutTime, numRandomPeds, nameArg);
     char* pool = static_cast<char*>(CEntryExitManager_mp_poolEntryExits);
     char* objects = *reinterpret_cast<char**>(pool);
     int8* poolFlags = *reinterpret_cast<int8**>(pool + 8);

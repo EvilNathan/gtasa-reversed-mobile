@@ -116,8 +116,8 @@ void GlobalSubI_Weapon_cpp() {
 }
 
 // __cxx_global_array_dtor @ 0x239EEC / 0x239F08: bare `ret`.
-void GlobalArrayDtor_WeaponEffects() {}
-void GlobalArrayDtor_WeaponInfo() {}
+void GlobalArrayDtor_WeaponEffects() { asm volatile("" ::: "memory"); }
+void GlobalArrayDtor_WeaponInfo() { asm volatile("" ::: "memory"); }
 
 // _GLOBAL__sub_I_WeaponEffects.cpp @ 0x239EF0.
 void GlobalSubI_WeaponEffects_cpp() {

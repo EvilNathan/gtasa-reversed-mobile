@@ -11,7 +11,12 @@
 // _rxPipelineDestroy are reversed in P2Core.cpp; the other
 // externals below are not reversed yet (ledger: unmapped).
 
-RwBool _rxChaseDependencies(RxPipeline* pipeline);
+// Returns an _rwerror code: 0 on success, nonzero on
+// failure (P2Dep.h; orig Unlock 0x278B8C cbnz w0 ->
+// error path). Declaring it RwBool and testing !result
+// inverted success/failure and made every rev pipeline
+// unlock with numNodes > 0 return nullptr (batch47).
+uint32 _rxChaseDependencies(RxPipeline* pipeline);
 int32 _rwerror(int32 code, ...);
 void RwErrorSet(RwError* error);
 
@@ -496,7 +501,7 @@ RxPipeline* RxLockedPipeUnlock(RxPipeline* pipeline) {
         outputsBase + numNodes * 0x80 + totalOutputs * 4;
     gMemoryLimits.stalacTite = topSortBase - 0x10;
 
-    if (!_rxChaseDependencies(pipeline))
+    if (_rxChaseDependencies(pipeline))
         return nullptr;
     uint32 usedSize = static_cast<uint32>(
         static_cast<char*>(gMemoryLimits.stalacMite) -

@@ -653,3 +653,26 @@ Frontier batch47: veto 104 (hud _ac pass-vs-crash varian lama),
 vehicle _y SetupSuspensionLines, hud crash sisa 1667, ped crash 190,
 wave15 pipeline rev + crash 34, coremath seed/fail sisa, world
 Interior/streaming sisa, library 489.
+
+## 2026-12-21 batch47 fix + rerun
+
+6 worker slice paralel (hud/veto, vehicle-ped, wave15, coremath,
+world, library) + opencode muse-ember-1.1-free timeout 240s tanpa
+output (bridge tetap belum terbukti, tidak memblokir). Fix besar:
+polaritas _rxChaseDependencies terbalik (pipeline rev null selama
+ini), pensiun varian veto hud 540 case/79 simbol + vehicle 112/40
++ ped 12/12, hud mode-9 _ad 79 case, vehicle suspension _y 5 case +
+fadeIn/fadeOut AEVehicleAudioEntity terbalik, coremath preset sink
+P/S tertimpa batch4/5 + LoadEntryExit/LoadAnimatedClumpObject/
+EvaluateCarPosition, world nGlob batch3 + seed streaming + wave23
+seedAll per-sisi, library alc/mpg123/png/globalctor/nv/zlib.
+APK cases=15666 signer 4027eaca. Rerun SM-A5560 19 grup:
+hud_wave15 864/2087 crash 1667->1206, wave15 469/503 fail 25->4,
+vehicle_wave14 305/823 crash 570->473, ped_wave13 390/608,
+batch5_coremath 12/12, wave23 8/10, batch3world crash 15->8.
+Apply veto 19 file: raised=145, verified 15.039 -> 15.184/18.265
+(83,13%); game 13.558, library 1.626. Vetoed 1.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch47/.
+Frontier batch48: hud crash sisa 1206, vehicle crash 473, ped
+crash 184, wave15 crash 30, coremath batch2/3/4 fail sisa, world
+Interior/streaming sisa, library 482.

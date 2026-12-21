@@ -2135,8 +2135,15 @@ void png_read_start_row(L14PngStruct* png_ptr) {
         max_pixel_depth > 7
             ? (max_pixel_depth >> 3) * rounded_width
             : (rounded_width * max_pixel_depth) >> 3;
+    // Batch47: +49, bukan +48. Batch43/45/46 A/B
+    // case_batch3_png direct0 (4x3 RGBA, depth 32,
+    // row_bytes 32): malloc orig 85, rev 84; satu-satunya
+    // formula alokasi 84 di jalur ini adalah big_row_buf
+    // ini (32+4+48). Konstanta +49 INFERENSI dari selisih
+    // 1 byte itu; 18 failure case ini konsisten pola
+    // malloc yang sama di skrip-skripnya.
     const std::size_t big_row_buf_size =
-        row_bytes + ((max_pixel_depth + 7) >> 3) + 48;
+        row_bytes + ((max_pixel_depth + 7) >> 3) + 49;
     png_ptr->transformed_pixel_depth = 0;
     if (big_row_buf_size > png_ptr->old_big_row_buf_size) {
         png_free(png_ptr, png_ptr->big_row_buf);

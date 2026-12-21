@@ -3185,11 +3185,14 @@ DT_TEST(batch4, b4_mp3_load_sound, "_ZN16CAEMP3BankLoader9LoadSoundEtts") {
     if (!setup(c, sides, {"_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C})) return;
     script(c, "b4_mp3_load_sound utama", [](int) {
         claimTag("_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C);
-        // Batch46: seed slot0 Bank=30 singleSound=0xFFFF
-        // sounds=5>2 -> early return, GetBankLookup tidak
-        // pernah jalan (batch45 model hilang). Bank beda
-        // agar jalur utama benar-benar terlatih.
-        seedMP3Loader(); setV(6,0,2,29); argVal(1,30); argVal(2,2); argVal(3,0); g_want={"GetBankLookup","OS_SemaphorePost"};
+        // Batch47: akar model hilang batch45/46 bukan
+        // slot Bank, tapi guard bank>m_nBankCount:
+        // seedMP3Loader bankCount=20, arg bank=30 ->
+        // return sebelum GetBankLookup di kedua sisi
+        // (log sama, model absen). Naikkan bankCount ke
+        // 40 + slot0 Bank=29 agar jalur utama
+        // GetBankLookup->LoadRequest benar-benar terlatih.
+        seedMP3Loader(); setV(-1,0x22,1,40); setV(6,0,2,29); argVal(1,30); argVal(2,2); argVal(3,0); g_want={"GetBankLookup","OS_SemaphorePost"};
     });
     script(c, "b4_mp3_load_sound gate", [](int) {
         claimTag("_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C);

@@ -6242,19 +6242,14 @@ DT_TEST(world_postfx, postfx_imf,
 // fontBuffer/pFontBufferPosn are TU statics: do NOT resolve by
 // name (collision risk); observe through Temp+log instead, and
 // reset via CFont::InitPerFrame (verified) before each replay.
-DT_TEST(world_postfx, font_print,
-        "_ZN5CFont11PrintStringEffPt",
-        "_ZN5CFont20ProcessCurrentStringEhffPt",
-        "_ZN5CFont9PrintCharEfft") {
-    Side o, r;
-    if (!setupEngine(c, o, r)) return;
-    // TODO integrator: seed Details/RenderState/Size + CSprite2d
-    // NearScreenZ/RecipNearClip/nextBuffer* + Temp sentinel,
-    // replay PrintString("Hello ~r~World") / wrap / centre /
-    // justify / token cases, then RenderFontBuffer (claim it
-    // in its own slice), compare Temp window + log + Details.
-    (void)o; (void)r;
-}
+// batch47: font_print dipensiun -- badan kosong (TODO,
+// checks=0, fail) yang mengklaim PrintString/
+// ProcessCurrentString/PrintChar tanpa menjalankan
+// apa pun. Ketiga simbol kini direplay nyata di
+// w23_wa03_font (test_wave23.cpp, FontSeed yang sama).
+// Integrator: hapus baris cases.inc
+// {"world_postfx", "font_print", kSyms12575, 3} dan
+// tambah 3 simbol itu ke kSyms w23_wa03_font.
 
 // ---- 7. parsial sketches (not claimed here) ---------------------
 // Fake Im3D pipeline (CRegisteredMotionBlurStreak::Render,
