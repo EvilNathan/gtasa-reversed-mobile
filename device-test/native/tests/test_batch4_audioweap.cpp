@@ -2982,7 +2982,11 @@ void seedConversation() {
     setV(0, 0x401, 0, 0); setV(0, 0x402, 0, 0);
     setV(1, 0x401, 0, 0); setV(1, 0x402, 0, 0);
     P("_Z13FindPlayerPedi", {1, 1, 1, 1});
-    argThis(0); argObj(1, 0);
+    // Batch46: RequestPlayerConversation static uint8
+    // (x0=ped, tanpa this; pola RequestPedConversation
+    // batch43). Seed lama argThis(0)+argObj(1,0) menggeser
+    // ped: gate 0x402 di OBJ0 tidak pernah terbaca.
+    argObj(0, 0);
 }
 void seedSoundManager() {
     seedCommon();
@@ -3147,7 +3151,9 @@ DT_TEST(batch4, b4_has_load_task, "_Z11HasLoadTaskP7ZIPFileiii") {
     if (!setup(c, sides, {"_Z11HasLoadTaskP7ZIPFileiii", 0x337728})) return;
     script(c, "b4_has_load_task cocok", [](int) {
         claimTag("_Z11HasLoadTaskP7ZIPFileiii", 0x337728);
-        seedLoader(); argObj(0,1); argVal(1,7); argVal(2,3); argVal(3,99); g_want={"ret=THIS+0/0"};
+        // Batch46: HasLoadTask bool bebas, bukan return
+        // this; cocok -> ret=asing/1 (batch45 model hilang).
+        seedLoader(); argObj(0,1); argVal(1,7); argVal(2,3); argVal(3,99); g_want={"ret=asing/1"};
     });
     script(c, "b4_has_load_task whole-bank", [](int) {
         claimTag("_Z11HasLoadTaskP7ZIPFileiii", 0x337728);
@@ -3179,7 +3185,11 @@ DT_TEST(batch4, b4_mp3_load_sound, "_ZN16CAEMP3BankLoader9LoadSoundEtts") {
     if (!setup(c, sides, {"_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C})) return;
     script(c, "b4_mp3_load_sound utama", [](int) {
         claimTag("_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C);
-        seedMP3Loader(); argVal(1,30); argVal(2,2); argVal(3,0); g_want={"GetBankLookup","OS_SemaphorePost"};
+        // Batch46: seed slot0 Bank=30 singleSound=0xFFFF
+        // sounds=5>2 -> early return, GetBankLookup tidak
+        // pernah jalan (batch45 model hilang). Bank beda
+        // agar jalur utama benar-benar terlatih.
+        seedMP3Loader(); setV(6,0,2,29); argVal(1,30); argVal(2,2); argVal(3,0); g_want={"GetBankLookup","OS_SemaphorePost"};
     });
     script(c, "b4_mp3_load_sound gate", [](int) {
         claimTag("_ZN16CAEMP3BankLoader9LoadSoundEtts", 0x33849C);
@@ -3291,7 +3301,7 @@ DT_TEST(batch4, b4_request_player_conversation, "_ZN23CAEPedSpeechAudioEntity25R
     if (!setup(c, sides, {"_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C})) return;
     script(c, "b4_request_player_conversation utama", [](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C);
-        seedConversation(); g_want={"FindPlayerPed","ret=THIS+0/0"};
+        seedConversation(); g_want={"FindPlayerPed","ret=asing/1"};
     });
     script(c, "b4_request_player_conversation gate", [](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity25RequestPlayerConversationEP4CPed", 0x47744C);

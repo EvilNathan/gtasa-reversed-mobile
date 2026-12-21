@@ -460,7 +460,7 @@ void CAdjustableHUD::SaveToDisk() {
             (int32)(((r.left + r.right) * 0.5f) / PlainX());
         int32 centerY = (int32)(((r.top + r.bottom) * 0.5f) /
                                 (ScreenH() / 448.0f));
-        std::sprintf(buf, "PositionAndScale %d, %d, %s; %s\n",
+        std::sprintf(buf, "PositionAndScale %d, %d, %s ; %s\n",
                      centerX, centerY, scaleName,
                      CTouchInterface::m_pszWidgetPositionNames
                          [b.m_WidgetPositionID]);

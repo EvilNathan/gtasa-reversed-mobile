@@ -298,10 +298,14 @@ void MobileMenu::ClampBGCoords(CVector2D& coords) {
 }
 
 // Shared by Initialize and the Update re-randomise (inlined in
-// both). bgTargetCoords ends up the accepted candidate.
+// both). bgTargetCoords ends up the accepted candidate. The
+// 0.15 advance exists only in Initialize (disasm 0x355CB0);
+// Update's inline copy (0x356BF8) goes straight to pointer
+// handling after accepting the candidate, so advance=false
+// there (batch46, MobileMenu::Update diff @16).
 namespace {
 void RandomiseBG(MobileMenu& menu, CVector2D& cur, CVector2D& start,
-                 CVector2D& target) {
+                 CVector2D& target, bool advance) {
     CVector2D candidate;
     do {
         cur = menu.GetRandomBGCoords();
@@ -309,6 +313,7 @@ void RandomiseBG(MobileMenu& menu, CVector2D& cur, CVector2D& start,
         candidate = menu.GetRandomBGCoords();
         target = candidate;
     } while (Dist(start, candidate) < 0.35f);
+    if (!advance) return;
     float dx = candidate.x - cur.x;
     float dy = candidate.y - cur.y;
     float inv = 1.0f / std::sqrt(dx * dx + dy * dy);
@@ -328,7 +333,8 @@ void MobileMenu::Initialize() {
                      static_cast<float>(ScreenHeight());
     }
     bgUVSize.y = 0.4f;
-    RandomiseBG(*this, bgCurCoords, bgStartCoords, bgTargetCoords);
+    RandomiseBG(*this, bgCurCoords, bgStartCoords, bgTargetCoords,
+                true);
 }
 
 // 0x3545F8
@@ -603,7 +609,8 @@ void MobileMenu::Update() {
         bgCurCoords.x += step * dx * inv;
         bgCurCoords.y += step * dy * inv;
     } else {
-        RandomiseBG(*this, bgCurCoords, bgStartCoords, bgTargetCoords);
+        RandomiseBG(*this, bgCurCoords, bgStartCoords,
+                    bgTargetCoords, false);
     }
     isMouse = OSPointerGetType(0) == 1;
     bool moved = false;

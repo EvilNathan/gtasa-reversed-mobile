@@ -173,6 +173,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
 #include <elf.h>
@@ -248,10 +249,52 @@ void crashHandler(int sig) {
     raise(sig);
     _exit(128 + sig);
 }
+// batch46: detail {} MASIH muncul di batch45
+// (batch2_coremath_init) sesudah fix re-raise batch45,
+// jadi crash-nya BUKAN sinyal di luar armed: satu-
+// satunya jalur tersisa ke record fail detail {}
+// adalah child exit-normal tanpa payload pipe, yaitu
+// exit()/_exit()/quick_exit() dari badan klaim/sink
+// asli (INFERENSI kuat dari loader RunForked: sinyal
+// -> detail {"crash":...}, payload -> detail checks/
+// failures, timeout -> detail timeout; exit-normal
+// tanpa payload -> detail {}). Tutup jalurnya di
+// slice: slot GOT exit/_exit/quick_exit kedua DSO
+// di-patch ke trap (setupCaseInner) + atexit guard
+// untuk exit() yang lolos GOT (libc internal). Trap
+// raise SIGABRT: armed -> fail bernama skrip+sisi+
+// stage "exit() sesudah <log terakhir>", unarmed/
+// teardown -> mati bersinyal -> record crash yang
+// diterima apply. Loader child _exit(0) sesudah
+// payload tidak kena atexit; PatchSet memulihkan
+// slot exit sebelum case kembali ke loader.
+void crashStage(const char* s);
+extern char g_crashLast[192];
+[[noreturn]] void exitTrapImpl(const char* what) {
+    char buf[192];
+    std::snprintf(buf, sizeof buf, "%s sesudah %.140s", what,
+                  g_crashLast);
+    crashStage(buf);
+    raise(SIGABRT);
+    _exit(134);
+}
+void exitTrap(int) { exitTrapImpl("exit() klaim/sink"); }
+void _exitTrap(int) { exitTrapImpl("_exit() klaim/sink"); }
+void quickExitTrap(int) {
+    exitTrapImpl("quick_exit() klaim/sink");
+}
+void exitGuard() { exitTrapImpl("exit() atexit klaim/sink"); }
+bool g_exitGuardInstalled = false;
+void installExitGuard() {
+    if (g_exitGuardInstalled) return;
+    g_exitGuardInstalled = true;
+    std::atexit(exitGuard);
+}
 const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
                            SIGFPE};
 struct sigaction g_crashOld[5];
 void crashInstall() {
+    installExitGuard();
     struct sigaction sa {};
     sa.sa_handler = crashHandler;
     sigemptyset(&sa.sa_mask);
@@ -4122,6 +4165,35 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
             ok = false;
         }
     }
+    // batch46: patch slot GOT exit/_exit/quick_exit
+    // kedua DSO ke trap (lihat exitTrapImpl): exit dari
+    // klaim/sink jadi fail/crash bernama, bukan record
+    // fail detail {} yang ditolak apply. Slot absen di
+    // satu DSO bukan kegagalan (tak semua DSO impor).
+    {
+        struct ExitSlot {
+            const char* name;
+            void* trap;
+        };
+        const ExitSlot exitSlots[] = {
+            {"exit", reinterpret_cast<void*>(exitTrap)},
+            {"_exit", reinterpret_cast<void*>(_exitTrap)},
+            {"quick_exit",
+             reinterpret_cast<void*>(quickExitTrap)}};
+        for (const auto& es : exitSlots)
+            for (int side = 0; side < 2; ++side)
+                for (void** slot :
+                     findGotSlots(claims[0].fn[side], es.name)) {
+                    bool dup = false;
+                    for (auto& p : patches.patches)
+                        if (p.slot == slot) dup = true;
+                    if (dup) continue;
+                    patches.patches.emplace_back();
+                    if (!patches.patches.back().apply(slot,
+                                                      es.trap))
+                        ok = false;
+                }
+    }
     c.check(ok, (std::string(what) + " GOT patch").c_str());
     return ok;
 }
@@ -4628,8 +4700,20 @@ DT_TEST(batch5_coremath, batch5_coremath_entity,
     };
     std::vector<Script> s0 = {{"entity utama",
         [=] { commonSeed(); seedVirt(-10.0f, 20.0f, 30.0f, -40.0f);
-              setPtr(22, 0x30, 6);
-              pFab("_Z14GetFirstAtomicP7RpClump", {{22, 0}});
+              // batch46 seed: batch45 RpSkinGeometryGetSkin
+              // + RpHAnimHierarchyUpdateMatrices tak pernah
+              // terpanggil di orig (want-missing tanpa
+              // actual) walau GetFirstAtomic(F4 cocok:
+              // gerbang tipe RwObject belum di-seed
+              // (commonSeed fab4 memset 0 = tipe 0, fab22
+              // generik bervptr). Seed clump fab4 tipe 2
+              // + atomic khusus fab23 tipe 1 geometry
+              // fab6 di +0x30 (AtomicGeometry rev).
+              at<uint8_t>(fab(4), 0) = 2;
+              std::memset(fab(23), 0, 0x100);
+              at<uint8_t>(fab(23), 0) = 1;
+              setPtr(23, 0x30, 6);
+              pFab("_Z14GetFirstAtomicP7RpClump", {{23, 0}});
               pFab("RpSkinGeometryGetSkin", {{7, 0}});
               pFab("_Z29GetAnimHierarchyFromSkinClumpP7RpClump", {{8, 0}}); },
         [=](const std::vector<void*>& f) { return invoke(f, 401); },
@@ -4654,8 +4738,20 @@ DT_TEST(batch5_coremath, batch5_coremath_entity,
     runScripts(c, claims, 4, s1, "entity");
     std::vector<Script> s2 = {{"entity mutasi+reentransi",
         [=] { commonSeed(); seedVirt(-10.0f, 20.0f, 30.0f, -40.0f);
-              setPtr(22, 0x30, 6);
-              pFab("_Z14GetFirstAtomicP7RpClump", {{22, 0}});
+              // batch46 seed: batch45 RpSkinGeometryGetSkin
+              // + RpHAnimHierarchyUpdateMatrices tak pernah
+              // terpanggil di orig (want-missing tanpa
+              // actual) walau GetFirstAtomic(F4 cocok:
+              // gerbang tipe RwObject belum di-seed
+              // (commonSeed fab4 memset 0 = tipe 0, fab22
+              // generik bervptr). Seed clump fab4 tipe 2
+              // + atomic khusus fab23 tipe 1 geometry
+              // fab6 di +0x30 (AtomicGeometry rev).
+              at<uint8_t>(fab(4), 0) = 2;
+              std::memset(fab(23), 0, 0x100);
+              at<uint8_t>(fab(23), 0) = 1;
+              setPtr(23, 0x30, 6);
+              pFab("_Z14GetFirstAtomicP7RpClump", {{23, 0}});
               pFab("RpSkinGeometryGetSkin", {{7, 0}});
               pFab("_Z29GetAnimHierarchyFromSkinClumpP7RpClump", {{8, 0}});
               g_hookLabel = "_Z14GetFirstAtomicP7RpClump";
@@ -4853,6 +4949,17 @@ DT_TEST(batch5_coremath, batch5_coremath_render2d,
     };
     std::vector<Script> s0 = {{"render2d utama",
         [] { commonSeed();
+             // batch46 seed: batch45 orig
+             // DisplayTargettingDebug(null), want F15:
+             // Players array inline stride 0x1D8 pPed+0
+             // (World.h), commonSeed menulis ptr fab19 di
+             // Players+0 sehingga pPed bukan F15. Seed
+             // kedua slot pPed=F15 + PlayerInFocus=0 di
+             // script ini saja (commonSeed dipakai case
+             // lulus lain, jangan diubah global).
+             gptr("_ZN6CWorld7PlayersE", 0, 15);
+             gptr("_ZN6CWorld7PlayersE", 0x1D8, 15);
+             gw<uint8_t>("_ZN6CWorld13PlayerInFocusE", 0, 0);
              gw<uint8_t>("TheCamera", 0x43, 1);
              gw<uint8_t>("_ZN10CPlayerPed16bDebugTargettingE", 0, 1);
              pInt("_Z21emu_IsAltRenderTargetv", {1}); },
@@ -4869,6 +4976,9 @@ DT_TEST(batch5_coremath, batch5_coremath_render2d,
     runScripts(c, claims, 3, s0, "render2d");
     std::vector<Script> s1 = {{"render2d varian tap",
         [] { commonSeed();
+             gptr("_ZN6CWorld7PlayersE", 0, 15);
+             gptr("_ZN6CWorld7PlayersE", 0x1D8, 15);
+             gw<uint8_t>("_ZN6CWorld13PlayerInFocusE", 0, 0);
              gw<uint8_t>("_ZN10CPlayerPed17bDebugTapToTargetE", 0, 1);
              pInt("_Z21emu_IsAltRenderTargetv", {0}); },
         [=](const std::vector<void*>& f) { return invoke(f); },

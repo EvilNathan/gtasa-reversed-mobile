@@ -335,7 +335,9 @@ void CPostEffects::ImmediateModeFilterStuffInitialize() {
     ms_imf.uMinTri = 0; ms_imf.uMaxTri = 2.0f;
     ms_imf.vMinTri = 0; ms_imf.vMaxTri = 2.0f;
     for (int i = 0; i < 3; i++) { tri[i].z = z; tri[i].rhw = rhw; }
-    for (int i = 0; i < 6; i++) {
+    // batch46 A/B: quad[4..5] tidak disentuh orig (diff
+    // ms_imf @0xFC = quad[4].x pattern utuh vs rev 0).
+    for (int i = 0; i < 4; i++) {
         ms_imf.quad[i].x = 0; ms_imf.quad[i].y = 0;
         ms_imf.quad[i].z = z; ms_imf.quad[i].rhw = rhw;
     }

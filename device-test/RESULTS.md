@@ -631,3 +631,25 @@ Vetoed 80. Hasil ~/workspace/gtasa-results/2026-12-21-batch45/.
 Frontier batch46: wave15 fail baru mask/heapLike + veto 80,
 batch2_coremath_init detail, hud _ab crash sisa, vehicle _y sisa
 crash, world Interior/streaming crash sisa, coremath seed crash.
+
+## 2026-12-21 batch46 fix + rerun
+
+6 worker slice paralel (wave15, coremath, hud, vehicle-ped, world,
+audio-library) + opencode muse-ember-1.1-free tanpa output terpakai
+(bridge tetap belum terbukti, tidak memblokir). Fix: wave15 mask pad
+sebelum klasifikasi lane + heapLike dipersempit (pass 348->443),
+coremath exit-trap detail kosong + FileLoader arg order, hud mode-8
+_ac 103 case + AdjustableHUD format + MobileMenu advance, ped
+directoryBuffer overrun + ClothesBuilder mangling RW, vehicle dummy
+engine slots, world recorder re-entrancy + sentinel streaming +
+roadsign global + PostEffects quad, audio/library fixture+source.
+APK cases=16247 signer 4027eaca. Rerun SM-A5560 19 grup: wave15
+443/503, hud_wave15 863/2548, ped_wave13 390, vehicle_wave14 305,
+batch_audio 28/37, batch5_coremath 10/12. Apply veto 19 file:
+raised=56, verified 14.983 -> 15.039/18.265 (82,34%); game 13.420,
+library 1.619. Vetoed 104. Hasil
+~/workspace/gtasa-results/2026-12-21-batch46/.
+Frontier batch47: veto 104 (hud _ac pass-vs-crash varian lama),
+vehicle _y SetupSuspensionLines, hud crash sisa 1667, ped crash 190,
+wave15 pipeline rev + crash 34, coremath seed/fail sisa, world
+Interior/streaming sisa, library 489.

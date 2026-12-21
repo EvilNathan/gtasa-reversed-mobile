@@ -1320,13 +1320,16 @@ const ClaimDef kClaims[] = {
     {"_Z10OALServicev", 0x339C5C, 0x40, 0,
      "_Z14OS_MutexObtainPv _Z15OS_MutexReleasePv alGetSourcei alSourceUnqueueBuffers alSourceQueueBuffers",
      "trashMutex trashCan activeSources"},
-    {"_ZN9OALBufferC1EPvjjj", 0x339DE8, 0x18, 2,
+    // Batch46: ctor tidak punya return value; ret=2 lama
+    // me-log x0 sampah (sama kedua sisi, tapi model
+    // ret=THIS+0 mustahil). ret=0 (void) jujur ABI.
+    {"_ZN9OALBufferC1EPvjjj", 0x339DE8, 0x18, 0,
      "alGenBuffers alBufferData", "livingCount"},
-    {"_ZN9OALBufferC2EPvjjj", 0x339DE8, 0x18, 2,
+    {"_ZN9OALBufferC2EPvjjj", 0x339DE8, 0x18, 0,
      "alGenBuffers alBufferData", "livingCount"},
-    {"_ZN9OALBufferC1EPvjS0_jjj", 0x339E88, 0x18, 2,
+    {"_ZN9OALBufferC1EPvjS0_jjj", 0x339E88, 0x18, 0,
      "alGenBuffers alBufferData malloc memcpy free", "livingCount"},
-    {"_ZN9OALBufferC2EPvjS0_jjj", 0x339E88, 0x18, 2,
+    {"_ZN9OALBufferC2EPvjS0_jjj", 0x339E88, 0x18, 0,
      "alGenBuffers alBufferData malloc memcpy free", "livingCount"},
     {"_ZN9OALBufferD1Ev", 0x339FEC, 0x18, 0,
      "alDeleteBuffers _ZN7OALBaseD2Ev", "livingCount"},
@@ -1792,7 +1795,10 @@ void* invokeRaw() {
     }
     case 34: { // RequestBankSlot(int16) -- static in the
         // original (bank in w0, no this; batch45 disasm).
-        using Fn = int (*)(int16_t);
+        // Batch46: return int16 juga; invoke sebagai int
+        // membaca w0 zero-extended (65535), model ret=-1
+        // mustahil. Fn int16 sign-extend di caller.
+        using Fn = int16_t (*)(int16_t);
         return (void*)(intptr_t)reinterpret_cast<Fn>(fn)((int16_t)I[0]);
     }
     case 36: { // ProcessRainOnVehicle(cVehicleParams&)
@@ -2212,7 +2218,7 @@ bool seedClaim(int claimId, int script) {
         setV(GB("livingCount"), 0, 4, 10);
         g_pre.argI[0] = 0x100; g_pre.argI[1] = 22050; g_pre.argI[2] = 1;
         if (script == 0) {
-            g_want = {"alGenBuffers", "alBufferData", "ret=THIS+0"};
+            g_want = {"alGenBuffers", "alBufferData"};
         } else if (script == 1) {
             g_pre.argI[0] = 0; g_pre.argI[2] = 2;
             g_calls = 2;

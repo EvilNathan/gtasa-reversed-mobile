@@ -719,8 +719,10 @@ void runHandler(int sink, RecArgs& a) {
         a.retI = a.x[0];
         if (g_invokeCallback && a.x[1]) {
             using Cb = void* (*)(void*, void*);
+            g_inRecorder = false;
             void* r = reinterpret_cast<Cb>(a.x[1])(
                 fab(g_side, 19), (void*)a.x[2]);
+            g_inRecorder = true;
             bool savedRec = g_inRecorder;
             g_inRecorder = true;
             out("callback-literal(ret=" + ptrTag(r) + "," +
@@ -850,19 +852,19 @@ void runHandler(int sink, RecArgs& a) {
         break;
     }
     case Handler::sin_:
-        a.retF = std::sin(argF(a, 0));
+        a.retF = (float)std::sin((double)argF(a, 0)); // double: PLT sin bukan sink sinf ter-patch
         break;
     case Handler::cos_:
-        a.retF = std::cos(argF(a, 0));
+        a.retF = (float)std::cos((double)argF(a, 0));
         break;
     case Handler::atan2_:
-        a.retF = std::atan2(argF(a, 0), argF(a, 1));
+        a.retF = (float)std::atan2((double)argF(a, 0), (double)argF(a, 1));
         break;
     case Handler::log_:
-        a.retF = std::log(argF(a, 0));
+        a.retF = (float)std::log((double)argF(a, 0));
         break;
     case Handler::ldexp_:
-        a.retF = std::ldexp(argF(a, 0), (int)a.x[0]);
+        a.retF = (float)std::ldexp((double)argF(a, 0), (int)a.x[0]);
         break;
     case Handler::stackfail:
         std::abort();
@@ -872,6 +874,18 @@ void runHandler(int sink, RecArgs& a) {
 
 void recCore(int sink, RecArgs& a) {
     ++g_count[sink];
+    // batch46: handler + bangun log/snap di bawah guard.
+    // Tanpa ini panggilan libc eksplisit TU test di dalam
+    // handler (memset/memcpy/strchr/strlen matIdentity/
+    // matattach/loadline2/getipldef) dan snap/hashNorm
+    // re-enter recorder seolah klaim memanggilnya: log
+    // ekstra + rekursi (sinf/cosf/atan2f handler di bawah
+    // dulu memanggil PLT ter-patch yang sama -> stack
+    // overflow, cluster crash markers/clouds/postfx).
+    // Callback literal handler menyalakan lagi recorder
+    // hanya selama callback berjalan (semantik lama).
+    bool savedRecCore = g_inRecorder;
+    g_inRecorder = true;
     runHandler(sink, a);
     const SinkDesc& sd = kSinks[sink];
     std::string line = std::string(sd.shortName) + "[sink](";
@@ -901,7 +915,7 @@ void recCore(int sink, RecArgs& a) {
     bool savedRec = g_inRecorder;
     g_inRecorder = true;
     out(line + "," + snap() + ")");
-    g_inRecorder = savedRec;
+    g_inRecorder = savedRecCore;
     maybeMutate(sink);
 }
 
@@ -4628,7 +4642,7 @@ void runCreateRoadsign(dt::Ctx& c, const char* mangled) {
         {"_ZN18CCustomRoadsignMgr11pCharsetTexE", 0xCC7EE0, 8,
          "rev__ZN18CCustomRoadsignMgr11pCharsetTexE", false, 0},
         {"_ZL20pLockedCharsetRaster", 0xCC7EE8, 8,
-         "rev__ZN12_GLOBAL__N_120pLockedCharsetRasterE", true,
+         "rev__ZL20pLockedCharsetRaster" /* batch46: bukan GLOBAL__N_1 (itu pLocked CarPlate 0xCC7EC8); roadsign asm _ZL 0xCC7EE8 */, true,
          0}};
     static const char* sinks[] = {
         "RwRasterLock", "RwRasterCreate", "RwRasterUnlock",
@@ -5419,7 +5433,7 @@ void runSetupRoadsign(dt::Ctx& c, const char* mangled) {
         {"_ZN18CCustomRoadsignMgr11pCharsetTexE", 0xCC7EE0, 8,
          "rev__ZN18CCustomRoadsignMgr11pCharsetTexE", false, 0},
         {"_ZL20pLockedCharsetRaster", 0xCC7EE8, 8,
-         "rev__ZN12_GLOBAL__N_120pLockedCharsetRasterE", true,
+         "rev__ZL20pLockedCharsetRaster" /* batch46: bukan GLOBAL__N_1 (itu pLocked CarPlate 0xCC7EC8); roadsign asm _ZL 0xCC7EE8 */, true,
          0}};
     static const char* sinks[] = {
         "RwRasterLock", "RwRasterCreate", "RwRasterUnlock",

@@ -2676,7 +2676,11 @@ void CFileLoader::LoadTimeCyclesModifier(const char* line) {
         f9 = f8;
     CBox box;
     box.Set(CVector(f[0], f[1], f[2]), CVector(f[3], f[4], f[5]));
-    CTimeCycle_AddOne(box, static_cast<int16>(extra), type, f6, f7,
+    // batch46: urutan arg sesuai A/B batch45
+    // bcm_ipl_timecycle (input "...6 7 8 9..."): orig
+    // AddOne(box,7,8,...) = field sscanf berurutan,
+    // rev lama tertukar (extra,type)=(8,7).
+    CTimeCycle_AddOne(box, static_cast<int16>(type), extra, f6, f7,
                       f9);
 }
 

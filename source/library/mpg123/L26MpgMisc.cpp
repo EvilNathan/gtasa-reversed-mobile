@@ -626,18 +626,21 @@ extern "C" void INT123_synth_1to1_8bit_wrap_m2s(double* band,
 extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
     double (*fraction)[32] = fr->layer1_fraction;
     int single = fr->single;
-    fr->jsbound = (fr->mode == 1) ? (fr->mode_ext << 2) + 4 : 32;
+    // Batch46: jsbound lokal, tidak disimpan ke handle
+    // (batch45 mh-pre orig jsbound=0 sesudah decode
+    // layer1, rev 32; layer2 tetap fr->jsbound).
+    const int jsbound = (fr->mode == 1) ? (fr->mode_ext << 2) + 4 : 32;
     // TERAMATI: single==3 with stereo==1 collapses to single==0.
     if (single == 3 && fr->stereo == 1) single = 0;
 
     int balloc[32][2] = {};
     int scale[32][2] = {};
     if (fr->stereo == 2) {
-        for (int i = 0; i < fr->jsbound; i++) {
+        for (int i = 0; i < jsbound; i++) {
             balloc[i][0] = int(getbits(fr, 4));
             balloc[i][1] = int(getbits(fr, 4));
         }
-        for (int i = fr->jsbound; i < 32; i++) {
+        for (int i = jsbound; i < 32; i++) {
             balloc[i][0] = balloc[i][1] = int(getbits(fr, 4));
         }
     } else {
@@ -645,11 +648,11 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
     }
     // Scale factors, only where balloc is non-zero (bit order TERAMATI).
     if (fr->stereo == 2) {
-        for (int i = 0; i < fr->jsbound; i++) {
+        for (int i = 0; i < jsbound; i++) {
             if (balloc[i][0]) scale[i][0] = int(getbits(fr, 6));
             if (balloc[i][1]) scale[i][1] = int(getbits(fr, 6));
         }
-        for (int i = fr->jsbound; i < 32; i++) {
+        for (int i = jsbound; i < 32; i++) {
             if (balloc[i][0]) {
                 scale[i][0] = int(getbits(fr, 6));
                 scale[i][1] = int(getbits(fr, 6));
@@ -664,7 +667,7 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
     int total = 0;
     for (int iter = 0; iter < 12; iter++) {
         if (fr->stereo == 2) {
-            for (int i = 0; i < fr->jsbound; i++) {
+            for (int i = 0; i < jsbound; i++) {
                 for (int ch = 0; ch < 2; ch++) {
                     int ba = balloc[i][ch];
                     if (ba) {
@@ -677,7 +680,7 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
                     }
                 }
             }
-            for (int i = fr->jsbound; i < 32; i++) {
+            for (int i = jsbound; i < 32; i++) {
                 int ba = balloc[i][0];
                 if (ba) {
                     int sample = int(getbits(fr, ba + 1));

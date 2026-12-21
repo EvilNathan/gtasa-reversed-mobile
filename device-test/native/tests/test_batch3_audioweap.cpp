@@ -802,7 +802,11 @@ const SinkDef kSinks[] = {
     {"alcMakeContextCurrent", nullptr, "p", "", 1, A_NONE, 1, -1, 3},
     {"alListenerf", nullptr, "i", "f", 0, A_NONE, 0, -1, 3},
     {"alListener3f", nullptr, "i", "fff", 0, A_NONE, 0, -1, 3},
-    {"alListenerfv", nullptr, "ip", "", 0, A_NONE, 0, -1, 3},
+    // Batch46: format V = isi vec6 saja; orig salinan
+    // stack (asing), rev static rodata (DSO) -- tag
+    // pointer beda, isi sama (pola A_LISTENERFV
+    // test_batch_audio batch37).
+    {"alListenerfv", nullptr, "iV", "", 0, A_NONE, 0, -1, 3},
     {"alDistanceModel", nullptr, "i", "", 0, A_NONE, 0, -1, 3},
     {"_Z14OS_MutexCreatePKc", nullptr, "s", "", 2, A_NONE, 0, 4, 3},
     {"_ZN19CAEStreamingChannelC1Et", nullptr, "pu", "", 2, A_NONE, 0, -3, 3}, // CAEStreamingChannel::CAEStreamingChannel(unsigned short)
@@ -1359,6 +1363,14 @@ std::string logArgs(const SinkDef& sd, const Args& a) {
             if (v) { const float* q=(const float*)v;
                 s += "(" + hex32(fbits(q[0])) + "," + hex32(fbits(q[1])) +
                      "," + hex32(fbits(q[2])) + ")"; }
+            break; }
+        case 'V': {
+            if (v) { const float* q=(const float*)v;
+                s += "vec(";
+                for (int i=0;i<6;++i)
+                    s += (i?",":"") + hex32(fbits(q[i]));
+                s += ")"; }
+            else s += "NULL";
             break; }
         case 's': s += strTag((const char*)v); break;
         case 'u': s += num((long long)(uint32_t)iv); break;

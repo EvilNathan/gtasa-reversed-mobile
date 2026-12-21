@@ -790,8 +790,10 @@ void runHandler(int sink, RecArgs& a) {
         a.retI = a.x[0];
         if (g_invokeCallback && a.x[1]) {
             using Cb = void* (*)(void*, void*);
+            g_inRecorder = false;
             void* r = reinterpret_cast<Cb>(a.x[1])(
                 fab(g_side, 19), (void*)a.x[2]);
+            g_inRecorder = true;
             bool savedRec = g_inRecorder;
             g_inRecorder = true;
             out("callback-literal(ret=" + ptrTag(r) + "," +
@@ -921,19 +923,19 @@ void runHandler(int sink, RecArgs& a) {
         break;
     }
     case Handler::sin_:
-        a.retF = std::sin(argF(a, 0));
+        a.retF = (float)std::sin((double)argF(a, 0)); // double: PLT sin bukan sink sinf ter-patch
         break;
     case Handler::cos_:
-        a.retF = std::cos(argF(a, 0));
+        a.retF = (float)std::cos((double)argF(a, 0));
         break;
     case Handler::atan2_:
-        a.retF = std::atan2(argF(a, 0), argF(a, 1));
+        a.retF = (float)std::atan2((double)argF(a, 0), (double)argF(a, 1));
         break;
     case Handler::log_:
-        a.retF = std::log(argF(a, 0));
+        a.retF = (float)std::log((double)argF(a, 0));
         break;
     case Handler::ldexp_:
-        a.retF = std::ldexp(argF(a, 0), (int)a.x[0]);
+        a.retF = (float)std::ldexp((double)argF(a, 0), (int)a.x[0]);
         break;
 
     case Handler::placefurn: {
@@ -1033,6 +1035,18 @@ void runHandler(int sink, RecArgs& a) {
 
 void recCore(int sink, RecArgs& a) {
     ++g_count[sink];
+    // batch46: handler + bangun log/snap di bawah guard.
+    // Tanpa ini panggilan libc eksplisit TU test di dalam
+    // handler (memset/memcpy/strchr/strlen matIdentity/
+    // matattach/loadline2/getipldef) dan snap/hashNorm
+    // re-enter recorder seolah klaim memanggilnya: log
+    // ekstra + rekursi (sinf/cosf/atan2f handler di bawah
+    // dulu memanggil PLT ter-patch yang sama -> stack
+    // overflow, cluster crash markers/clouds/postfx).
+    // Callback literal handler menyalakan lagi recorder
+    // hanya selama callback berjalan (semantik lama).
+    bool savedRecCore = g_inRecorder;
+    g_inRecorder = true;
     runHandler(sink, a);
     const SinkDesc& sd = kSinks[sink];
     std::string line = std::string(sd.shortName) + "[sink](";
@@ -1062,7 +1076,7 @@ void recCore(int sink, RecArgs& a) {
     bool savedRec = g_inRecorder;
     g_inRecorder = true;
     out(line + "," + snap() + ")");
-    g_inRecorder = savedRec;
+    g_inRecorder = savedRecCore;
     maybeMutate(sink);
 }
 
@@ -1964,19 +1978,27 @@ void seedStream(int side, int variant) {
     seedModelInfo(side);
     for (int i = 0; i < 1000; ++i) globPtr(side, 4, i * 8, 13);
     gAt<void*>(side, 3, 0) = glob(side, 2);
-    gAt<void*>(side, 8, 0) = glob(side, 2);
+    // batch46: sentinel 4 entri terakhir array
+    // (26312..26315), bukan info0/info1.
+    gAt<void*>(side, 8, 0) = glob(side, 2) + 26312 * 0x14;
+    gAt<void*>(side, 15, 0) = glob(side, 2) + 26313 * 0x14;
+    gAt<void*>(side, 16, 0) = glob(side, 2) + 26314 * 0x14;
+    gAt<void*>(side, 17, 0) = glob(side, 2) + 26315 * 0x14;
     globI32(side, 5, 0, 100000);
     globI32(side, 7, 0, 3);
     globI32(side, 9, 0, 2);
     globI32(side, 10, 0, 1);
     *reinterpret_cast<uint16_t*>(glob(side, 14)) = 9;
-    // Sentinel list info0 <-> info1.
-    seedInfo(side, 0, 0, 0, 0, 1, -1);
-    seedInfo(side, 1, 0, 0, 0, -1, 0);
+    // Sentinel loaded 26312<->26313, requested
+    // 26314<->26315 (varian: model 7 requested di antara).
+    seedInfo(side, 26312, 0, 0, 0, 26313, -1);
+    seedInfo(side, 26313, 0, 0, 0, -1, 26312);
+    seedInfo(side, 26314, 0, 0, 0, variant ? 7 : 26315, -1);
+    seedInfo(side, 26315, 0, 0, 0, -1, variant ? 7 : 26314);
     const int models[] = {7, 123, 20001, 25001, 25256,
                           25512, 25576, 26231};
     for (int m : models) seedInfo(side, m, 1, 2, 3, -1, -1);
-    seedInfo(side, 20001, 1, 18, 3, 1, 0);
+    seedInfo(side, 20001, 1, 18, 3, -1, -1);
     const int peds[8] = {7, 123, -1, 7, -1, 123, -1, -1};
     for (int i = 0; i < 8; ++i) globI32(side, 6, i * 4, peds[i]);
     // ms_files: slot0 terisi, sisanya kosong.
@@ -2021,7 +2043,7 @@ void seedStream(int side, int variant) {
             setPreBool("EntityIsVisible", i, 1);
         }
         globPtr(side, 13, 0, 19);
-        seedInfo(side, 7, 2, 18, 3, 1, 0);
+        seedInfo(side, 7, 2, 18, 3, 26315, 26314);
     }
 }
 
@@ -2271,7 +2293,12 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
         {"_ZN10CStreaming10ms_channelE", 0x972AA0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0},
         {"_ZN6CPools16ms_pBuildingPoolE", 0xBC3BC8, 8, "rev__ZN6CPools16ms_pBuildingPoolE", false, 0},
         {"_ZN9CPopCycle15m_pCurrZoneInfoE", 0xC90A08, 8, "rev__ZN9CPopCycle15m_pCurrZoneInfoE", false, 0},
-        {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xC18350, 2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0}};
+        {"_ZN6CWorld19ms_nCurrentScanCodeE", 0xC18350, 2, "rev__ZN6CWorld19ms_nCurrentScanCodeE", false, 0},
+        // batch46: indeks 15..17, sentinel list streaming
+        // (sebelumnya tidak di-seed sama sekali: null/sisa).
+        {"_ZN10CStreaming17ms_pEndLoadedListE", 0x9729C0, 8, "rev__ZN10CStreaming17ms_pEndLoadedListE", false, 0},
+        {"_ZN10CStreaming22ms_pStartRequestedListE", 0x9729C8, 8, "rev__ZN10CStreaming22ms_pStartRequestedListE", false, 0},
+        {"_ZN10CStreaming20ms_pEndRequestedListE", 0x9729D0, 8, "rev__ZN10CStreaming20ms_pEndRequestedListE", false, 0}};
     // Callee direct-bl jalan asli per kelompok;
     // diungkapkan di audit akhir file.
     static const CalleeDesc calInterior[] = {

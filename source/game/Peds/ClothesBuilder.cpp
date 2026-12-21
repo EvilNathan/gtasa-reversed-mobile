@@ -93,64 +93,105 @@ bool UseHiDetailPlayer();
 RpAtomic* GetFirstAtomic(RpClump* clump);
 char* GetFrameNodeName(RwFrame* frame);
 
-// RenderWare. RwTextureDestroy is C++-mangled in the target (ledger),
-// not a plain C symbol; the rest keep C linkage as declared.
+// RenderWare. TERAMATI (nm, both libs): every symbol below
+// except the RpSkin plugin is C++-mangled in the target, not
+// a plain C symbol. The old extern "C" declarations bound to
+// undefined plain names, which the device-test build stubs as
+// BSS slots -- calling one crashes (batch46 _y texture/bone
+// root). Asm labels pin the original mangling; RpSkin stays
+// plain (unmangled in the binary).
 void RwTextureDestroy(RwTexture* texture)
     asm("_Z16RwTextureDestroyP9RwTexture");
 extern "C" {
 RwRaster* RwRasterCreate(int32 width, int32 height, int32 depth,
-                         int32 flags);
-void RwRasterSetKeepCPU(bool keep);
-uint8* RwRasterLock(RwRaster* raster, uint8 level, int32 mode);
-void RwRasterUnlock(RwRaster* raster);
-uint8* RwRasterLockPalette(RwRaster* raster, int32 mode);
-void RwRasterUnlockPalette(RwRaster* raster);
-RwTexture* RwTextureCreate(RwRaster* raster);
-void RwTextureSetName(RwTexture* texture, const char* name);
+                         int32 flags)
+    asm("_Z14RwRasterCreateiiii");
+void RwRasterSetKeepCPU(bool keep)
+    asm("_Z18RwRasterSetKeepCPUb");
+uint8* RwRasterLock(RwRaster* raster, uint8 level, int32 mode)
+    asm("_Z12RwRasterLockP8RwRasterhi");
+void RwRasterUnlock(RwRaster* raster)
+    asm("_Z14RwRasterUnlockP8RwRaster");
+uint8* RwRasterLockPalette(RwRaster* raster, int32 mode)
+    asm("_Z19RwRasterLockPaletteP8RwRasteri");
+void RwRasterUnlockPalette(RwRaster* raster)
+    asm("_Z21RwRasterUnlockPaletteP8RwRaster");
+RwTexture* RwTextureCreate(RwRaster* raster)
+    asm("_Z15RwTextureCreateP8RwRaster");
+void RwTextureSetName(RwTexture* texture, const char* name)
+    asm("_Z16RwTextureSetNameP9RwTexturePKc");
 RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dict,
-                                     RwTexture* texture);
-RwTexture* RwTexDictionaryRemoveTexture(RwTexture* texture);
+                                     RwTexture* texture)
+    asm("_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture");
+RwTexture* RwTexDictionaryRemoveTexture(RwTexture* texture)
+    asm("_Z28RwTexDictionaryRemoveTextureP9RwTexture");
 const RwTexDictionary* RwTexDictionaryForAllTextures(
     const RwTexDictionary* dict,
-    RwTexture* (*callback)(RwTexture*, void*), void* data);
+    RwTexture* (*callback)(RwTexture*, void*), void* data)
+    asm("_Z29RwTexDictionaryForAllTexturesPK15RwTexDictionaryPFP9RwTextureS3_PvES4_");
 RwTexture* RwTexDictionaryFindNamedTexture(RwTexDictionary* dict,
-                                           const char* name);
-RwTexDictionary* RwTexDictionarySetCurrent(RwTexDictionary* dict);
+                                           const char* name)
+    asm("_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc");
+RwTexDictionary* RwTexDictionarySetCurrent(RwTexDictionary* dict)
+    asm("_Z25RwTexDictionarySetCurrentP15RwTexDictionary");
 RpClump* RpClumpForAllAtomics(
     RpClump* clump, RpAtomic* (*callback)(RpAtomic*, void*),
-    void* data);
-RpClump* RpClumpCreate();
-RpClump* RpClumpAddAtomic(RpClump* clump, RpAtomic* atomic);
-RpAtomic* RpAtomicCreate();
+    void* data)
+    asm("_Z20RpClumpForAllAtomicsP7RpClumpPFP8RpAtomicS2_PvES3_");
+RpClump* RpClumpCreate()
+    asm("_Z13RpClumpCreatev");
+RpClump* RpClumpAddAtomic(RpClump* clump, RpAtomic* atomic)
+    asm("_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic");
+RpAtomic* RpAtomicCreate()
+    asm("_Z14RpAtomicCreatev");
 RpAtomic* RpAtomicSetGeometry(RpAtomic* atomic,
-                              RpGeometry* geometry, uint32 flags);
-RpAtomic* RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame);
+                              RpGeometry* geometry, uint32 flags)
+    asm("_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj");
+RpAtomic* RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame)
+    asm("_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame");
 RpGeometry* RpGeometryCreate(int32 numVertices, int32 numTriangles,
-                             uint32 flags);
-void RpGeometryDestroy(RpGeometry* geometry);
-RpGeometry* RpGeometryLock(RpGeometry* geometry, int32 flags);
-RpGeometry* RpGeometryUnlock(RpGeometry* geometry);
+                             uint32 flags)
+    asm("_Z16RpGeometryCreateiij");
+void RpGeometryDestroy(RpGeometry* geometry)
+    asm("_Z17RpGeometryDestroyP10RpGeometry");
+RpGeometry* RpGeometryLock(RpGeometry* geometry, int32 flags)
+    asm("_Z14RpGeometryLockP10RpGeometryi");
+RpGeometry* RpGeometryUnlock(RpGeometry* geometry)
+    asm("_Z16RpGeometryUnlockP10RpGeometry");
 void RpGeometryTriangleSetVertexIndices(const RpGeometry* geometry,
                                         RpTriangle* triangle,
-                                        uint16 a, uint16 b, uint16 c);
+                                        uint16 a, uint16 b, uint16 c)
+    asm("_Z34RpGeometryTriangleSetVertexIndicesPK10RpGeometryP10RpTrianglettt");
 void RpGeometryTriangleSetMaterial(const RpGeometry* geometry,
                                    RpTriangle* triangle,
-                                   RpMaterial* material);
+                                   RpMaterial* material)
+    asm("_Z29RpGeometryTriangleSetMaterialP10RpGeometryP10RpTriangleP10RpMaterial");
 RwSphere* RpMorphTargetCalcBoundingSphere(
-    const RpMorphTarget* target, RwSphere* sphere);
-RpGeometry* _rpGeometryAddRef(RpGeometry* geometry);
-RwFrame* RwFrameCreate();
-RwFrame* RwFrameAddChild(RwFrame* parent, RwFrame* child);
+    const RpMorphTarget* target, RwSphere* sphere)
+    asm("_Z31RpMorphTargetCalcBoundingSpherePK13RpMorphTargetP8RwSphere");
+RpGeometry* _rpGeometryAddRef(RpGeometry* geometry)
+    asm("_Z17_rpGeometryAddRefP10RpGeometry");
+RwFrame* RwFrameCreate()
+    asm("_Z13RwFrameCreatev");
+RwFrame* RwFrameAddChild(RwFrame* parent, RwFrame* child)
+    asm("_Z15RwFrameAddChildP7RwFrameS0_");
 RpHAnimHierarchy* RpHAnimFrameSetHierarchy(
-    RwFrame* frame, RpHAnimHierarchy* hierarchy);
+    RwFrame* frame, RpHAnimHierarchy* hierarchy)
+    asm("_Z24RpHAnimFrameSetHierarchyP7RwFrameP16RpHAnimHierarchy");
 RpHAnimHierarchy* RpHAnimHierarchyCreateFromHierarchy(
-    RpHAnimHierarchy* hierarchy, int32 flags, int32 keyFrameSize);
-int32 RpHAnimIDGetIndex(RpHAnimHierarchy* hierarchy, int32 id);
-float RwV3dNormalize(RwV3d* out, const RwV3d* in);
-RpMaterial* RpMaterialCreate();
-void RpMaterialDestroy(RpMaterial* material);
+    RpHAnimHierarchy* hierarchy, int32 flags, int32 keyFrameSize)
+    asm("_Z35RpHAnimHierarchyCreateFromHierarchyP16RpHAnimHierarchy20RpHAnimHierarchyFlagi");
+int32 RpHAnimIDGetIndex(RpHAnimHierarchy* hierarchy, int32 id)
+    asm("_Z17RpHAnimIDGetIndexP16RpHAnimHierarchyi");
+float RwV3dNormalize(RwV3d* out, const RwV3d* in)
+    asm("_Z14RwV3dNormalizeP5RwV3dPKS_");
+RpMaterial* RpMaterialCreate()
+    asm("_Z16RpMaterialCreatev");
+void RpMaterialDestroy(RpMaterial* material)
+    asm("_Z17RpMaterialDestroyP10RpMaterial");
 RpMaterial* RpMaterialSetTexture(RpMaterial* material,
-                                 RwTexture* texture);
+                                 RwTexture* texture)
+    asm("_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture");
 // RpSkin plugin (unmangled in the binary).
 RpSkin* RpSkinGeometryGetSkin(RpGeometry* geometry);
 RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(RpAtomic* atomic);

@@ -783,6 +783,22 @@ struct Guards {
     }
     unsigned char globSavedO[0x16000];
     unsigned char globSavedR[0x16000];
+    // Batch46 TERAMATI: the seed-22 kGlobs names above use
+    // _ZN20CAEVehicleAudioEntity... but the class name is 21
+    // chars; the real symbol is _ZN21CAEVehicleAudioEntity
+    // 18s_DummyEngineSlotsE (nm, both libs). The kGlobs
+    // entries therefore never resolve and the dummy slots
+    // were never seeded: BSS BankId=0/NumberOfUsers=0 made
+    // RequestBankSlot take the free-slot path into
+    // CancelSoundsInBankSlot + AEAudioHardware::LoadSoundBank
+    // (null m_pBankLoader) -- the subclass-ctor _y crash.
+    // Resolve the real storage directly and seed it in
+    // seedVariant4 only, so base/_v/_w/_x seeding and
+    // snapshot behaviour are unchanged.
+    unsigned char* dummySlotsO = nullptr;
+    unsigned char* dummySlotsR = nullptr;
+    unsigned char dummySavedO[0x28]{};
+    unsigned char dummySavedR[0x28]{};
     void installGlobals(dt::Ctx& c) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
@@ -797,6 +813,14 @@ struct Guards {
             if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
             if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
         }
+        dummySlotsO = c.orig<unsigned char*>(
+            "_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE");
+        dummySlotsR = c.rev<unsigned char*>(
+            "_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE");
+        if (dummySlotsO)
+            std::memcpy(dummySavedO, dummySlotsO, sizeof dummySavedO);
+        if (dummySlotsR)
+            std::memcpy(dummySavedR, dummySlotsR, sizeof dummySavedR);
     }
     void seedGlobals(bool origSide, int iter, Side& s,
                      int mode = 0) {
@@ -1036,6 +1060,10 @@ struct Guards {
                 std::memcpy(globs[i].pr, globSavedR + globs[i].off,
                             kGlobs[i].size);
         }
+        if (dummySlotsO)
+            std::memcpy(dummySlotsO, dummySavedO, sizeof dummySavedO);
+        if (dummySlotsR && dummySlotsR != dummySlotsO)
+            std::memcpy(dummySlotsR, dummySavedR, sizeof dummySavedR);
     }
 
     bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
@@ -2204,12 +2232,18 @@ struct Guards {
         // Dummy-engine slots all in use: RequestBankSlot
         // finds no free slot and returns -1, so audio
         // Initialise never loads a sound bank through the
-        // zeroed AudioEngine hardware state.
-        if (unsigned char* p = globPtr(
-                origSide,
-                "_ZN20CAEVehicleAudioEntity18s_DummyEngineSlotsE"))
-            for (int i = 0; i < 10; ++i)
-                put<int16_t>(p, i * 4 + 2, 1); // NumberOfUsers
+        // zeroed AudioEngine hardware state. Batch46: seed
+        // the directly-resolved real storage (see
+        // installGlobals); the old globPtr name never
+        // resolved, so this lane was a no-op. BankId=-1
+        // too (seedVariant1's write was equally a no-op),
+        // so no slot can match the requested bank either.
+        if (unsigned char* p =
+                origSide ? dummySlotsO : dummySlotsR)
+            for (int i = 0; i < 10; ++i) {
+                put<int16_t>(p, i * 4, -1);     // BankId
+                put<int16_t>(p, i * 4 + 2, 1);  // NumberOfUsers
+            }
         const bool ctorLike = has("C1E") || has("C2E");
         const bool dtorLike = has("D1Ev") || has("D2Ev");
         if (ctorLike) {

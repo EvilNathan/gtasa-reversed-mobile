@@ -4960,6 +4960,13 @@ void fakeDeleteRw(void* self) {
     put<void*>(self, 0x40, nullptr);
 }
 void* g_miVtable[24] = {};
+// batch46: vtable entitas palsu. Tanpa ini g_ent[0]=null
+// dan panggilan virtual entitas (CreateRwObject di
+// InstanceLoadedModelsInSectorList untuk entitas area
+// cocok + rw null) deref vtable null -> crash
+// instance_delete sebelum perbandingan apa pun.
+void* fakeEntVirt(void*) { return nullptr; }
+void* g_entVtable[64] = {};
 
 struct EntSpec {
     int16_t model = 400;
@@ -5152,6 +5159,8 @@ struct Fix {
         for (auto& p : pgs)
             if (!p.g.o || !p.g.r) ok = false;
         if (!ok) ctx.check(false, "wa01 globals resolve");
+        for (auto& s : g_entVtable)
+            s = (void*)&fakeEntVirt;
         for (auto& s : g_miVtable) s = nullptr;
         g_miVtable[5] = (void*)&fakeType;
         g_miVtable[6] = (void*)&fakeTime;
@@ -5261,6 +5270,7 @@ struct Fix {
         for (int i = 0; i < kEntN; ++i) {
             const EntSpec& s = cfg.ent[i];
             uint8_t* e = g_ent[i];
+            put<void*>(e, 0x00, g_entVtable);
             put<float>(e, 0x08, s.x);
             put<float>(e, 0x0C, s.y);
             put<float>(e, 0x10, s.z);
@@ -6139,15 +6149,38 @@ DT_TEST(wave23, w23_wa01_render_links,
                 Fn fn = s.fn<Fn>("_ZN10CStreaming9AddEntityEP7CEntity");
                 if (!fn) return (int64_t)-9;
                 void* r = fn(g_ent[e]);
-                // batch45 diag: encode firstFree.m_pNext idx
-                // (state diff @inst+0x40 orig=00 rev=18).
+                // batch46 diag terkemas base100: r,
+                // firstFree.m_pNext, first.m_pNext,
+                // store0.m_pNext, m_pStore (kode: 0 null,
+                // 1..16 store0..15, 20..23 sentinel
+                // inst/0x18, 99 lain). Batch45: orig
+                // ffNext tetap store0, rev store1; akar
+                // belum terbukti, diag ini membedakan
+                // tidak-unlink vs m_pStore maju.
                 uint8_t* inst = f.pg(
                     "_ZN10CStreaming20ms_rwObjectInstancesE")
                                     .side(side);
-                void* ffNext =
-                    *reinterpret_cast<void**>(inst + 0x40);
-                return linkIdx(r, side) * 1000 +
-                       (linkIdx(ffNext, side) + 10);
+                auto code = [&](void* q) -> int64_t {
+                    if (!q) return 0;
+                    for (int i = 0; i < 16; ++i)
+                        if (q == g_linkStore[i]) return i + 1;
+                    if ((uint8_t*)q >= inst &&
+                        (uint8_t*)q < inst + 0x68)
+                        return 20 + ((uint8_t*)q - inst) / 0x18;
+                    return 99;
+                };
+                auto field = [&](size_t off) {
+                    return code(*reinterpret_cast<void**>(
+                        inst + off));
+                };
+                int64_t packed = code(r);
+                packed = packed * 100 + field(0x40);
+                packed = packed * 100 + field(0x10);
+                packed = packed * 100 +
+                         code(*reinterpret_cast<void**>(
+                             g_linkStore[0] + 0x10));
+                packed = packed * 100 + field(0x60);
+                return packed;
             });
         f.trial(cfg, "start+render+remove", [&](int side) {
             Side s{&c, side != 0};

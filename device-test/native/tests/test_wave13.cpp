@@ -687,6 +687,19 @@ struct Guards {
                 }
                 if (!std::strcmp(sym, "_ZL13gOctTreePool"))
                     continue; // InitPool-seeded; not snapshotted
+                if (!std::strcmp(sym, "_ZL15directoryBuffer")) {
+                    // Batch46 TERAMATI: kGlobs size 0x4520
+                    // overruns the real symbol (0x44c0 in
+                    // both libs); reversed storage ends
+                    // exactly where rev gOctTree begins, so
+                    // the generic memset re-zeroed the tree
+                    // seeded above (vtable/cc/leaf/children/
+                    // noOfColsLeft all lost -> oct-tree _y
+                    // crash/fail). Mode>=4 only: base/_v
+                    // seeding and snapshot offsets unchanged.
+                    if (p) std::memset(p, 0, 0x44c0);
+                    continue;
+                }
                 if (!std::strcmp(sym, "_ZL12octReducible") ||
                     !std::strcmp(sym, "_ZL9octNumber")) {
                     unsigned char* t = origSide
@@ -867,7 +880,17 @@ struct Guards {
                                                         off);
                 }
             }
-            if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
+            // Batch46: directoryBuffer tail past the real
+            // 0x44c0 symbol is rev gOctTree storage, not
+            // directory data; leave the snapshot tail zero
+            // on both sides in mode>=4 (see seedGlobals).
+            const int snapSize =
+                (curMode >= 4 &&
+                 !std::strcmp(kGlobs[i].sym,
+                              "_ZL15directoryBuffer"))
+                    ? 0x44c0
+                    : kGlobs[i].size;
+            if (p) std::memcpy(snap + globs[i].off, p, snapSize);
         }
     }
     void restoreGlobals() {

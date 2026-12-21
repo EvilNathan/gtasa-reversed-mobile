@@ -1945,9 +1945,15 @@ void case_batch2_alc(dt::Ctx& c) {
         return [&, kind](int side) {
             seedCommon(side);
             Fab fab{side};
-            int type = kind == 5 ? 0 : 1; // playback vs capture
+            // Batch46: kind7 refcount memakai playback;
+            // batch45 device capture terdaftar pun return
+            // -1 di orig (lihat L32Alc.cpp), jadi playback
+            // membedakan hipotesis tolak-capture vs
+            // selalu -1.
+            int type = (kind == 5 || kind == 7) ? 0 : 1;
             unsigned char* dev = alcDeviceFab(fab, type, 4);
-            unsigned char* other = alcDeviceFab(fab, 1, 2);
+            unsigned char* other =
+                alcDeviceFab(fab, kind == 7 ? 0 : 1, 2);
             at<void*>(dev, 0x16210) = other;
             if (kind != 6) gDevList.v<void*>(side) = dev;
             at<unsigned>(dev, 0xf4) =
@@ -1979,7 +1985,7 @@ void case_batch2_alc(dt::Ctx& c) {
                 int r = callClaim([&] { return refFn[side](dev); });
                 int r2 =
                     callClaim([&] { return refFn[side](other); });
-                unsigned char* stray = alcDeviceFab(fab, 1, 9);
+                unsigned char* stray = alcDeviceFab(fab, 0, 9);
                 int r3 =
                     callClaim([&] { return refFn[side](stray); });
                 out("refcount=" + num(r) + "," + num(r2) + "," +
@@ -2005,7 +2011,8 @@ void case_batch2_alc(dt::Ctx& c) {
            "alcCaptureClose playback", capScript(5));
     script(c, {"close rc=0"}, {"Funcs.CloseCapture"},
            "alcCaptureClose notlisted", capScript(6));
-    script(c, {"refcount=4,2,0"}, {}, "alcGetDeviceReferenceCount",
+    script(c, {"refcount=4,2,-1"}, {},
+           "alcGetDeviceReferenceCount",
            capScript(7));
 
     // alcSetThreadContext

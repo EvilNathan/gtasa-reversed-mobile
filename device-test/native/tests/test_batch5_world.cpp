@@ -997,8 +997,10 @@ void runHandler(int sink, RecArgs& a) {
         a.retI = a.x[0];
         if (g_invokeCallback && a.x[1]) {
             using Cb = void* (*)(void*, void*);
+            g_inRecorder = false;
             void* r = reinterpret_cast<Cb>(a.x[1])(
                 fab(g_side, 19), (void*)a.x[2]);
+            g_inRecorder = true;
             bool savedRec = g_inRecorder;
             g_inRecorder = true;
             out("callback-literal(ret=" + ptrTag(r) + "," +
@@ -1131,19 +1133,19 @@ void runHandler(int sink, RecArgs& a) {
         break;
     }
     case Handler::sin_:
-        a.retF = std::sin(argF(a, 0));
+        a.retF = (float)std::sin((double)argF(a, 0)); // double: PLT sin bukan sink sinf ter-patch
         break;
     case Handler::cos_:
-        a.retF = std::cos(argF(a, 0));
+        a.retF = (float)std::cos((double)argF(a, 0));
         break;
     case Handler::atan2_:
-        a.retF = std::atan2(argF(a, 0), argF(a, 1));
+        a.retF = (float)std::atan2((double)argF(a, 0), (double)argF(a, 1));
         break;
     case Handler::log_:
-        a.retF = std::log(argF(a, 0));
+        a.retF = (float)std::log((double)argF(a, 0));
         break;
     case Handler::ldexp_:
-        a.retF = std::ldexp(argF(a, 0), (int)a.x[0]);
+        a.retF = (float)std::ldexp((double)argF(a, 0), (int)a.x[0]);
         break;
 
     case Handler::placefurn: {
@@ -1349,7 +1351,9 @@ void runHandler(int sink, RecArgs& a) {
         // sekali dengan def fabrikasi fab9.
         if (a.x[2]) {
             using Cb = void (*)(const void*, void*);
+            g_inRecorder = false;
             reinterpret_cast<Cb>(a.x[2])((const void*)a.x[1], fab(g_side, 9));
+            g_inRecorder = true;
             bool savedRec = g_inRecorder; g_inRecorder = true;
             out("callback-literal(" + snap() + ")"); g_inRecorder = savedRec;
         }
@@ -1415,6 +1419,18 @@ void runHandler(int sink, RecArgs& a) {
 
 void recCore(int sink, RecArgs& a) {
     ++g_count[sink];
+    // batch46: handler + bangun log/snap di bawah guard.
+    // Tanpa ini panggilan libc eksplisit TU test di dalam
+    // handler (memset/memcpy/strchr/strlen matIdentity/
+    // matattach/loadline2/getipldef) dan snap/hashNorm
+    // re-enter recorder seolah klaim memanggilnya: log
+    // ekstra + rekursi (sinf/cosf/atan2f handler di bawah
+    // dulu memanggil PLT ter-patch yang sama -> stack
+    // overflow, cluster crash markers/clouds/postfx).
+    // Callback literal handler menyalakan lagi recorder
+    // hanya selama callback berjalan (semantik lama).
+    bool savedRecCore = g_inRecorder;
+    g_inRecorder = true;
     runHandler(sink, a);
     const SinkDesc& sd = kSinks[sink];
     std::string line = std::string(sd.shortName) + "[sink](";
@@ -1446,7 +1462,7 @@ void recCore(int sink, RecArgs& a) {
     bool savedRec = g_inRecorder;
     g_inRecorder = true;
     out(line + "," + snap() + ")");
-    g_inRecorder = savedRec;
+    g_inRecorder = savedRecCore;
     maybeMutate(sink);
 }
 
@@ -1500,7 +1516,7 @@ uint64_t recInt(REC_PARAMS) {
         Handler h = kSinks[I].handler;
         if (h == Handler::memset_ || h == Handler::strncpy_ ||
             h == Handler::strcmp_ || h == Handler::sprintf_ ||
-            h == Handler::sscanf_ || h == Handler::memcpy_ || h == Handler::strchr_ || h == Handler::strrchr_ || h == Handler::strcasecmp_ || h == Handler::strncasecmp_ || h == Handler::strncmp_) {
+            h == Handler::sscanf_ || h == Handler::memcpy_ || h == Handler::strchr_ || h == Handler::strrchr_ || h == Handler::strcasecmp_ || h == Handler::strncasecmp_ || h == Handler::strncmp_ || h == Handler::strcpy_ || h == Handler::strlen_) { // batch46: tanpa strlen_ nyata, std::string(sd.name) di setup sesudah sink strlen ter-patch berpanjang 0 -> gate strncasecmp found=0,0; tanpa strcpy_ seed string tidak tersalin
             runHandler(I, a);
             return a.retI;
         }
@@ -2310,16 +2326,32 @@ void seedStreamGlobals(int variant){
     gI32("_ZN10CStreaming18ms_memoryAvailableE",0,25600000); gI32("_ZN10CStreaming24desiredNumVehiclesLoadedE",0,12);
     gU8("_ZL29bLoadVehiclesWhenLoadingScene",0,1);
     int info=globIdx("_ZN10CStreaming16ms_aInfoForModelE");
+    // batch46: sentinel list adalah 4 entri terakhir array
+    // (26312..26315 dari 26316, sama seperti seed wave23),
+    // BUKAN model 0..3. Seed lama menjadikan model 0/1
+    // sentinel loaded dan 2/3 sentinel requested sambil
+    // berbagi node 7: rantai requested 2->7->1 tidak pernah
+    // mencapai end=3, lanjut ke next=-1 (info[-1]) ->
+    // RemoveModel(-1)/deref sebelum array, crash semua
+    // case streaming yang berjalan di list. Kini loaded:
+    // 26312->7->26313 (varian: 7 requested), requested:
+    // 26314->2->26315; model 0/1/3 node biasa di luar list.
     if(info>=0){gRawPtr("_ZN14CStreamingInfo13ms_pArrayBaseE",0,glob(g_side,info));
-      gRawPtr("_ZN10CStreaming19ms_pStartLoadedListE",0,glob(g_side,info));
-      gRawPtr("_ZN10CStreaming17ms_pEndLoadedListE",0,glob(g_side,info)+0x14);
-      gRawPtr("_ZN10CStreaming22ms_pStartRequestedListE",0,glob(g_side,info)+2*0x14);
-      gRawPtr("_ZN10CStreaming20ms_pEndRequestedListE",0,glob(g_side,info)+3*0x14);}
-    seedInfoB4(0,1,2,3,7,-1); seedInfoB4(1,1,2,3,-1,0); seedInfoB4(2,2,2,3,7,3); seedInfoB4(3,0,0,0,-1,2);
+      gRawPtr("_ZN10CStreaming19ms_pStartLoadedListE",0,glob(g_side,info)+26312*0x14);
+      gRawPtr("_ZN10CStreaming17ms_pEndLoadedListE",0,glob(g_side,info)+26313*0x14);
+      gRawPtr("_ZN10CStreaming22ms_pStartRequestedListE",0,glob(g_side,info)+26314*0x14);
+      gRawPtr("_ZN10CStreaming20ms_pEndRequestedListE",0,glob(g_side,info)+26315*0x14);}
+    seedInfoB4(26312,0,0,0,variant?26313:7,-1);
+    seedInfoB4(26313,0,0,0,-1,variant?26312:7);
+    seedInfoB4(26314,0,0,0,variant?7:2,-1);
+    seedInfoB4(26315,0,0,0,-1,2);
+    seedInfoB4(0,1,2,3,-1,-1); seedInfoB4(1,1,2,3,-1,-1);
+    seedInfoB4(2,2,2,3,26315,variant?7:26314); seedInfoB4(3,0,0,0,-1,-1);
     const int models[]={7,123,290,400,1000,20001,25001,25256,25512,25576,26231};
     for(int m:models)seedInfoB4(m,1,2,3,-1,-1);
-    seedInfoB4(7,1,2,3,1,0); seedInfoB4(20001,1,18,3,1,0);
-    if(variant)seedInfoB4(7,2,18,3,1,0);
+    if(variant)seedInfoB4(7,2,18,3,2,26314);
+    else seedInfoB4(7,1,2,3,26313,26312);
+    seedInfoB4(20001,1,18,3,-1,-1);
     gI32("_ZN10CStreaming21ms_numModelsRequestedE",0,1); gI32("_ZN10CStreaming13ms_memoryUsedE",0,100000);
     gI32("_ZN10CStreaming16ms_numPedsLoadedE",0,3); gI32("_ZN10CStreaming22ms_numPriorityRequestsE",0,1);
     gI32("_ZN10CStreaming15ms_channelErrorE",0,-1); gI32("_ZN10CStreaming17ms_bIsInitialisedE",0,1);

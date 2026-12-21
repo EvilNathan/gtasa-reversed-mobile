@@ -1178,6 +1178,14 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver() {
             static_cast<float>(m_pAudioEventVolumes[0x4D]);
         CancelPlayerBankSlotSounds();
         CancelAllEngineSounds(*this, -1);
+        // Batch46: orig type2 juga cek/load bank player
+        // slot 0x28 (batch45 log@3 orig
+        // IsSoundBankLoaded(10,40), rev langsung ret).
+        if (m_PlayerEngineBank != -1 &&
+            !AEAudioHardware.IsSoundBankLoaded(
+                static_cast<uint16>(m_PlayerEngineBank), 0x28))
+            AEAudioHardware.LoadSoundBank(
+                static_cast<uint16>(m_PlayerEngineBank), 0x28);
         if (m_DummySlot == -1)
             m_DummySlot = DemandBankSlot(m_DummyEngineBank);
         break;
@@ -2433,7 +2441,11 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(
     void* vehicle = params.pVehicle;
     const uint16 flags = Field<uint16>(vehicle, 0x770);
     float speed = (flags & 0x100) ? 0.0f : Field<float>(vehicle, 0x75C);
-    if (!(flags & 0x40))
+    // Batch46: tanda terbalik dari rev lama. Batch45 seed
+    // flags=0x48 speed=+0.5: orig GetBrake (speed<0),
+    // rev GetAccelerate. Tanpa bit 0x40 speed tetap
+    // positif -> GetAccelerate (konsisten batch40).
+    if (flags & 0x40)
         speed = -speed;
     const float ratio =
         ClampMax(ClampMin(std::fabs(speed), 0.0f), 1.0f);
@@ -3374,9 +3386,10 @@ void CAEVehicleAudioEntity::ProcessDummyRCPlane(
 // 0x48ED1C
 void CAEVehicleAudioEntity::ProcessPlayerBicycle(
     cVehicleParams& params) {
-    if (!AEAudioHardware.IsSoundBankLoaded(
-            static_cast<uint16>(m_DummyEngineBank), m_DummySlot))
-        return;
+    // Batch46: tidak ada cek bank di entry orig (batch45
+    // log@4 orig AudioLog10 tyre, rev IsSoundBankLoaded
+    // dummy ekstra sebelum AudioLog10 chain). Cek bank
+    // per tipe ada di PlayBicycleSound.
     void* vehicle = params.pVehicle;
     static float s_fPrevCrankAngle;
     static uint8 s_bFreeWheelLastFrame;

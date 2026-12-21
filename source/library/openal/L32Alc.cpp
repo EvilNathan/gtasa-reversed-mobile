@@ -1368,14 +1368,22 @@ ALCboolean alcCloseDevice(ALCdevice *device) {
 }
 
 ALCint alcGetDeviceReferenceCount(ALCdevice *device) {
-    // TERAMATI: tanpa IncRef; cari di list, return ref, error A001 bila tidak ada
+    // Batch46 (batch45 A/B): device capture terdaftar dan
+    // device tak terdaftar sama-sama return -1 di orig,
+    // tanpa LastError diset (strayErr orig 0, rev lama
+    // 0xa001 + return 0). Jadi tidak ketemu -> -1, tanpa
+    // error. Apakah capture memang ditolak (hanya
+    // playback yang dihitung) BELUM TERBUKTI; fixture
+    // batch2 kini memakai device playback untuk membedakan.
     LockLists();
     ALCdevice *found = nullptr;
     for (ALCdevice *d = DeviceList; d; d = d->next)
-        if (d == device) { found = d; break; }
-    ALCint ref = found ? (ALCint)found->ref : 0;
+        if (d == device) {
+            if (d->Type != Capture) found = d;
+            break;
+        }
+    ALCint ref = found ? (ALCint)found->ref : -1;
     UnlockLists();
-    if (!found) SetDeviceError(device, ALC_INVALID_DEVICE);
     return ref;
 }
 

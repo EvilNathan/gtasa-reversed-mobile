@@ -1261,13 +1261,23 @@ bool knownTag(const Fixture& fx, uintptr_t v, long& tag) {
 }
 // Batch45: heap objects from freelist/plugin extension sit
 // at +4 (TERAMATI skin/uvanim returns 0x7e...c4 mod 8 = 4
-// both sides, raw addresses compared). A >4GB 4-aligned
-// lane is a heap pointer, not a scalar: float-pair lanes
-// exceed the 2^47 ceiling, int-pair lanes stay under 4GB.
+// both sides, raw addresses compared), so ptrLike's
+// 8-alignment guard misses them. Batch46: the batch45
+// range (>4GB, <2^47) also matches scalar-pair lanes --
+// an int pair with a small nonzero high word and a
+// 4-aligned low word (counts, enum+pad, float-bits+pad)
+// classified as heap on one side only, masking a genuine
+// scalar lane to 0xB003 while the other side compared
+// raw. Real heap/function lanes on this device sit in
+// the 0x60..0x7f high-word VA range (TERAMATI 0x7e...),
+// so require that range; int-pair high words are small
+// counts and float-pair lanes exceed it by orders of
+// magnitude. Known fixture buffers still normalise via
+// knownTag regardless of address.
 bool heapLike(uint64_t v) {
     v = untag(v);
-    return (v & 3) == 0 && v > 0x100000000ULL &&
-           v < 0x800000000000ULL;
+    return (v & 3) == 0 && v >= 0x6000000000ULL &&
+           v < 0x8000000000ULL;
 }
 long ptrClass(const Fixture& fx, const void* p) {
     if (!p) return 0;
@@ -1286,8 +1296,56 @@ long ptrClass(const Fixture& fx, const void* p) {
 // failures=1. Mask the pad in object heads whose layout
 // is RwObject/sector-type at +0; material/texture heads
 // start with a pointer lane and are not masked.
-std::vector<uint8_t> maskPad04(std::vector<uint8_t> b) {
-    if (b.size() >= 8) std::memset(b.data() + 4, 0, 4);
+// Batch46: the same unwritten-pad residue one word deeper
+// (batch45 result, TERAMATI clusters): mat @12 orig=05
+// rev=00 x31 (uvanim family, incl. diag s20 seed-only, so
+// seeded state not entry bodies), cam @44 orig=78 rev=00
+// x47 (txd/world), world @144 orig=00 rev=03 x17
+// (skin/hanim, failures=1 = one of two iters, s20 seed
+// pass). Layouts (reversed headers, DWARF): RpMaterial
+// color@0x08 then pad0C@0x0C, refCount int16@0x24 +
+// pad26; RwCamera projectionType@0x28 then pad2C@0x2C,
+// renderFrame@0xBC + pad@0xBE; RpWorld boundingBox
+// @0x7C..0x94 then pad94@0x94; RpLight isMainLight@0x62
+// + pad[5]@0x63; RpWorldSector pad@0xE6. The creators
+// never write these pads (RwCameraCreate/RpMaterialCreate
+// quirks documented in the rev headers), so they hold
+// per-side freelist residue whose value depends on the
+// family's allocation history -- which is why the
+// clusters are family-scoped and appeared when the
+// binary layout shifted in batch45, not because any
+// entry regressed. Masking must happen BEFORE normBytes
+// lane classification: a pad word sharing a lane with a
+// scalar (world inf.z@0x90 + pad94, cam projectionType +
+// pad2C) otherwise flips ptrLike/heapLike per side, so
+// one side's lane collapses to a tag while the other
+// compares raw. Only documented pads are masked; every
+// written field still compares exact.
+std::vector<uint8_t> maskHead(const char* what,
+                              std::vector<uint8_t> b) {
+    auto zero = [&b](size_t off, size_t n) {
+        if (off + n <= b.size())
+            std::memset(b.data() + off, 0, n);
+    };
+    const bool mat = !std::strcmp(what, "mat") ||
+                     !std::strcmp(what, "mat2");
+    const bool tex = !std::strcmp(what, "tex") ||
+                     !std::strcmp(what, "tex2");
+    if (!mat && !tex && std::strcmp(what, "aux"))
+        zero(4, 4); // RwObject pad04 (batch45)
+    if (mat) {
+        zero(0x0C, 4); // pad0C after color
+        zero(0x26, 2); // pad26 after refCount
+    } else if (!std::strcmp(what, "cam")) {
+        zero(0x2C, 4); // pad2C after projectionType
+        zero(0xBE, 2); // pad after renderFrame
+    } else if (!std::strcmp(what, "world")) {
+        zero(0x94, 4); // pad94 after boundingBox
+    } else if (!std::strcmp(what, "light")) {
+        zero(0x63, 5); // pad[5] after isMainLight
+    } else if (!std::strcmp(what, "sector")) {
+        zero(0xE6, 2); // pad after numPolygons
+    }
     return b;
 }
 // Compare two buffers with pointer lanes masked when both
@@ -1335,6 +1393,14 @@ std::vector<uint8_t> normBytes(const Fixture& fx,
         }
     }
     return b;
+}
+// Object head snapshot: documented unwritten pads masked
+// first (maskHead), then pointer lanes normalised, so pad
+// residue cannot flip lane classification per side.
+std::vector<uint8_t> normHead(const Fixture& fx,
+                              const char* what, const void* p,
+                              size_t n) {
+    return normBytes(fx, maskHead(what, headBytes(p, n)));
 }
 
 // Batch25 heap-create snapshot: append one created-object
@@ -1708,20 +1774,20 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         }
     }
     snap.aux = normBytes(fx, headBytes(fx.aux, 0x2000));
-    snap.mat = normBytes(fx, headBytes(fx.mat, 0x60));
-    snap.atomic = maskPad04(normBytes(fx, headBytes(fx.atomic, 0xB0)));
-    snap.geom = maskPad04(normBytes(fx, headBytes(fx.geom, 0xA8)));
-    snap.clump = maskPad04(normBytes(fx, headBytes(fx.clump, 0x48)));
-    snap.frame = maskPad04(normBytes(fx, headBytes(fx.frame, 0xC0)));
-    snap.tex = normBytes(fx, headBytes(fx.tex, 0x80));
-    snap.dict = maskPad04(normBytes(fx, headBytes(fx.dict, 0x20)));
-    snap.cam = maskPad04(normBytes(fx, headBytes(fx.cam, 0x100)));
-    snap.light = maskPad04(normBytes(fx, headBytes(fx.light, 0x80)));
-    snap.world = maskPad04(normBytes(fx, headBytes(fx.world, 0xA8))); // RpWorld size; was 0x100 (heap overread)
-    snap.sector = maskPad04(normBytes(fx, headBytes(fx.sector, 0xE8)));
-    snap.mat2 = normBytes(fx, headBytes(fx.mat2, 0x60));
-    snap.tex2 = normBytes(fx, headBytes(fx.tex2, 0x80));
-    snap.dict2 = maskPad04(normBytes(fx, headBytes(fx.dict2, 0x20)));
+    snap.mat = normHead(fx, "mat", fx.mat, 0x60);
+    snap.atomic = normHead(fx, "atomic", fx.atomic, 0xB0);
+    snap.geom = normHead(fx, "geom", fx.geom, 0xA8);
+    snap.clump = normHead(fx, "clump", fx.clump, 0x48);
+    snap.frame = normHead(fx, "frame", fx.frame, 0xC0);
+    snap.tex = normHead(fx, "tex", fx.tex, 0x80);
+    snap.dict = normHead(fx, "dict", fx.dict, 0x20);
+    snap.cam = normHead(fx, "cam", fx.cam, 0x100);
+    snap.light = normHead(fx, "light", fx.light, 0x80);
+    snap.world = normHead(fx, "world", fx.world, 0xA8); // RpWorld size; was 0x100 (heap overread)
+    snap.sector = normHead(fx, "sector", fx.sector, 0xE8);
+    snap.mat2 = normHead(fx, "mat2", fx.mat2, 0x60);
+    snap.tex2 = normHead(fx, "tex2", fx.tex2, 0x80);
+    snap.dict2 = normHead(fx, "dict2", fx.dict2, 0x20);
     std::memcpy(snap.mat4, fx.mat4, sizeof snap.mat4);
     std::memcpy(snap.mat4b, fx.mat4b, sizeof snap.mat4b);
     std::memcpy(snap.vec, fx.vec, sizeof snap.vec);
@@ -2174,6 +2240,53 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
         }
         return;
     }
+    if (stage == 22) {
+        // Batch46 diag s22: DefinedState rev stub log=0
+        // (batch44/45, orig=16) although runOne re-seeds
+        // curCamera + fpRenderStateSet after enrich.
+        // Localise per side, zero claims: are the engine
+        // slots as seeded, does a direct RwRenderStateSet
+        // reach stub30, and does DefinedState itself log?
+        // Direct-set pass + DefinedState fail indicts the
+        // rev DefinedState call binding/engine instance;
+        // both fail indicts the rev RwRenderStateSet path
+        // (curCamera read from a different RwEngineInstance
+        // copy than the harness poked -- INFERENSI).
+        pluginOpen(e.o, fam, false);
+        pluginOpen(e.r, fam, false);
+        moduleOpens(e.o, fam);
+        moduleOpens(e.r, fam);
+        for (Side* sp : {&e.o, &e.r}) {
+            Side& s = *sp;
+            const char* side = s.rev ? "rev" : "orig";
+            char name[64];
+            auto chk = [&](const char* step, bool ok) {
+                std::snprintf(name, sizeof name,
+                              "diag-defstate-%s-%s", step, side);
+                c.check(ok, name);
+            };
+            Fixture fx;
+            seedFixture(s, fx, fam, entries[0].sym);
+            poke<void*>(s.eng, 0x00, fx.cam);
+            poke<void*>(s.eng, 0x08, fx.world);
+            poke<void*>(s.eng, 0x30, (void*)stubFor(30));
+            poke<void*>(s.eng, 0x38, (void*)stubFor(31));
+            chk("curcam", at<void*>(s.eng, 0x00) == fx.cam &&
+                              fx.cam != nullptr);
+            chk("fpset", at<void*>(s.eng, 0x30) ==
+                             (void*)stubFor(30));
+            g_log.clear();
+            s.fn<int32_t (*)(int32_t, void*)>(
+                "_Z16RwRenderStateSet13RwRenderStatePv")(
+                2, (void*)(uintptr_t)1);
+            chk("renderstateset-log",
+                g_log.size() == 1 && g_log[0].id == 30);
+            g_log.clear();
+            s.fn<void (*)()>("_Z12DefinedStatev")();
+            chk("definedstate-log", g_log.size() == 16);
+        }
+        return;
+    }
     pluginOpen(e.o, fam, false);
     pluginOpen(e.r, fam, false);
     crumb(e.o, "diag-stage1-done");
@@ -2246,17 +2359,10 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
             char name[64];
             std::snprintf(name, sizeof name, "diag-seed:%s",
                           what);
-            // Batch45: same RwObject pad04 mask as snap.
-            const bool pad = std::strcmp(what, "mat") &&
-                             std::strcmp(what, "mat2") &&
-                             std::strcmp(what, "tex") &&
-                             std::strcmp(what, "tex2") &&
-                             std::strcmp(what, "aux");
-            auto norm = [&](Fixture& fx, void* p) {
-                auto v = normBytes(fx, headBytes(p, n));
-                return pad ? maskPad04(v) : v;
-            };
-            expectNorm(c, norm(fxo, a), norm(fxr, b), name);
+            // Batch46: same pad masks as snap (maskHead
+            // before lane classification).
+            expectNorm(c, normHead(fxo, what, a, n),
+                       normHead(fxr, what, b, n), name);
         };
         cmp("aux", fxo.aux, fxr.aux, 0x2000);
         cmp("mat", fxo.mat, fxr.mat, 0x60);
@@ -4191,4 +4297,9 @@ DT_TEST(wave15, rw15diag_matfx_s21) {
 }
 DT_TEST(wave15, rw15diag_world_s21) {
     runDiagCase(c, kEntries_world, kWorld, 21);
+}
+// Batch46 diag s22: DefinedState stub-log localisation,
+// zero claims.
+DT_TEST(wave15, rw15diag_handy_s22) {
+    runDiagCase(c, kEntries_handy, kHandy, 22);
 }
