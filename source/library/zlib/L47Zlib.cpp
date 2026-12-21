@@ -592,11 +592,18 @@ void fill_window(DeflateState* s) {
     // 0x2affa4 cbz w21 -> 0x2b0010 + batch57 fill_window 0
     // log @3 orig langsung snap totalIn=436 vs rev
     // memcpy(n=0) terlog recorder.
-    if (n == 0) { sync_compat(s); return; }
-    if (s->noheader == 0) {
+    // Batch59: cbz itu lompat KE ekor ins_h (0x2b0010
+    // lookahead+=n; >=3 -> ins_h dihitung ulang dari
+    // window[strstart..+1]), bukan return. Batch58
+    // fill_window 0 satu-satunya beda insH orig=0
+    // rev=32 (mutasi xor 0x20 antar panggilan; window
+    // di strstart nol jadi ins_h orig terhitung 0).
+    if (n != 0 && s->noheader == 0) {
         strm->adler = ::adler32(strm->adler, strm->next_in, n);
     }
-    std::memcpy(s->window + s->strstart + s->lookahead, strm->next_in, n);
+    if (n != 0)
+        std::memcpy(s->window + s->strstart + s->lookahead,
+                    strm->next_in, n);
     strm->next_in += n;
     strm->total_in += n;
     strm->avail_in -= n;

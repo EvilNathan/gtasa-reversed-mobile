@@ -902,3 +902,33 @@ Hasil ~/workspace/gtasa-results/2026-12-21-batch58/.
 Frontier batch59: hud crash 587, vehicle crash 238/fail 45,
 ped fail 6, coremath/world sisa, library 443, pemetaan
 batch59-next 10 slice.
+
+## 2026-12-22 batch59 rerun dorman + fix + rerun
+
+Rerun grup dorman apa adanya dulu (APK HEAD 65497dc, install
+terverifikasi lastUpdateTime): renderware 4/51, rw2 77/77,
+rwstuff_vis 42/44, rqtexdb 26/34, platform15 303/451,
+audio15 269/392, save_wave15 309/495, wave30 5/7, wave55 2/8,
+world 9/9, world2 124/131, events 54/55, tasks 223/223,
+models 17/19, fx_wave5 156/156, animation_wave15 549/636,
+core15 316/339. Hasil ~/workspace/gtasa-results/
+2026-12-22-batch59-dormant/.
+
+5 worker slice paralel (hud, vehicle, ped, coremath/world,
+library) + opencode muse-ember-1.1-free timeout 120s tanpa
+output (tidak memblokir). Fix: hud mode-21 _ap 5 + pensiun
+veto 131 + Radar map_limit_left + FlowScreen clamp 438
+(1186/1701, crash 495 fail 20), vehicle mode-16 + Automobile
+(479/767, crash 237 fail 47 timeout 4), ped test_wave13
+(493/493 tuntas), coremath Cam/Physical/Rope (batch2 8/9,
+batch3 5/8, batch4 2/9), library FMA/alc/jpeg/mpg123/zlib
+(batch2 10/29, batch3 11/53, batch4 22/34). APK cases=15109
+signer 4027eaca, install terverifikasi lastUpdateTime
+2026-12-22 03:04:38, rerun SM-A5560 29 grup (12 standar +
+17 dorman; hud jsonl disanitasi utf-8). Apply veto 29 file:
+raised=50, verified 15.610 -> 15.660/18.265 (85,73%); game
+13.990, library 1.670. Vetoed 69.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch59/.
+Frontier batch60: hud crash 495, vehicle crash 237/fail 47,
+platform15 crash 142, save_wave15 crash 152/fail 35,
+audio15 crash 117, animation crash 79, library 438.

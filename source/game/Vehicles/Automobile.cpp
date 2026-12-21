@@ -5677,8 +5677,7 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
     // Pitch lane (0x67A204..0x67A274): pitch is signed
     // by side; burst status 1 adds sin(pitch)*0.3 to
     // the z rotation (not to pitch). VehicleType 3
-    // rotates z only. Camber/height-diff tail after
-    // the rotate BELUM TERBUKTI (tx/ty/tz lane kept).
+    // rotates z only.
     if (m_vehicleType == 3) {
         matrix.Rotate(0.0f, 0.0f, steerZ);
     } else {
@@ -5687,6 +5686,47 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
         if (Damage.GetWheelStatus(wheel) == 1)
             z += std::sin(pitch) * 0.3f;
         matrix.Rotate(pitch, 0.0f, z);
+    }
+    // Camber/spray tail (0x67A278..0x67A5FC, batch58
+    // disasm TERAMATI; rev had none, PreRender aux
+    // node2 xx diff). Front = wheel 0/2, rear = 1/3.
+    {
+        const bool front = !rear;
+        const uint32 mf = pHandling->mFlags;
+        if (m_nAutomobileFlags.bIsMonsterTruck ||
+            (hFlagsLocal & (1u << 17)) ||
+            ((mf & (1u << 17)) && front) ||
+            ((mf & (1u << 21)) && rear)) {
+            const int32 other = wheel <= 1 ? wheel + 2
+                                           : wheel - 2;
+            matrix.RotateY(std::atan2(
+                -sign * (m_aWheelSuspensionHeights[wheel] -
+                         m_aWheelSuspensionHeights[other]),
+                2.0f * std::fabs(savedTy)));
+        } else if ((CCheat::m_aCheatsActive[41] ||
+                    m_nModelIndex == 539) &&
+                   m_aRatioHistory[wheel] < 1.0f &&
+                   !(At<uint8>(this, 0x56B) & 0x40)) {
+            if (!(flags & 4))
+                matrix.RotateY(sign * -1.5707964f);
+        } else if (!(flags & 1) &&
+                   !((mf & (1u << 16)) && front) &&
+                   !((mf & (1u << 20)) && rear)) {
+            const float v =
+                m_fHeightAboveRoad +
+                m_aWheelSuspensionHeights[wheel] -
+                0.5f * (front ? miFront : miRear);
+            float a = -sign * v;
+            if (a > 1.0f)
+                a = 1.0f;
+            else if (a < -1.0f)
+                a = -1.0f;
+            a = std::asin(a);
+            if (((mf & (1u << 19)) && front) ||
+                ((mf & (1u << 23)) && rear))
+                a = -a;
+            matrix.RotateY(a);
+        }
     }
     matrix.tx = savedTx;
     matrix.ty = savedTy;

@@ -1251,7 +1251,14 @@ ALCcontext *alcCreateContext(ALCdevice *device, const ALCint *attrList) {
 ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
     pthread_once(&alc_config_once, alc_initconfig);
     if (!PlaybackBackend || !PlaybackBackend->funcs) {
-        SetNullError(ALC_INVALID_DEVICE);
+        // Batch59: backend playback kosong ->
+        // ALC_INVALID_VALUE (0xa004), bukan INVALID_DEVICE.
+        // TERAMATI disasm alcOpenDevice 0x2fd024-0x2fd028
+        // cbz PlaybackBackend.name -> 0x2fd1c0 mov w9,#0xa004
+        // + batch58 alcOpenDevice 4 (playback NULL, capture
+        // ada) lastNull orig=0000a004 rev=0000a001. Jalur
+        // capture (alcCaptureOpenDevice) sudah a004.
+        SetNullError(ALC_INVALID_VALUE);
         return nullptr;
     }
     // Batch54: normalisasi nama sebelum alokasi, pola

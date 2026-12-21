@@ -1,3 +1,51 @@
+// Batch59 ped frontier (HEAD 65497dc): batch58
+// ped_wave13 487 pass / 6 fail / 0 crash (493 case);
+// verified 15610/18265. The 6 fails are the ctor
+// C1/C2 pairs (16, 17, 21, 22, 52, 53), all with
+// firstFail [self][head@1456] diff @8 orig=00
+// rev=6f, failures 62, nearMisses 13. Root
+// TERAMATI by disasm: head@1456 = m_aPedFrames[3]
+// (0x598 + 3*8 = 0x5B0). SetModelIndex ->
+// RpAnimBlendClumpFillFrameArray (orig 0x46A6F0)
+// stores frames[RpHAnimIDGetIndex(hier,
+// ConvertPedNode2BoneTag(i))] for i 1..18 with the
+// index unchecked (sxtw, frames + index<<5 at
+// 0x46A75C..64); RpHAnimIDGetIndex (0x255BE8)
+// returns -1 when no pNodeInfo nodeID matches, and
+// the tag table (0x469AD0, table 0x746500) is
+// {3,5,32,22,34,24,41,51,43,53,52,42,33,23,31,21,
+// 4,8}. The mode-8/14 fixture hierarchy ids are
+// 0..18 and skin numBones is 8, so 14 of the 18
+// entries land on frames[-1] (the heap chunk header
+// before the MallocAlign frame array, whose bytes
+// differ between the orig/rev allocators: @+8
+// orig=00 rev=6f) and node 18 on frames[8], one
+// past the 8-bone array. INFERENSI: 14+1 head
+// diffs x 4 iters account for ~60 of the 62
+// failures. No source bug: orig and rev share the
+// unchecked quirk; the fixture hierarchy/skin shape
+// is not a real ped clump. Mode 16 (variant _e,
+// superset of mode 15, ctor cases only; passing _d
+// cases stay put) seeds a real ped shape: hierarchy
+// nodeIDs {0} + the 18 bone tags (node i resolves
+// to index i), skin numBones 19 so the frame array
+// holds all 19, and 19 identity skin-to-bone
+// matrices at objBuf+0x11800 (the old aux+0x1B00
+// array held only 8; SkinGetBonePositionsToTable
+// 0x6F58AC loops i < RpSkinGetNumBones reading
+// matrices[i] and pNodeInfo[i].flags, which stay 0,
+// so bone positions come out zero on both sides).
+// numUsedBones stays 8 (no ctor-path consumer
+// expands it). Mode 16 also normalises the head
+// +0x18 lane by its full 8 bytes (the 0x1C head
+// truncates it; clumpData extracted-velocity points
+// at &self.m_extractedVelocity on both sides, a
+// scalar boneTag there is not ptrLike and still
+// compares raw). Old _d ctor cases retired (veto);
+// cases.inc regen by integrator. No verified
+// claim; BELUM TERBUKTI until integrator rebuild +
+// device A/B.
+//
 // Batch58 ped frontier (HEAD 6a89b52): batch57
 // ped_wave13 482 pass / 11 crash / 0 timeout (493
 // case); verified 15566/18265. Mode 15 (_d) is a
@@ -4846,6 +4894,41 @@ void enrichSide(Side& s, int iter, int mode = 1,
             put<void*>(s.subBuf, 0, taskVt);
         }
     }
+    if (mode >= 16) {
+        // Batch59 mode 16 (variant _e): see header.
+        // Real ped clump shape for the ctor
+        // SetModelIndex path: hierarchy nodeIDs are
+        // root 0 + the ConvertPedNode2BoneTag table,
+        // so FillFrameArray node i resolves to frame
+        // index i instead of -1 (frames[-1] heap
+        // header) for the 14 tags outside 0..18.
+        static const int kNodeIds[19] = {
+            0,  3,  5,  32, 22, 34, 24, 41, 51, 43,
+            53, 52, 42, 33, 23, 31, 21, 4,  8};
+        unsigned char* hnodes = aux + 0xA00;
+        for (int j = 0; j < 19; ++j)
+            put<int>(hnodes, j * 0x18, kNodeIds[j]);
+        // Skin numBones 19 (frame array holds every
+        // resolved index; was 8, so node 18 also
+        // landed one past the array) with 19
+        // identity skin-to-bone matrices in the free
+        // objBuf tail (SkinGetBonePositionsToTable
+        // reads matrices[i] for i < numBones; the
+        // old aux+0x1B00 array held only 8 and the
+        // rest aliased skin/clumpData fixture).
+        // Identity + zero node flags => zero bone
+        // positions on both sides.
+        unsigned char* skin = aux + 0x1C00;
+        put<int>(skin, 0x00, 19); // numBones
+        unsigned char* invMats = s.objBuf + 0x11800;
+        std::memset(invMats, 0, 19 * 0x40);
+        for (int j = 0; j < 19; ++j) {
+            float* m = reinterpret_cast<float*>(
+                invMats + j * 0x40);
+            m[0] = m[5] = m[10] = 1.0f;
+        }
+        put<void*>(skin, 0x10, invMats);
+    }
     (void)iter;
 }
 
@@ -5068,6 +5151,58 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                               : hy - hx < 0x100000))) {
                     put<uint64_t>(ha, hoff, 0xB005);
                     put<uint64_t>(hb, hoff, 0xB005);
+                }
+            }
+            // Batch59 mode 16: the 0x1C head truncates
+            // the +0x18 lane to its low half, so a
+            // pointer there (clumpData extracted-
+            // velocity = &self.m_extractedVelocity,
+            // intelligence task lanes) failed raw on
+            // the side base address even when both
+            // sides held the equivalent lane. Read the
+            // full lane and apply the same rules as
+            // +8/+0x10; a scalar at +0x18 (frame
+            // boneTag) is not ptrLike and still
+            // compares raw.
+            if (g.curMode >= 16 &&
+                mapped(reinterpret_cast<const void*>(a),
+                       0x20) &&
+                mapped(reinterpret_cast<const void*>(b),
+                       0x20)) {
+                const uint64_t hx = untag(
+                    get<uint64_t>(
+                        reinterpret_cast<const unsigned char*>(
+                            a),
+                        0x18));
+                const uint64_t hy = untag(
+                    get<uint64_t>(
+                        reinterpret_cast<const unsigned char*>(
+                            b),
+                        0x18));
+                if (hx != hy && ptrLike(hx) &&
+                    ptrLike(hy)) {
+                    long px = -1, py = -1;
+                    classify(hx, hy, px, py);
+                    const bool hNearO =
+                        hx > fo - 0x8000000 &&
+                        hx < fo + 0x8000000;
+                    const bool hNearR =
+                        hy > fr - 0x8000000 &&
+                        hy < fr + 0x8000000;
+                    if ((px >= 0 && px == py) ||
+                        (hNearO && hNearR) ||
+                        (px < 0 && py < 0 &&
+                         mapped(reinterpret_cast<
+                                    const void*>(hx),
+                                1) &&
+                         mapped(reinterpret_cast<
+                                    const void*>(hy),
+                                1) &&
+                         (hx > hy ? hx - hy < 0x100000
+                                  : hy - hx < 0x100000))) {
+                        put<uint32_t>(ha, 0x18, 0xB005);
+                        put<uint32_t>(hb, 0x18, 0xB005);
+                    }
                 }
             }
             // Batch48: distinct tag + lane offset so a
@@ -8141,15 +8276,15 @@ DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingA
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_d16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_e16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 15);
+    runEntry(c, kEntries[16], g, 16);
 }
-DT_TEST(ped_wave13, ped_w13_d17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_e17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 15);
+    runEntry(c, kEntries[17], g, 16);
 }
 DT_TEST(ped_wave13, ped_w13_b18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
@@ -8161,15 +8296,15 @@ DT_TEST(ped_wave13, ped_w13_b19, "_ZN12CCivilianPedD2Ev") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[19], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_d21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_e21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 15);
+    runEntry(c, kEntries[21], g, 16);
 }
-DT_TEST(ped_wave13, ped_w13_d22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_e22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 15);
+    runEntry(c, kEntries[22], g, 16);
 }
 DT_TEST(ped_wave13, ped_w13_b26, "_ZN7CCopPedD1Ev") {
     Guards g;
@@ -8211,15 +8346,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_d52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_e52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 15);
+    runEntry(c, kEntries[52], g, 16);
 }
-DT_TEST(ped_wave13, ped_w13_d53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_e53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 15);
+    runEntry(c, kEntries[53], g, 16);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;

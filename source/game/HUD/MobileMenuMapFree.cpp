@@ -632,7 +632,21 @@ void Menu_MapUpdate(float deltaTime) {
             // not 224 (disasm 0x3698cc: s3 = [sp,0x2c] =
             // (float)w25; batch57 _an orig requested
             // radar25/37/49..., rev started at radar52).
-            if (static_cast<double>(320.0f - amount) - offset >=
+            // Left test is likewise map_limit_left -
+            // amount, not 320 - amount - offset (batch58
+            // _ao TERAMATI: seed scale 700/offset 320,224
+            // at 1920x1080, amount 350; orig first
+            // request radar25 = i1/j2 and 24 more requests
+            // than rev radar28 = i4/j2, exactly the i1..i3
+            // columns the 320 form removes and the
+            // map_limit_left form (0 - 350 >= x0 only for
+            // i0) keeps; right/bottom counts already
+            // matched, lenO-lenR = 1251 = 24 texture
+            // blocks + 3-digit indices).
+            if (static_cast<double>(
+                    static_cast<float>(map_limit_left) -
+                    amount) -
+                        offset >=
                     static_cast<double>(x0) ||
                 y0 <= static_cast<float>(map_limit_top) - amount ||
                 offset + static_cast<double>(

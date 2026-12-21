@@ -785,7 +785,14 @@ Sink g_sinks[] = {
     {"_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_", "CWaterLevel::GetWaterLevelNoWaves", "fffrpp", 'I', "waterlevel", "", ""},
     {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", "FxManager_c::CreateFxSystem", "psVmy", 'P', "", "", ""},
     {"_ZN11FxManager_c14FindFxSystemBPEPc", "FxManager_c::FindFxSystemBP", "ps", 'P', "", "", ""},
-    {"_ZN11FxPrtMult_cC1Efffffff", "FxPrtMult_c::FxPrtMult_c", "pfffffff", 'A', "ctorzero", "_ZN11FxPrtMult_cC2Efffffff", ""},
+    // batch59: BUKAN ctorzero -- sem itu memset 0x180 +
+    // vptr ke this, padahal FxPrtMult_c 0x1C di stack
+    // caller (ExtinguishPointWithWater mult[0x1C]):
+    // korupsi stack -> crash kedua sisi sesudah
+    // AddParticle pertama (batch58 firerope extinguish
+    // sig11 orig / sig6 rev). Isi mult tak dibaca sink
+    // AddParticle, jadi tanpa semantik tulis.
+    {"_ZN11FxPrtMult_cC1Efffffff", "FxPrtMult_c::FxPrtMult_c", "pfffffff", 'A', "", "_ZN11FxPrtMult_cC2Efffffff", ""},
     {"_ZN12CAnimManager17RegisterAnimBlockEPKc", "CAnimManager::RegisterAnimBlock", "s", 'I', "", "", ""},
     {"_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh", "CAudioEngine::ReportCollision", "pppyyVpffyy", 'I', "", "", ""},
     {"_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject", "CAudioEngine::ReportMissionAudioEvent", "ptp", 'I', "", "", ""},
@@ -4037,15 +4044,26 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
                         "car\n", "modela 1 2\n", "end\n", nullptr,
                         "link\n", "modela modelb\n", "end\n",
                         "mods\n", "modela modelb\n", "end\n",
-                        "wheel\n", "0 modela\n", "end\n", nullptr,
-                        "modela 1 2 3 4 5 6 7 8 9 10 11 12\n",
-                        nullptr};
+                        "wheel\n", "0 modela\n", "end\n", nullptr};
              g_hookLabel = "CFileMgr::OpenFile";
              g_hook = [] { at<uint8_t>(fab(20), 0x40) = 0x55; };
          },
          [](const std::vector<void*>& f) {
              using V = void (*)();
              callClaimVoid("CVehicleModelInfo::SetupCommonData", f[7], [](void* fn){ reinterpret_cast<V>(fn)(); });
+             // batch59: antrean baris per-file. Satu antrean
+             // bersama membuat selisih konsumsi SetupCommonData
+             // (colours/upgrades/envmaps) menggeser baris
+             // ObjectData beda per sisi (batch58 logdiff@74
+             // orig GetModelInfo("link") vs rev
+             // FindFxSystemBP sampah stack). Baris object.dat
+             // well-formed penuh 24 token, nFxType=0 (baris
+             // lama 13 token: fxName tak terisi sscanf tapi
+             // nFxType=12>=1 -> FindFxSystemBP(garbage)).
+             g_lines = {"modela 100 100 0.99 0.1 50 0 1 0 0 2 0 0 "
+                        "0 0 0 fxname 1 0 0 0 1 0 0\n",
+                        nullptr};
+             g_lineIdx = 0;
              callClaimVoid("CObjectData::Initialise", f[8], [](void* fn){ reinterpret_cast<void (*)(char*, bool)>(fn)((char*)fab(20), true); });
              callClaimVoid("CStreaming::LoadCdDirectory#all", f[9], [](void* fn){ reinterpret_cast<V>(fn)(); });
              callClaimVoid("CStreaming::LoadCdDirectory#one", f[10], [](void* fn){ reinterpret_cast<void (*)(const char*, int)>(fn)("models.img", 0); });

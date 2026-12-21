@@ -1374,7 +1374,12 @@ bool CPhysical::ApplyCollisionAlt(CEntity* entity,
     if (FlagsWord(this) & 0xE0) {
         ApplyForce(force, rel, true);
     } else {
-        CVector dv = force / m_fMass;
+        // batch59 TERAMATI A/B batch58: moveAccum/turnAccum
+        // 1ulp di bawah hasil division (-20/100 orig
+        // 0xBE4CCCCC = -20*(1/100f), rev division
+        // 0xBE4CCCCD; turn -60/200 & 40/200 pola sama).
+        // Orig reciprocal-multiply, bukan division.
+        CVector dv = force * (1.0f / m_fMass);
         if (GetType() == 2) {
             bool damp = m_nFlags.bHasHitWall &&
                         MagSqr(m_vecMoveSpeed) <= 0.1f &&
@@ -1390,8 +1395,8 @@ bool CPhysical::ApplyCollisionAlt(CEntity* entity,
         moveAccum += dv;
         turnAccum += CrossProduct(
                          rel - Multiply3x3(*m_pMat, m_vecCOM),
-                         force) /
-                     m_fTurnMass;
+                         force) *
+                     (1.0f / m_fTurnMass);
     }
     AudioEngine.ReportCollision(
         this, entity, colPoint.m_dataA.m_nSurfaceType,

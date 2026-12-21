@@ -395,16 +395,22 @@ extern "C" int INT123_frame_output_format(void *fr) {
 // picks every 2nd/4th sum. Sum formulas transcribed from the
 // unrolled asm (TERAMATI signs/indices):
 //  A j=0..15: window=decwin+16-bo1+32j, buff=b0+16j,
-//    sum=-w0*b0+w1*b1+sum_{k=2..15} (k even?+:-) wk*bk
+//    sum=sum_{k=0..15} (k even?+:-) wk*bk
 //  B j=16: sum=sum_{k=0..7} decwin[528-bo1+2k]*b0[256+2k]
 //  C j=17..31: buff=b0+512-16j, win=decwin+495+bo1-32(j-17),
-//    sum=win[0]*buff[0]-sum_{k=1..15} win[-k]*buff[k]
-//    (Batch57 koreksi dari disasm 0x2e2fbc-0x2e3064:
-//    x8=decwin+495+bo1, ldp d3,d2,[x8,-8] lalu
-//    d2=W[495+bo1]*B[0], fnmadd W[494+bo1]*B[1], sisanya
-//    fmsub berurutan W[-k]*B[k]. Rumus lama bergeser satu
-//    indeks + tanda; tak menjelaskan sign-flip out0 batch56
-//    karena 32 sample pertama adalah sum A j=0..15.)
+//    sum=-sum_{k=0..15} win[-k]*buff[k]
+//    Batch59: semantik FMA AArch64 yang benar (terverifikasi
+//    clang --target=aarch64: fmaf(a,b,-c)=fnmsub,
+//    fmaf(-a,b,c)=fmsub): FNMSUB Rd,Rn,Rm,Ra = Rn*Rm-Ra,
+//    FMSUB = Ra-Rn*Rm, FNMADD = -(Ra+Rn*Rm). Model lama
+//    membaca fnmsub/fnmadd terbalik. TERAMATI disasm
+//    synth_1to1 sum A 0x2e2e78-0x2e2ee4: d3=w1*b1,
+//    fnmsub d2,w0,b0,d3 = w0*b0-w1*b1, lalu fmadd/fmsub
+//    bergantian +w2b2-w3b3...; sum C 0x2e2ff4-0x2e3060:
+//    d2=W0*B0, fnmadd d2,W[-1],B1,d2 = -(W0B0+W[-1]B1),
+//    lalu fmsub berurutan mengurangi W[-k]*B[k] -- semua
+//    suku negatif. Menjelaskan batch58 do_layer1 out0
+//    negasi persis (decwin/bufs/bo identik).
 namespace {
 
 struct SynthState {
@@ -422,7 +428,7 @@ double SynthSum(const SynthState &st, int j) {
     if (j < 16) {
         const double *win = w + 16 - st.bo1 + 32 * j;
         const double *buf = st.b0 + 16 * j;
-        double sum = -win[0] * buf[0] + win[1] * buf[1];
+        double sum = win[0] * buf[0] - win[1] * buf[1];
         for (int k = 2; k < 16; ++k)
             sum += ((k & 1) ? -1.0 : 1.0) * win[k] * buf[k];
         return sum;
@@ -435,7 +441,7 @@ double SynthSum(const SynthState &st, int j) {
     }
     const double *buf = st.b0 + 512 - 16 * j;
     const double *win = w + 495 + st.bo1 - 32 * (j - 17);
-    double sum = win[0] * buf[0];
+    double sum = -win[0] * buf[0];
     for (int k = 1; k < 16; ++k) sum -= win[-k] * buf[k];
     return sum;
 }

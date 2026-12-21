@@ -3990,8 +3990,15 @@ void CCam::Process_FollowPed_SA(const CVector& targetPos, float heading,
         return;
     void* intel = Field<void*>(entity, 0x538);
     bool swimming = CPedIntelligence_GetTaskSwim(intel) != nullptr;
-    bool jetPack = CPedIntelligence_GetTaskJetPack(intel) != nullptr;
-    bool parachute = CPedIntelligence_GetUsingParachute(intel);
+    // batch59: Swim XOR JetPack + parachute kondisional
+    // (proposal batch59-next E, disasm 0x4A23xx-0x4A24xx;
+    // A/B batch58 cam #0 logdiff@6 orig GetTaskSwim vs
+    // rev GetTaskJetPack -- rev lama memanggil semua
+    // tanpa syarat, orig berhenti di Swim non-null).
+    bool jetPack = !swimming &&
+                   CPedIntelligence_GetTaskJetPack(intel) != nullptr;
+    bool parachute = !swimming && !jetPack &&
+                     CPedIntelligence_GetUsingParachute(intel);
     bool ducking = CPedIntelligence_GetTaskDuck(intel, true) != nullptr;
     if (ResetStatics) {
         Beta = heading + 3.1415927f;

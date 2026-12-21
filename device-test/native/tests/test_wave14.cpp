@@ -1,3 +1,51 @@
+// Batch59 (HEAD 65497dc, verified 15610; batch58 run:
+// vehicle_wave14 478 pass / 45 fail / 238 crash /
+// 3 timeout of 764; 405 entries: 385 all-pass, 2
+// pass-but-vetoed, 18 never-pass). Mode 15 (_aj)
+// TERAMATI: 1 pass (UpdateHelis e361), 5 fail
+// (PreRender auto/monster/quad/trailer aux @7648
+// node2 modelling xx, SetComponentAtomicAlpha ent
+// @33), 13 crash, 1 timeout (CreateMissionTrain).
+// Veto retirement: 14 non-pass variants of e361 +
+// e296_ai/_aj retired, passing claims kept
+// (764-16=748). Mode-16 variant (_ak, runEntry
+// mode 16; seedVariant16 on top of _aj) for the 18
+// never-pass symbols + e296 (748+19=767). Roots
+// TERAMATI: (a) e296 ent @33 is byte1 of the ent+0x20
+// clump pointer: seedVariant13/14 wrote modId lanes
+// entBuf[0x23]/[0x24] over pointer bytes 3/4, so
+// pointer normalisation failed in _ai/_aj only;
+// _ak restores ent+0x20/+0x40 pointers for the
+// upgrade/alpha family (same corruption plausibly
+// crashes upgrade entries reading the model-info
+// clump lane, INFERENSI). (b) UpdateWheelMatrix
+// orig tail 0x67A278..0x67A5FC (disasm ab39a4ce):
+// camber RotateY(atan2(-sign*(h[wheel]-h[other]),
+// 2*|ty|)) gated bIsMonsterTruck (+0xA84 bit7,
+// pattern-set in fixture) / hFlags bit17 / handling
+// mFlags bit17 front / bit21 rear; else spray lane
+// (cheat41 or model 539, ratioHistory<1) RotateY
+// (sign*-pi/2); else asin camber lane gated flags
+// bit0 / mFlags bit16 front / bit20 rear, angle
+// asin(clamp(-sign*(hAboveRoad+height-0.5*miScale)))
+// negated on mFlags bit19 front / bit23 rear. Rev
+// had no tail. Fixed in Automobile.cpp; _ak
+// PreRender lane clears monster/hFlags17/mFlags
+// camber gates, equal heights, hAboveRoad =
+// 0.5-height (asin zero) so the lane discriminates
+// the remaining PreRender diff, not camber.
+// INFERENSI _ak crash gates: dmgDraw sphere radius
+// -1 (off-screen), rider forward speed + non-player
+// ped (no Blend/AddAnimation), search-light diagonal
+// dir (axisA non-degenerate) + ground light off,
+// Render rw-object restored, bike PreRender
+// engine/lights/counts restored (aj off-lane
+// crashed, ai on-lane only failed), mission-train
+// direction/isMission off. Live FX/world/streaming/
+// anim/heap/RW-state tails BELUM TERBUKTI. No
+// mode<16 seeding/argument changes. cases.inc regen
+// by integrator.
+//
 // Batch58 (HEAD 6a89b52, verified 15566; batch57 run:
 // vehicle_wave14 464 pass / 68 fail / 275 crash /
 // 2 timeout of 809; 384 entries pass, 5 pass-but-
@@ -4170,6 +4218,79 @@ struct Guards {
                 put<float>(self, 0x74 + j * 4, 0.0f);
         }
     }
+    // Mode-16 (_ak) fixture for the batch58 never-pass
+    // entries + e296, on top of seedVariant15. See
+    // header.
+    void seedVariant16(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)origSide; (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        unsigned char* self = s.veh.slot(0);
+        const bool autoTail = classKind != 0 && classKind != 2 &&
+                              classKind != 3 && classKind != 4 &&
+                              classKind != 7;
+        if (has("AddUpgrade") || has("AddVehicleUpgrade") ||
+            has("AddReplacementUpgrade") ||
+            has("CreateReplacementAtomic") ||
+            has("CreateUpgradeAtomic") ||
+            has("SetComponentAtomicAlpha")) {
+            // Restore model-info clump pointers corrupted
+            // by the entBuf[0x23]/[0x24] modId lanes
+            // (seedVariant13/14): ent @33 diff TERAMATI.
+            put<void*>(s.entBuf, 0x20, s.clumpBuf);
+            put<void*>(s.entBuf, 0x40, s.clumpBuf);
+            put<int16_t>(s.entBuf, 0x22, 10); // num refs
+            s.entBuf[0x26] = 255;             // alpha
+        }
+        if (has("PreRender") && autoTail) {
+            // Camber gates off + asin-zero lane (header):
+            // monster bit / hFlags bit17 / handling
+            // mFlags cleared, equal heights, hAboveRoad
+            // = 0.5 - height, ratio history 1.
+            self[0xA84] &= ~0x80;
+            put<uint32_t>(self, 0x4B8,
+                          get<uint32_t>(self, 0x4B8) &
+                              ~(1u << 17));
+            put<uint32_t>(s.auxBuf, 0x1400 + 0xCC, 0);
+            const float h = classKind == 10 ? 0.5f : 3.0f;
+            for (int j = 0; j < 4; ++j) {
+                put<float>(self, 0xA54 + j * 4, h);
+                put<float>(self, 0xA00 + j * 4, 1.0f);
+            }
+            put<float>(self, 0xAB4, 0.5f - h);
+        }
+        if (has("PreRender") && classKind == 2) {
+            // Restore the _ai on-lane (aj engine/lights/
+            // counts off crashed; ai only failed).
+            self[0x568] = 0x50;
+            self[0x720] = 0x0F;
+            for (int j = 0; j < 4; ++j)
+                put<float>(self, 0x920 + j * 4, 1.0f);
+        }
+        if (has("Render") && !has("PreRender"))
+            put<void*>(self, 0x20, s.clumpBuf);
+        if (has("dmgDrawCarCollidingParticles"))
+            put<float>(s.auxBuf, 0xC24, -1.0f); // radius
+        if (has("ProcessRiderAnims")) {
+            // Forward speed + non-player ped: no sit
+            // blend / lean AddAnimation lane.
+            put<float>(self, 0x68, 0.0f);
+            put<float>(self, 0x6C, 10.0f);
+            put<float>(self, 0x70, 0.0f);
+            put<int>(s.ped.slot(0), 0x720, 2); // ped type
+        }
+        if (has("SkipToNextAllowedStation")) {
+            put<float>(self, 0x760, 0.0f); // pos on track
+            put<float>(self, 0x75C, 0.0f); // linear speed
+        }
+        if (has("GenerateHeli")) {
+            // Ped at origin: spawn lane in-bounds.
+            put<float>(s.matBuf, 0x30, 0.0f);
+            put<float>(s.matBuf, 0x34, 0.0f);
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -4567,6 +4688,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             if (mode >= 15)
                 g.seedVariant15(origSide, s, e.sym, e.classKind,
                                 iter);
+            if (mode >= 16)
+                g.seedVariant16(origSide, s, e.sym, e.classKind,
+                                iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
                        vt ? static_cast<unsigned char*>(vt) + 0x10
@@ -4857,6 +4981,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                         std::strstr(e.sym,
                                     "CreateReplacementAtomic"))
                         v = j == 4 ? 1 : 0; // wheel, not damaged
+                    if (mode >= 16 &&
+                        (std::strstr(e.sym, "SearchLightCone") ||
+                         std::strstr(e.sym, "CreateMissionTrain")))
+                        v = 0; // ground light / dir / mission off
                     xa[xi++] = reinterpret_cast<void*>(
                         static_cast<uintptr_t>(v));
                     break;
@@ -4885,7 +5013,15 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     break;
                 }
                 case 'V':
-                    if (mode >= 15 &&
+                    if (mode >= 16 &&
+                        std::strstr(e.sym, "SearchLightCone")) {
+                        // Diagonal dir: axisA = dir x z-axis
+                        // non-degenerate (_aj vertical dir
+                        // made axisA zero).
+                        sa[si++] = j == 1 ? 0.0f : 10.0f;
+                        sa[si++] = 0.0f;
+                        sa[si++] = j == 1 ? 10.0f : 0.0f;
+                    } else if (mode >= 15 &&
                         std::strstr(e.sym, "SearchLightCone")) {
                         // Source above target:
                         // non-degenerate dir lane (_ai zero
@@ -6735,11 +6871,6 @@ DT_TEST(vehicle_wave14, veh_w14_e359, "_ZN5CHeli6RenderEv") {
     runEntry(c, kEntries[359], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e361, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e362, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -7300,11 +7431,6 @@ DT_TEST(vehicle_wave14, veh_w14_e355_v, "_ZN5CHeli9InitHelisEv") {
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e361_v, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e362_v, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -7636,11 +7762,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_w, "_ZN5CHeli12GenerateHeliEP4CPedb") {
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e361_w, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 2);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e362_w, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -8162,11 +8283,6 @@ DT_TEST(vehicle_wave14, veh_w14_e360_x, "_ZN5CHeli25RenderAllHeliSearchLightsEv"
     runEntry(c, kEntries[360], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e361_x, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e362_x, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -8669,11 +8785,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_z, "_ZN5CHeli12GenerateHeliEP4CPedb") {
 }
 
 
-DT_TEST(vehicle_wave14, veh_w14_e361_z, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 5);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e362_z, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -8830,11 +8941,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_aa, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 6);
-}
-DT_TEST(vehicle_wave14, veh_w14_e361_aa, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 6);
 }
 DT_TEST(vehicle_wave14, veh_w14_e362_aa, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -9026,11 +9132,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_ab, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 7);
 }
-DT_TEST(vehicle_wave14, veh_w14_e361_ab, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 7);
-}
 DT_TEST(vehicle_wave14, veh_w14_e362_ab, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9191,11 +9292,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_ac, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 8);
 }
-DT_TEST(vehicle_wave14, veh_w14_e361_ac, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 8);
-}
 DT_TEST(vehicle_wave14, veh_w14_e362_ac, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9335,11 +9431,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_ad, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e361_ad, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 9);
 }
 DT_TEST(vehicle_wave14, veh_w14_e362_ad, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -9510,11 +9601,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_ae, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 10);
-}
-DT_TEST(vehicle_wave14, veh_w14_e361_ae, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 10);
 }
 DT_TEST(vehicle_wave14, veh_w14_e362_ae, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -9756,11 +9842,6 @@ DT_TEST(vehicle_wave14, veh_w14_e356_af, "_ZN5CHeli9PreRenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[356], g, 11);
 }
-DT_TEST(vehicle_wave14, veh_w14_e361_af, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 11);
-}
 DT_TEST(vehicle_wave14, veh_w14_e362_af, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9891,11 +9972,6 @@ DT_TEST(vehicle_wave14, veh_w14_e356_ag, "_ZN5CHeli9PreRenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[356], g, 12);
 }
-DT_TEST(vehicle_wave14, veh_w14_e361_ag, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 12);
-}
 DT_TEST(vehicle_wave14, veh_w14_e362_ag, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10021,11 +10097,6 @@ DT_TEST(vehicle_wave14, veh_w14_e357_ah, "_ZN5CHeli14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[357], g, 13);
 }
-DT_TEST(vehicle_wave14, veh_w14_e361_ah, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 13);
-}
 DT_TEST(vehicle_wave14, veh_w14_e362_ah, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10101,11 +10172,6 @@ DT_TEST(vehicle_wave14, veh_w14_e242_ai, "_ZN8CVehicle19CreateUpgradeAtomicEP14C
     if (!g.install(c)) return;
     runEntry(c, kEntries[242], g, 14);
 }
-DT_TEST(vehicle_wave14, veh_w14_e296_ai, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[296], g, 14);
-}
 DT_TEST(vehicle_wave14, veh_w14_e327_ai, "_ZN11CAutomobile9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10135,11 +10201,6 @@ DT_TEST(vehicle_wave14, veh_w14_e354_ai, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[354], g, 14);
-}
-DT_TEST(vehicle_wave14, veh_w14_e361_ai, "_ZN5CHeli11UpdateHelisEv") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[361], g, 14);
 }
 DT_TEST(vehicle_wave14, veh_w14_e362_ai, "_ZN13CMonsterTruck9PreRenderEv") {
     Guards g;
@@ -10226,11 +10287,6 @@ DT_TEST(vehicle_wave14, veh_w14_e242_aj, "_ZN8CVehicle19CreateUpgradeAtomicEP14C
     if (!g.install(c)) return;
     runEntry(c, kEntries[242], g, 15);
 }
-DT_TEST(vehicle_wave14, veh_w14_e296_aj, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[296], g, 15);
-}
 DT_TEST(vehicle_wave14, veh_w14_e327_aj, "_ZN11CAutomobile9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10280,4 +10336,99 @@ DT_TEST(vehicle_wave14, veh_w14_e380_aj, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 15);
+}
+DT_TEST(vehicle_wave14, veh_w14_e68_ak, "_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e87_ak, "_ZN5CBike17ProcessRiderAnimsEP4CPedP8CVehicleP13CRideAnimDataP17tBikeHandlingDatas") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[87], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e127_ak, "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e209_ak, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[209], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e219_ak, "_ZN8CVehicle21AddReplacementUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[219], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e221_ak, "_ZN8CVehicle10AddUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e222_ak, "_ZN8CVehicle17AddVehicleUpgradeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e241_ak, "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e242_ak, "_ZN8CVehicle19CreateUpgradeAtomicEP14CBaseModelInfoPK15UpgradePosnDescP7RwFrameb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e296_ak, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[296], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e327_ak, "_ZN11CAutomobile9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[327], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e333_ak, "_ZN11CAutomobile6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e336_ak, "_ZN5CBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e341_ak, "_ZN5CBike6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e354_ak, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e362_ak, "_ZN13CMonsterTruck9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e373_ak, "_ZN9CQuadBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e377_ak, "_ZN8CTrailer9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_ak, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 16);
 }

@@ -984,10 +984,21 @@ namespace {
 float lpCoeff(float gain, float cosTerm) {
     if (gain >= 0.9999f) return 0.0f;
     float g = std::fmax(gain, 0.001f);
-    // fnmsub in binary: (1-c)*2g - g^2*(1-c^2)
-    float inner = (1.0f - cosTerm) * (2.0f * g) -
-                  g * g * (1.0f - cosTerm * cosTerm);
-    return ((1.0f - cosTerm * g) - std::sqrt(inner)) / (1.0f - g);
+    // Batch59: urutan FMA orig persis, dipaksa std::fmaf
+    // agar kontraksi compiler tak mengubah pembulatan.
+    // TERAMATI disasm ReverbUpdate 0x3044a0-0x3044c8:
+    // s3=c*c, s6=g*g, s1=fmsub(c,g,1)=1-c*g,
+    // s3=fmsub(s3,s6,s6)=g*g-(c*c)*(g*g),
+    // s3=fnmsub(1-c,2g,s3)=(1-c)*2g-s3, fsqrt,
+    // (s1-sqrt)/(1-g). Batch58 verb lp orig=0.36043027
+    // rev=0.360430181 (beda 1 ulp dari kontraksi bebas);
+    // simulasi float32 urutan ini = 0.36043027.
+    float cc = cosTerm * cosTerm;
+    float gg = g * g;
+    float t = std::fmaf(-cc, gg, gg);
+    float inner = std::fmaf(1.0f - cosTerm, g + g, -t);
+    float num = std::fmaf(-cosTerm, g, 1.0f) - std::sqrt(inner);
+    return num / (1.0f - g);
 }
 } // namespace
 

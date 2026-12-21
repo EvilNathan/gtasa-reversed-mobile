@@ -2398,6 +2398,33 @@ void case_batch3_png(dt::Ctx& c) {
             at<int>(x.display, 0x48) = processing;
             if (x.pngPtr && processing >= 1 && processing <= 4)
                 at<int>(x.pngPtr, 0x2dc) = 219232; // screen_gamma
+            // Batch59 diagnostik pra-klaim (pola direct
+            // batch52/53): batch58 colormapped 1 log @11
+            // orig free(asing) vs rev malloc(n=8). Sim host
+            // rev: malloc90 keep-unknown, 67+67 big row,
+            // inflate state, row_buf 8, read_buffer 38,
+            // window 32768, free row_buf -- malloc8 kedua
+            // rev tak muncul di host (zlib sistem). Baris
+            // ini membedakan state pra-klaim beda vs
+            // alokasi di dalam klaim (inflate/finish).
+            if (x.pngPtr) {
+                out("png-pre readBuf=" +
+                    num(atc<void*>(x.pngPtr, 0x490) != nullptr) +
+                    " readBufSize=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x498)) +
+                    " bigRow=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x430)) +
+                    " bigPrev=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x4a8)) +
+                    " oldBig=" +
+                    num((long long)atc<size_t>(x.pngPtr, 0x488)) +
+                    " trans=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x16c)) +
+                    " flags=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x168)) +
+                    " mode=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x164)));
+            }
             g_pre.mutateMode = 901;
             g_mutateHook = [&](int) {
                 x.buffer[1] ^= 0xff;

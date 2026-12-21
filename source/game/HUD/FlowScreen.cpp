@@ -158,7 +158,12 @@ float ScreenToMenuX(float screenX) {
 }
 
 // GetTitleSafeFontTop inline (993-997), recomputed identically
-// when below 438 (TERAMATI).
+// when below 438 (TERAMATI), clamped to 438 above it
+// (batch58 _ao TERAMATI: fake GetHeight 20 at h=1080 gives
+// fY 471.1 and rev PrintString y 1060.0, orig y 985.5 =
+// 438 * 1080 / 480 exactly, log lenR-lenO = 2 = the two
+// 7-digit y values; INFERENSI clamp, disasm BELUM
+// TERBUKTI -- rerun _ap membedakan).
 float TitleSafeFontTop() {
     float h = ScreenHeight();
     CFontSetScale(h * 1.35f / 480.0f);
@@ -167,7 +172,7 @@ float TitleSafeFontTop() {
         CFontSetScale(h * 1.35f / 480.0f);
         fY = (h - CFontGetHeight(false)) * 480.0f / h;
     }
-    return fY;
+    return fY > 438.0f ? 438.0f : fY;
 }
 
 // CVector2D::Normalise inline: zero vector becomes (1, y).

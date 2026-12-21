@@ -3915,6 +3915,14 @@ int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
 // A/B batch52 batch3_physical). Spesialisasi menulis
 // rect preset (vec + f) ke s0..s3 kedua sisi.
 struct VirtRectRet { float a, b, c, d; };
+// batch59: worldphys rev GetBoundRect inline/direct,
+// orig dispatch virtual slot10 -> log VIRT@80 hanya
+ // di orig (batch58 logdiff@3, log 805 vs 10). Rect
+// preset nol = rect rev dari seed model (col box
+ // fab6 nol, entity origin), jadi log-nya asimetri
+// inline/virtual murni; case worldphys menyalakan
+// flag ini, case lain tetap mencatat.
+bool g_dropVirt80Log = false;
 VirtRectRet virtRectStub(int64_t x0, int64_t x1, int64_t x2,
                          float s0, float s1, float s2) {
     if (!g_inClaim || g_inRecorder) return {0, 0, 0, 0};
@@ -3926,8 +3934,9 @@ VirtRectRet virtRectStub(int64_t x0, int64_t x1, int64_t x2,
             [idx < (int)g_virtPreset[10].size()
                  ? idx
                  : (int)g_virtPreset[10].size() - 1];
-    out("VIRT@80[sink](" + ptrTag((const void*)(uintptr_t)x0) +
-        ",ret=rect)");
+    if (!g_dropVirt80Log)
+        out("VIRT@80[sink](" + ptrTag((const void*)(uintptr_t)x0) +
+            ",ret=rect)");
     (void)x1; (void)x2; (void)s0; (void)s1; (void)s2;
     return {preset.vec[0], preset.vec[1], preset.vec[2],
             preset.f};
@@ -4778,13 +4787,21 @@ void commonSeed() {
     setPtr(19, 0, 15);
     setPtr(19, 0x08, 20);
     std::memset(fab(20), 0, 0x200);
-    gptr("_ZN6CWorld7PlayersE", 0, 19);
-    // batch57: Players[1].pPed (stride CPlayerInfo
-    // 0x1D8) = fab15: tanpa seed qword snapshot asing
-    // di-deref PlayerVehicle(1) rev -> crash
-    // Process_Cam_TwoPlayer (batch56 camdw utama #0
-    // rev crash, orig jalan ke FollowPed/GetTaskSwim).
+    // batch59: Players array inline CPlayerInfo[2]
+    // stride 0x1D8 (PlayerInfo.h: pPed +0x00,
+    // PlayerPedData inline +0x08, m_Wanted di
+    // PlayerPedData+0x00). Seed lama Players+0=fab19
+    // (CPlayerInfo fabrikasi sebagai pPed) membuat orig
+    // membaca field ped dari buffer playerinfo -> crash
+    // sesudah IsTargetingActive (batch58 player #0 orig
+    // crash, rev jalan). fab19 tetap `this` skrip
+    // player; Players[0]/[1].pPed = fab15 ped asli,
+    // m_Wanted inline = fab20.
+    gptr("_ZN6CWorld7PlayersE", 0, 15);
+    gptr("_ZN6CWorld7PlayersE", 0x08, 20);
     gptr("_ZN6CWorld7PlayersE", 0x1D8, 15);
+    gptr("_ZN6CWorld7PlayersE", 0x1E0, 20);
+    setPtr(15, 0x540, 19, 8); // CPed playerPedData ptr
     gw<float>("_ZN9CRenderer20ms_vecCameraPositionE", 8, 10.0f);
     std::memset(fab(18), 0, 0x100);
     setPtr(18, 0, -1); setPtr(18, 8, 18); setPtr(18, 0x10, 18);
@@ -4802,6 +4819,26 @@ void commonSeed() {
         0x20,
         "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
         0x28);
+    // batch59: gpCamColVars -> gCamColVars[28] inline
+    // (Cam.cpp 0x885994/0xBBBA20, SCamColVars m_f[6]
+    // stride 0x18). Tanpa tautan pointer ter-seed nol
+    // kedua sisi -> CameraColDetAndReact deref
+    // gpCamColVars->m_f[0] crash kedua sisi sebelum
+    // sink apa pun (batch58 camera #0, menutupi 13
+    // klaim camera). Nilai masuk akal sama kedua sisi;
+    // gCurCamColVars=5 nilai init asli (Cam.cpp),
+    // gCurDistForCam=1, radius scalar=1.
+    gptrToGlobal("gpCamColVars", 0, "gCamColVars", 0);
+    for (int e = 0; e < 28; ++e) {
+        const float vals[6] = {0.5f, 1.0f, 0.3f,
+                               0.5f, 0.15f, 0.5f};
+        for (int k = 0; k < 6; ++k)
+            gw<float>("gCamColVars",
+                      (size_t)e * 0x18 + (size_t)k * 4, vals[k]);
+    }
+    gw<uint8_t>("gCurCamColVars", 0, 5);
+    gw<float>("gCurDistForCam", 0, 1.0f);
+    gw<float>("gRadiusScalarForLengthToVehicle", 0, 1.0f);
     poolSeed("_ZN6CPools11ms_pPedPoolE", 11, 12, 13, 0);
     poolSeed("_ZN6CPools15ms_pVehiclePoolE", 11, 12, 13, 0);
     poolSeed("_ZN6CPools14ms_pObjectPoolE", 11, 12, 13, 0);
@@ -4810,6 +4847,10 @@ void commonSeed() {
     std::memset(fab(22), 0, 0x2000); seedVptr(fab(22));
     setMat(22, 0x20, 0, 0, 0);
     setPtr(22, 0x18, 9);
+    // batch59: source/target CameraColDetAndReact +
+    // ImproveNearClip di fab22+0x100/+0x140 lama nol
+    // semua -> delta nol, Magnitude=0, minDist inf.
+    at<float>(fab(22), 0x108) = 10.0f; // source (0,0,10)
     nodeSeed(7, 1); nodeSeed(8, 2);
     sectorList(60, 60, 0, 7); sectorList(60, 60, 4, 8);
     sectorList(60, 60, 2, 7); sectorList(60, 60, 3, 8);
@@ -6014,6 +6055,7 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
                    sinkIds, 71, "worldphys")) return;
+    g_dropVirt80Log = true; // batch59, lihat virtRectStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -6200,6 +6242,7 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
          {"CALL CWorld::Process"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
     };
     runScripts(c, claims, 7, scripts2, "worldphys");
+    g_dropVirt80Log = false;
 }
 
 DT_TEST(batch4_coremath, batch4_coremath_player,
@@ -6404,7 +6447,12 @@ DT_TEST(batch4_coremath, batch4_coremath_firerope,
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 1); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"firerope utama #5 CRope::Update", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+        // batch59: seed rope aCoors z=-n, segmentLength=1
+        // (Rope.h aCoors +0, m_SegmentLength +0x310):
+        // rope nol lama diff node nol -> Length=0,
+        // segment/0 NaN payload beda per sisi
+        // (fabdiff F22+0x970 batch58).
+        {"firerope utama #5 CRope::Update", [] { commonSeed(); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); for (int n = 0; n < 32; ++n) at<float>(fab(22), 0x800 + n * 12 + 8) = -(float)n; at<float>(fab(22), 0x800 + 0x310) = 1.0f; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
@@ -6458,7 +6506,7 @@ DT_TEST(batch4_coremath, batch4_coremath_firerope,
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 3); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"firerope varian #5 CRope::Update", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); },
+        {"firerope varian #5 CRope::Update", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); for (int n = 0; n < 32; ++n) at<float>(fab(22), 0x800 + n * 12 + 8) = -(float)n; at<float>(fab(22), 0x800 + 0x310) = 1.0f; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
@@ -6512,7 +6560,7 @@ DT_TEST(batch4_coremath, batch4_coremath_firerope,
              callClaimVoid("CPad::Update", f[4], [&](void* fn){ reinterpret_cast<void (*)(void*, short)>(fn)((void*)(fab(14)), 1); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CPad::Update"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"firerope mutasi+reentransi #5 CRope::Update", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); }; },
+        {"firerope mutasi+reentransi #5 CRope::Update", [] { commonSeed(); g_hookLabel = "rand"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 0) callClaimVoid("reentransi", g_curFns[0], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(1)), true); }); std::memset(fab(22), 0, 0x2000); seedVptr(fab(22) + 0x800); for (int n = 0; n < 32; ++n) at<float>(fab(22), 0x800 + n * 12 + 8) = -(float)n; at<float>(fab(22), 0x800 + 0x310) = 1.0f; }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;

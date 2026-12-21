@@ -432,7 +432,12 @@ void CRope::Update() {
     }
 
     if (FixedAtNode <= 30) {
-        for (int32 node = FixedAtNode; node < 30; ++node) {
+        // batch59 TERAMATI A/B batch58 firerope #5: orig
+        // 2 rand lebih banyak dari rev (63 vs 61 log) =
+        // satu node ekstra (rand x+y per node); aCoors
+        // 32 node, loop orig inklusif sampai node 30
+        // (update aCoors[31]).
+        for (int32 node = FixedAtNode; node <= 30; ++node) {
             const CVector oldNext = aCoors[node + 1];
             aSpeeds[node + 1].x +=
                 static_cast<float>((std::rand() & 0xF) - 8) *
