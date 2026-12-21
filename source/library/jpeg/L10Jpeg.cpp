@@ -587,9 +587,17 @@ boolean compress_output(jpeg_compress_struct* cinfo,
                     (coef->mcu_ctr < cinfo->MCUs_per_row - 1)
                         ? compptr->MCU_width
                         : compptr->last_col_width;
+                // batch61 (lane A/B batch60 wave30): dummy
+                // baris hanya di iMCU row terakhir; orig
+                // scen0 (iMCU 1/3, last_row_height=1)
+                // meneruskan blok asli baris ke-2, bukan
+                // dummy. Pola sama y_ok jdcoefct di file
+                // ini (input_iMCU_row < last_iMCU_row).
                 int32 ylim =
-                    (coef->MCU_vert_offset <
-                     coef->MCU_rows_per_iMCU_row - 1)
+                    (coef->iMCU_row_num <
+                         cinfo->total_iMCU_rows - 1 ||
+                     coef->MCU_vert_offset <
+                         coef->MCU_rows_per_iMCU_row - 1)
                         ? compptr->MCU_height
                         : compptr->last_row_height;
                 for (int32 yindex = 0;
@@ -621,12 +629,15 @@ boolean compress_output(jpeg_compress_struct* cinfo,
         coef->mcu_ctr = 0;
     }
     coef->iMCU_row_num++;
-    if (coef->iMCU_row_num < cinfo->total_iMCU_rows) {
-        coef->MCU_rows_per_iMCU_row =
-            coef_mcu_rows_per_iMCU_row(cinfo, coef);
-        coef->mcu_ctr = 0;
-        coef->MCU_vert_offset = 0;
-    }
+    // batch61 (lane A/B batch60 wave30 scen2, iMCU
+    // terakhir): orig tetap reset ctr/vert + hitung
+    // ulang rows (2 field coef beda: vert 0 vs 2,
+    // rows last_row_height vs lama), pola NextIMcuRow
+    // L09. Reset tanpa syarat.
+    coef->MCU_rows_per_iMCU_row =
+        coef_mcu_rows_per_iMCU_row(cinfo, coef);
+    coef->mcu_ctr = 0;
+    coef->MCU_vert_offset = 0;
     return TRUE;
 }
 } // namespace

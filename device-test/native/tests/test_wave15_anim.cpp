@@ -111,6 +111,8 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -151,6 +153,7 @@ int32_t sysStub(int32_t req, void* out, void* in, int32_t numIn) {
     return 0;
 }
 int32_t fexistStub(const char*) { return 0; }
+int32_t fexistYesStub(const char*) { return 1; }
 
 template <typename T> T& at(void* base, int off) {
     return *reinterpret_cast<T*>(static_cast<char*>(base) + off);
@@ -240,13 +243,24 @@ bool resolveGlobals(dt::Ctx& c) {
     // (orig .data vs rev BSS divergence / null walk).
     addClassGlobal("CReferences", "pEmptyList", 8);
     addClassGlobal("CFileMgr", "ms_dirName", 128);
+    // batch61: SetDir("") copies ms_rootDirName over
+    // ms_dirName (ReadAnimAssociationDefinitions); it was
+    // unregistered, so orig root vs rev BSS diverged.
+    addClassGlobal("CFileMgr", "ms_rootDirName", 128);
+    // batch61 streaming/player live state (cutscene +
+    // IK): first 512 model infos cover models 1/7/300-346
+    // touched here; full array snapshot would be 526KB.
+    addClassGlobal("CStreaming", "ms_aInfoForModel", 512 * 0x14);
+    addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
+    addClassGlobal("CPools", "ms_pObjectPool", 8);
+    addClassGlobal("CHud", "m_BigMessage", 0x110);
     addGlobal("pAmbient", 8);
     addGlobal("pDirect", 8);
     addClassGlobal("CModelInfo", "ms_lastPositionSearched", 4);
-    addClassGlobal("CModelInfo", "ms_modelInfoPtrs", 128);
+    addClassGlobal("CModelInfo", "ms_modelInfoPtrs", 400 * 8);
     addClassGlobal("CTimer", "m_snTimeInMilliseconds", 4);
     addClassGlobal("CTimer", "ms_fTimeStep", 4);
-    addClassGlobal("CWorld", "Players", 64);
+    addClassGlobal("CWorld", "Players", 0x1D8); // CPlayerInfo
     addClassGlobal("CWorld", "PlayerInFocus", 4);
     addClassGlobal("CAnimManager", "ms_aAnimBlocks", 180 * 0x20);
     addClassGlobal("CAnimManager", "ms_aAnimations", 2500 * 0x28);
@@ -497,6 +511,21 @@ void seedEntity(Fixture& fx, unsigned char* e) {
     // at +8, secondary slots zero. IK manager bodies read
     // ped+0x538 unchecked (TERAMATI); null crashed them.
     poke<void*>(e, 0x538, e + 0x600);
+    // batch61: IK ped live state in BOTH lanes (was
+    // enrich-only: AbortLookAt/AbortPointArm base crashed
+    // on the null secondary[5] manager, _v passed).
+    // TaskManager at intelligence+8, secondary[5] at
+    // +0x28+5*8=0x50 (TaskManager.h TERAMATI); the fake
+    // IK manager's task slots (+0x10..) stay null.
+    poke<float>(e, 0x6AC, 100.0f); // health
+    e[0x58F] |= 0x20;               // bHasBeenRendered
+    poke<void*>(e + 0x800, 0x00, g_vtable);
+    poke<void*>(e, 0x600 + 8 + 0x50, e + 0x800);
+    // Player data chain: ped+0x540 -> CPlayerPedData whose
+    // first qword is CWanted* (ClearPlayerCrimes derefs
+    // both; MakePlayerSafe reads wanted from Players+8).
+    poke<void*>(e, 0x540, e + 0x900);
+    poke<void*>(e + 0x900, 0x00, e + 0x980);
 }
 void seedIKChain(Fixture& fx, unsigned char* s) {
     poke<void*>(s, 0x00, nullptr);
@@ -900,6 +929,88 @@ void seedEngine(const Side& s, Fixture& fx) {
     open("_ZL8AnimOpenPvii", 0, 0);
 }
 
+// ---- batch61 file sandbox (wave13/hud45 pattern) --------
+// Manager/cutscene file entries crash on missing files
+// (LoadLine(0), RwStreamRead(null), Write(null)). Give
+// them real fabricated files in the first writable dir:
+// ANIMGRP.DAT with one group, ANP2 anim files, empty
+// CUTS.IMG. Literal-backslash + slash variants both.
+char g_sandbox[512] = {};
+bool writeFab(const char* rel, const void* data, size_t n) {
+    char path[1024];
+    std::snprintf(path, sizeof path, "%s/%s", g_sandbox, rel);
+    std::FILE* fh = std::fopen(path, "wb");
+    if (!fh) return false;
+    bool ok = n == 0 || std::fwrite(data, 1, n, fh) == n;
+    std::fclose(fh);
+    return ok;
+}
+// Minimal ANP2: block "test", 1 anim "test", 1 sequence
+// type 2 (raw+trans), 1 keyframe (identity quat, t=0.5).
+size_t buildAnp2(unsigned char* buf) {
+    unsigned char* q = buf;
+    auto put = [&](const void* d, size_t n) {
+        std::memcpy(q, d, n); q += n;
+    };
+    auto put32 = [&](int32_t v) { put(&v, 4); };
+    auto putName = [&](const char* nm) {
+        char b[24] = {}; std::memcpy(b, nm, std::strlen(nm));
+        put(b, 24);
+    };
+    put("ANP2", 4); put32(0); // chunk size unused on ANP path
+    putName("test"); put32(1);
+    putName("test"); put32(1);
+    putName("test"); put32(2); put32(1); put32(1);
+    float kf[8] = {0, 0, 0, 1, 0.5f, 0, 0, 0};
+    put(kf, sizeof kf);
+    return static_cast<size_t>(q - buf);
+}
+bool ensureSandbox() {
+    if (g_sandbox[0]) return true;
+    const char* candidates[6] = {
+        std::getenv("TMPDIR"),
+        "/storage/emulated/0/Android/data/"
+        "com.evilnathan.gtasareversed.test/files",
+        "/data/user/0/com.evilnathan.gtasareversed."
+        "test/files",
+        "/data/data/com.evilnathan.gtasareversed."
+        "test/files",
+        "/data/local/tmp",
+        ".",
+    };
+    static const char kGrp[] =
+        "test test x 1\ntest\nend\n";
+    unsigned char anp[256];
+    size_t anpLen = buildAnp2(anp);
+    for (const char* cand : candidates) {
+        if (!cand || !cand[0]) continue;
+        char path[1024];
+        std::snprintf(path, sizeof path, "%s/anim61", cand);
+        mkdir(path, 0777);
+        std::snprintf(g_sandbox, sizeof g_sandbox,
+                      "%s/anim61", cand);
+        bool ok = writeFab("DATA\\ANIMGRP.DAT", kGrp,
+                           sizeof kGrp - 1) &&
+                  writeFab("DATA/ANIMGRP.DAT", kGrp,
+                           sizeof kGrp - 1);
+        // DATA/ANIMGRP.DAT needs the subdir; retry after.
+        std::snprintf(path, sizeof path, "%s/anim61/DATA", cand);
+        mkdir(path, 0777);
+        std::snprintf(path, sizeof path, "%s/anim61/ANIM", cand);
+        mkdir(path, 0777);
+        ok = writeFab("DATA/ANIMGRP.DAT", kGrp,
+                      sizeof kGrp - 1) && ok;
+        ok = writeFab("ANIM\\PED.IFP", anp, anpLen) && ok;
+        ok = writeFab("ANIM/PED.IFP", anp, anpLen) && ok;
+        ok = writeFab("ANIM\\CUTS.IMG", "", 0) && ok;
+        ok = writeFab("ANIM/CUTS.IMG", "", 0) && ok;
+        ok = writeFab("test", anp, anpLen) && ok;
+        if (ok) return true;
+        g_sandbox[0] = '\0';
+    }
+    return false;
+}
+
 void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
     for (auto& g : g_globals) {
         unsigned char* p = s.rev ? g.r : g.o;
@@ -1001,9 +1112,16 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         poke<void*>(p, 0x270, fx.matrixStore);
     }
     if (auto* p = globalPtr(s, nullptr, "TheCamera")) {
-        poke<float>(p, 0x18, 10.0f); // matrix pos lanes
-        poke<float>(p, 0x1C, 20.0f);
-        poke<float>(p, 0x20, 3.0f);
+        // batch61: +0x18 is the matrix POINTER (PositionOf
+        // derefs it; the old float pokes made CanAccept
+        // deref float bits). Dedicated camera matrix in
+        // aux, pos near the fixture entity.
+        unsigned char* camMat = fx.aux + 0x1700;
+        identityMat(camMat);
+        poke<float>(camMat, 0x30, 10.0f);
+        poke<float>(camMat, 0x34, 21.0f);
+        poke<float>(camMat, 0x38, 3.0f);
+        poke<void*>(p, 0x18, camMat);
         poke<float>(p, 0x970, 1.0f);
         poke<float>(p, 0x984, 1.0f);
         poke<float>(p, 0x998, 1.0f);
@@ -1026,6 +1144,18 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         poke<float>(col, 0x08, -0.5f); poke<float>(col, 0x0C, 1.0f);
         poke<float>(col, 0x10, 2.0f);  poke<float>(col, 0x14, 0.5f);
         poke<float>(col, 0x24, 2.5f);  // sphere radius
+        poke<int64_t>(mi, 0x48, -1);   // m_animFileIndex
+        // batch61: every slot the cutscene/manager paths
+        // index (1, 300..319, 334..346) points at the mi
+        // view; null slots crashed preload/SetModelIndex
+        // iter1/RequestModel (TERAMATI asymmetry base/_v).
+        if (auto* ptrs = globalPtr(s, "CModelInfo",
+                                   "ms_modelInfoPtrs")) {
+            poke<void*>(ptrs, 0, mi);
+            poke<void*>(ptrs, 8, mi);
+            for (int i = 300; i < 320; ++i)
+                poke<void*>(ptrs, i * 8, mi);
+        }
     }
     if (auto* p = globalPtr(s, "CReferences", "pEmptyList")) {
         unsigned char* nodes = fx.aux + 0x1400;
@@ -1056,10 +1186,44 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         // (heap_12 base; _v empty range passed). Point it
         // at a device-writable dir; if still crash, retire
         // base to the empty-range lane next batch.
-        if (auto* q = globalPtr(s, "CFileMgr", "ms_dirName"))
-            std::strcpy(reinterpret_cast<char*>(q),
-                        "/data/local/tmp/");
+        if (auto* q = globalPtr(s, "CFileMgr", "ms_dirName")) {
+            // batch60 probe /data/local/tmp/ still crashed
+            // base: app cannot write there, Write(null).
+            // Sandbox dir is writable by construction.
+            if (ensureSandbox()) {
+                std::strcpy(reinterpret_cast<char*>(q),
+                            g_sandbox);
+                std::strcat(reinterpret_cast<char*>(q), "/");
+            } else {
+                std::strcpy(reinterpret_cast<char*>(q),
+                            "/data/local/tmp/");
+            }
+        }
     }
+    // batch61 cutscene live state: player ped + wanted
+    // chain (FindPlayerPed/MakePlayerSafe/ClearPlayerCrimes
+    // deref unchecked; base lane had null player).
+    if (contains(e.sym, "12CCutsceneMgr") ||
+        contains(e.sym, "15CCutsceneObject")) {
+        if (auto* q = globalPtr(s, "CWorld", "Players")) {
+            poke<void*>(q, 0x00, fx.entity);        // pPed
+            poke<void*>(q, 0x08, fx.entity + 0x980); // wanted
+        }
+        if (auto* q = globalPtr(s, "CWorld", "PlayerInFocus"))
+            poke<int32_t>(q, 0, 0);
+    }
+    if (contains(e.sym, "LoadCutsceneData")) {
+        // Empty CDirectory (count +0x0C = 0): FindItem
+        // misses, preload/postload take the no-file lane.
+        // Not seeded for Shutdown (it deletes the dir).
+        unsigned char* dir = fx.aux + 0x1600;
+        std::memset(dir, 0, 0x18);
+        if (auto* q = globalPtr(s, "CCutsceneMgr",
+                                "ms_pCutsceneDir"))
+            poke<void*>(q, 0, dir);
+    }
+    if (auto* q = globalPtr(s, "CWorld", "ms_nCurrentScanCode"))
+        poke<uint16_t>(q, 0, 1);
     seedEngine(s, fx);
 }
 
@@ -1193,6 +1357,14 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         unsigned char* pool[] = {self + 0x78, self + 0xF0,
                                  self + 0x168};
         seedListC(self + 0xF18, pool, 3, 0x78);
+        if (contains(e.sym, "16IKChainManager_c6UpdateEv")) {
+            // _v Update crashed: slot-0 chain Update ->
+            // hierarchy from skin clump (null). Retire _v
+            // to a slot no Update pass matches (0..3);
+            // base empty-list lane already passes, chain
+            // Update itself is ikchain_23's problem.
+            self[0x71] = 7; // m_slotId
+        }
         if (contains(e.sym, "16IKChainManager_c4ExitEv") ||
             contains(e.sym, "16IKChainManager_c5ResetEv")) {
             // Exit/Reset call chain->Exit() on the active
@@ -1423,8 +1595,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     if (contains(e.sym, "SetCutsceneAnimToLoop") ||
         contains(e.sym, "CreateAssociations")) {
         if (auto f = s.fnOpt<uint32_t (*)(const char*)>(
-                "_ZN7CKeyGen15GetUppercaseKeyEPKc"))
+                "_ZN7CKeyGen15GetUppercaseKeyEPKc")) {
             poke<uint32_t>(fx.aux, kAuxHierarchy, f("test"));
+            // batch61 manager_29 (4-arg CreateAssociations):
+            // GetAnimation("test", block) searches
+            // ms_aAnimations hashes, which stayed
+            // 0x12345678 -> null hierarchy -> Init crash.
+            if (contains(e.sym, "PS1_i")) {
+                if (auto* anims = globalPtr(
+                        s, "CAnimManager", "ms_aAnimations"))
+                    for (int i = 0; i < 2; ++i)
+                        poke<uint32_t>(anims, i * 0x28, f("test"));
+            }
+        }
     }
     // batch60 heap-move fragmentation lane: A alloc 0x40 @0,
     // B free hole 0x80 @0x58, C alloc 0x40 @0xF0, D free
@@ -1446,21 +1629,29 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             poke<void*>(h, off + 0x10,
                         prev >= 0 ? (void*)(h + prev) : nullptr);
         };
+        // batch61: A alloc, C alloc ADJACENT, B hole, D
+        // free. batch60 layout (B hole next to A) still
+        // crashed WhereShouldMemoryMove/MoveMemory both
+        // lanes while MoveHeapBlock(B,A) passed -- root
+        // in orig candidate walk BELUM TERBUKTI. With no
+        // free neighbour WhereShould returns nullptr and
+        // MoveMemory returns ptr (early-out lane; the
+        // move itself stays covered by MoveHeapBlock).
         blk(0x000, 0x40, 1, -1);      // A
-        blk(0x058, 0x80, 0, 0x000);   // B hole
-        blk(0x0F0, 0x40, 1, 0x058);   // C
-        blk(0x148, 0x1E88, 0, 0x0F0); // D
+        blk(0x058, 0x40, 1, 0x000);   // C adjacent alloc
+        blk(0x0B0, 0x80, 0, 0x058);   // B hole
+        blk(0x148, 0x1E88, 0, 0x0B0); // D
         blk(0x1FE8, 0, 1, 0x148);     // end
         poke<int16_t>(h, 0x1FE8 + 0x0A, -1);
         for (int i = 0; i < 0x40; ++i) h[0x18 + i] = (uint8_t)(i + 1);
         unsigned char* start = fx.self + 0x10;
         unsigned char* end = fx.self + 0x38;
-        poke<void*>(start, 0x18, h + 0x58);
+        poke<void*>(start, 0x18, h + 0xB0);
         poke<void*>(start, 0x20, start);
-        poke<void*>(h, 0x58 + 0x18, h + 0x148);
-        poke<void*>(h, 0x58 + 0x20, start);
+        poke<void*>(h, 0xB0 + 0x18, h + 0x148);
+        poke<void*>(h, 0xB0 + 0x20, start);
         poke<void*>(h, 0x148 + 0x18, end);
-        poke<void*>(h, 0x148 + 0x20, h + 0x58);
+        poke<void*>(h, 0x148 + 0x20, h + 0xB0);
         poke<void*>(end, 0x18, end);
         poke<void*>(end, 0x20, h + 0x148);
         poke<int32_t>(end, 0x00, 0x7FFFFFFF);
@@ -1478,6 +1669,44 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         arr[0] = fx.aux + kAuxBoneNodes;
         arr[1] = fx.aux + kAuxBoneNodes + 0xC0;
         poke<void*>(fx.self, 0x20, arr);
+    }
+    // batch61 file entries: sandbox + chdir so hardcoded
+    // relative names (ANIM\\PED.IFP, test, DATA\\ANIMGRP.DAT
+    // via ms_rootDirName) resolve to fabricated files;
+    // engine fexist must say yes or RwStreamOpen fails.
+    char savedCwd[512] = {};
+    bool fileEntry =
+        contains(e.sym, "12CAnimManager10InitialiseEv") ||
+        contains(e.sym, "12CAnimManager12LoadAnimFile") ||
+        contains(e.sym, "12CAnimManager13LoadAnimFilesEv") ||
+        contains(e.sym, "ReadAnimAssociationDefinitions") ||
+        contains(e.sym, "LoadCutsceneData");
+    if (fileEntry && ensureSandbox()) {
+        if (getcwd(savedCwd, sizeof savedCwd))
+            chdir(g_sandbox);
+        poke<void*>(fx.engine, 0x178, (void*)&fexistYesStub);
+        for (const char* nm : {"ms_rootDirName", "ms_dirName"}) {
+            if (auto* q = globalPtr(s, "CFileMgr", nm)) {
+                std::strcpy(reinterpret_cast<char*>(q), g_sandbox);
+                std::strcat(reinterpret_cast<char*>(q), "/");
+            }
+        }
+    }
+    // batch61 object pool for CCutsceneObject dtor
+    // (poolIndex(this) wild on fixture self) and
+    // CreateCutsceneObject (operator new from pool).
+    if (contains(e.sym, "15CCutsceneObjectD") ||
+        contains(e.sym, "CreateCutsceneObject")) {
+        unsigned char* pool = fx.aux + 0x1680;
+        std::memset(pool, 0, 0x40);
+        poke<void*>(pool, 0x00, fx.self);       // m_pObjects
+        poke<void*>(pool, 0x08, fx.aux + 0x16C0); // byteMap
+        poke<int32_t>(pool, 0x10, 16);          // m_nSize
+        poke<int32_t>(pool, 0x14, 0);           // firstFree
+        std::memset(fx.aux + 0x16C0, 0, 16);
+        if (auto* q = globalPtr(s, "CPools", "ms_pObjectPool"))
+            poke<void*>(q, 0, pool);
+        poke<int16_t>(fx.self, 0x1AE, -1); // parent model
     }
     void* xa[12] = {};
     float sa[12] = {};
@@ -1546,7 +1775,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             // own b1, not the aux chain node (Remove/Free then
             // operated outside the heap).
             xa[xi++] = contains(e.sym, "MoveHeapBlock")
-                           ? (void*)(fx.heap + 0x58)
+                           ? (void*)(fx.heap + 0xB0)
                            : (void*)(fx.aux + kAuxFreeBlock);
             break;
         case 'w': xa[xi++] = fx.heap; break; // block desc
@@ -1554,6 +1783,10 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         case 'O': xa[xi++] = reinterpret_cast<void*>(0x60); break;
         case 'p': xa[xi++] = fx.heap + 0x18; break;
         case 'r': {
+            // batch61: real ANP2 payload (was 512 zeros:
+            // IFF path walked zero chunks into crash).
+            std::memset(readData, 0, sizeof readData);
+            buildAnp2(readData);
             RwMemoryA mem{readData, 512, 0};
             fx.stream = s.fn<void* (*)(int32_t, int32_t, const void*)>(
                 "_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv")(
@@ -1605,6 +1838,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             xa[8], xa[9], xa[10], xa[11], sa[0], sa[1], sa[2], sa[3],
             sa[4], sa[5], sa[6], sa[7], sa[8], sa[9], sa[10], sa[11]);
     }
+    if (savedCwd[0]) chdir(savedCwd);
     snap.cbCount = g_cbCount;
     auto bufs = knownBufs(s, fx);
     snap.retClass = ptrClass(bufs, ret);

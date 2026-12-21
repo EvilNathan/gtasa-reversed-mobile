@@ -9,18 +9,23 @@
 // order — see GetRQFormat). No external calls at all: every
 // function is pure arithmetic on the 8-byte struct.
 //
-// Shared quirk (TERAMATI, csinc in every function): a mip
-// dimension is not max(1, raw) but raw > 1 ? raw + 1 : 1, so
-// e.g. a 64x32 RGBA listing reports 65*33*4 bytes at level 0.
-// Compressed formats instead use the raw dimension once the
-// adjusted one passes a threshold, else a fixed minimum.
+// Mip dimension clamp (TERAMATI, csinc in every function):
+// cmp raw,#1 / csinc adj,raw,wzr,gt (GetMipSize) resp. hi
+// (GetMipCount) is adj = raw > 1 ? raw : 1, i.e. max(raw, 1)
+// -- csinc selects Rn when the condition holds and Rm+1
+// otherwise, it does NOT add 1 to raw. (Batch60 A/B proved
+// the old raw+1 reading wrong: exact failure counts; batch61
+// disasm re-read confirms.) Compressed formats instead use
+// the raw dimension once the adjusted one passes a
+// threshold, else a fixed minimum, which with adj =
+// max(raw, 1) reduces to the usual format minimums.
 
 #include "TextureListing.h"
 
 namespace {
 
-// raw > 1 ? raw + 1 : 1 (TERAMATI quirk, see above).
-uint32 AdjustedDim(uint32 raw) { return raw > 1 ? raw + 1 : 1; }
+// raw > 1 ? raw : 1 (TERAMATI csinc clamp, see above).
+uint32 AdjustedDim(uint32 raw) { return raw > 1 ? raw : 1; }
 
 // Compressed-format dimension: raw once adjusted passes the
 // threshold, else the fixed minimum (TERAMATI).
@@ -32,7 +37,7 @@ uint32 BlockDim(uint32 raw, uint32 adjusted, uint32 threshold,
 } // namespace
 
 // 0x283454 (batexdb.cpp:170). 1 without a mip chain, or when
-// width + height < 3; otherwise halving (with the +1 quirk)
+// width + height < 3; otherwise halving (clamped to >= 1)
 // until width + height <= 2, counting the base level.
 uint32 TextureListing_GetMipCount(const TextureListing* self) {
     if (!self->hasMipChain)

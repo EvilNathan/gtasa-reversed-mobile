@@ -190,6 +190,12 @@ const char* g_curSym = "";
 void* (*g_mutexCreate)(const char*) = nullptr;
 void* (*g_semCreate)() = nullptr;
 void (*g_mutexObtain)(void*) = nullptr;
+void* (*g_threadLaunch)(uint32_t (*)(void*), void*, uint32_t,
+                        const char*, int32_t, int32_t) = nullptr;
+// Batch61: loader thread that finishes immediately, for
+// ~CAEMP3BankLoader (OS_ThreadClose dereferences its
+// handle, unlike the null-safe OS_ThreadWait).
+uint32_t trivialThread(void*) { return 0; }
 bool symHas(const char* sub) {
     return std::strstr(g_curSym, sub) != nullptr;
 }
@@ -414,6 +420,18 @@ void seedArena() {
         // state = not playing) for GetChannelPlayTimes.
         for (int i = 0; i < 8; ++i)
             put<void*>(a, 0x7100 + i * 0x40 + 0x08, a + 0x9500);
+        // Batch61 ped Service: CPed::IsPlayer is
+        // non-virtual and reads m_nPedType+0x720 (arena
+        // ped type 0 = player), so Service takes the full
+        // player path, not the early return batch60
+        // assumed. It then calls
+        // intelligence->GetUsingParachute(), which reads
+        // m_pPed+0x00 of the intelligence at ped+0x538
+        // (arena +0x1800, zeroed -> null deref, batch60
+        // crash). Seed m_pPed back at the arena ped:
+        // weapon slot 0 type 0 != 46, so not parachuting.
+        if (symHas("17CAEPedAudioEntity7ServiceEv"))
+            put<void*>(a, 0x1800, a + 0x1000);
         // UpdateGasPedalAudio: target |veh+0x608|=1 above
         // revs at +0xB98 (type 0) / +0xA0C (type 9).
         put<float>(a, 0x1000 + 0x608, 1.f);
@@ -840,6 +858,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         c.orig<void* (*)(const char*)>("_Z14OS_MutexCreatePKc");
     g_semCreate = c.orig<void* (*)()>("_Z18OS_SemaphoreCreatev");
     g_mutexObtain = c.orig<void (*)(void*)>("_Z14OS_MutexObtainPv");
+    g_threadLaunch = c.orig<void* (*)(uint32_t (*)(void*), void*,
+                                      uint32_t, const char*, int32_t,
+                                      int32_t)>(
+        "_Z15OS_ThreadLaunchPFjPvES_jPKci16OSThreadPriority");
     // r19 variant global seeding: reference pool, model-info
     // table, bank-loader handles (orig live vs rev null).
     void** pEmptyO = c.orig<void**>("_ZN11CReferences10pEmptyListE");
@@ -864,8 +886,33 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         for (int i = 0; i < 5; ++i) {
             loaderO[i] = c.orig<void**>(kLoaderGlobals[i]);
             loaderR[i] = c.rev<void**>(kLoaderGlobals[i]);
-            if (loaderO[i]) savedLoader[i] = *loaderO[i];
         }
+        // Batch61: plain-name dlsym for TU globals is not
+        // guaranteed; if any orig loader global failed to
+        // resolve, ~CAEMP3BankLoader would run against the
+        // LIVE loader (kill/wait/close/delete/CloseFile)
+        // while the rev copy stayed null. Fall back to the
+        // TERAMATI addresses (AEMP3BankLoader.h TU globals,
+        // cross-checked test_batch_audio GlobalDef) via the
+        // D1 ledger address 0x337A40. No-op when plain
+        // names resolve.
+        bool needBase = false;
+        for (int i = 0; i < 5; ++i) needBase |= !loaderO[i];
+        if (needBase) {
+            static const uint32_t kLoaderAddr[5] = {
+                0x8BE320, 0x8BE328, 0x8BE368, 0x8BE318, 0x8BE330};
+            uintptr_t d1 = reinterpret_cast<uintptr_t>(
+                c.orig<void*>("_ZN16CAEMP3BankLoaderD1Ev"));
+            if (d1 > 0x337A40) {
+                uintptr_t base = d1 - 0x337A40;
+                for (int i = 0; i < 5; ++i)
+                    if (!loaderO[i])
+                        loaderO[i] = reinterpret_cast<void**>(
+                            base + kLoaderAddr[i]);
+            }
+        }
+        for (int i = 0; i < 5; ++i)
+            if (loaderO[i]) savedLoader[i] = *loaderO[i];
     }
     // Batch60 mode-2 statics: event-volume table pointer,
     // police-scanner state, vehicle-radio statics. Orig
@@ -938,12 +985,30 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             if (symHas("16CAEMP3BankLoaderD")) {
                 // ~CAEMP3BankLoader posts/waits/deletes the
                 // loader semaphore+mutex unconditionally;
-                // fresh real handles per side (the orig
-                // call deletes its pair). Thread handle and
-                // soundInfoFile stay null/0.
+                // fresh real handles per side (this seed
+                // runs before each side, so the orig call
+                // deleting its set does not affect rev).
+                // Batch61: loaderThread must also be real:
+                // OS_ThreadWait(nullptr) is null-safe but
+                // OS_ThreadClose(nullptr) dereferences the
+                // handle (pthread_attr_destroy(&h->attr),
+                // TERAMATI L39AndFileThread) -- the batch60
+                // crash. Launch a trivial thread that
+                // finishes at once (wave23 WaitForExit
+                // precedent); dtor joins + closes it.
+                // soundInfoFile stays 0: CFileMgr::CloseFile
+                // -> OS_FileClose null-checks (TERAMATI).
+                void* thr = g_threadLaunch
+                                ? g_threadLaunch(&trivialThread,
+                                                 nullptr, 0,
+                                                 "dtloader", 0, 0)
+                                : nullptr;
                 void* sem = g_semCreate ? g_semCreate() : nullptr;
                 void* mtx =
                     g_mutexCreate ? g_mutexCreate("dtloader") : nullptr;
+                if (loaderO[0]) *loaderO[0] = thr;
+                if (loaderR[0] && loaderR[0] != loaderO[0])
+                    *loaderR[0] = thr;
                 if (loaderO[1]) *loaderO[1] = sem;
                 if (loaderR[1] && loaderR[1] != loaderO[1])
                     *loaderR[1] = sem;

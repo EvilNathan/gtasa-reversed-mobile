@@ -6633,13 +6633,32 @@ void run(dt::Ctx& c, int stage) {
         const char *rp = nullptr, *rv = nullptr;
         const bool ra = oBS(flags, &op, &ov);
         const bool rb = rBS(flags, &rp, &rv);
-        char what[96];
+        char what[160];
         std::snprintf(what, sizeof what,
-                      "b60 buildsrc caps=%d flags=0x%08x", capsTrial,
+                      "b60 buildsrc caps=%d flags=0x%08x ret", capsTrial,
                       flags);
         c.check(ra == rb, what);
-        c.check(op && rp && std::strcmp(op, rp) == 0, what);
-        c.check(ov && rv && std::strcmp(ov, rv) == 0, what);
+        // Batch61: label each string check with lengths and the
+        // first differing offset so a content diff (vs the old
+        // empty-buffer bug) is readable from firstFail alone.
+        auto strCheck = [&](const char* o, const char* r,
+                            const char* which) {
+            const long olen = o ? (long)std::strlen(o) : -1;
+            const long rlen = r ? (long)std::strlen(r) : -1;
+            long diff = -1;
+            if (o && r) {
+                long i = 0;
+                while (o[i] && o[i] == r[i]) ++i;
+                if (o[i] != r[i]) diff = i;
+            }
+            std::snprintf(what, sizeof what,
+                          "b60 buildsrc caps=%d flags=0x%08x %s "
+                          "olen=%ld rlen=%ld diff@%ld",
+                          capsTrial, flags, which, olen, rlen, diff);
+            c.check(o && r && std::strcmp(o, r) == 0, what);
+        };
+        strCheck(op, rp, "pixel");
+        strCheck(ov, rv, "vertex");
     }
     std::memcpy(oCaps, savedCaps[0], 16);
     std::memcpy(rCaps, savedCaps[1], 16);

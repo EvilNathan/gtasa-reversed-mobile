@@ -1,3 +1,39 @@
+// Batch61 hud frontier (HEAD cef0446, verified
+// 15,773; batch60 hud_wave15: 1,670 case = 1,182
+// pass / 16 fail / 472 crash, 656 simbol; _aq:
+// e626 InitForPause pass, e596 FlowScreen::Render
+// fail sama diff@1508 orig y 991.125 rev 1060.0,
+// e401 OnSocialClub crash). Sisa reversed HUD 3:
+// e626 pass _al-_aq (6x) ter-veto 17 varian crash
+// lama (78_2/78_2_v/78_1_v_w + e626_x.._ak):
+// pensiun semua 17, klaim pass dipertahankan,
+// plafon apply veto +1. Koreksi disasm batch60
+// (capstone lib lokal samptest, hash beda target
+// terkunci, hanya struktur): Render 0x3592c0
+// mov v1,v9 menaruh fY ter-clamp 438 di pos.y
+// (s1), BUKAN size.x (s2=640); fake TextGet22
+// s1=438 tertimpa mov itu, tak berguna. Orig
+// pos.y teramati 440.5 (=991.125/2.25) vs clamp
+// 438 dan rev 471.1 tak ter-clamp: sebab BELUM
+// TERBUKTI (konstanta target terkunci / adj
+// DrawTextDirect / clamp rev tak efektif).
+// Mode-23 (_ar, runCase mode 23) 2 case e401+e596:
+// FlowScreen fake GetHeight23=120 kedua DSO =>
+// fY=(1080-120)*480/1080=426.7 < 438, cabang
+// recompute kedua sisi, wilayah clamp dihindari;
+// OnSocialClub re-patch 4 sink + data-GOT dengan
+// c.check + marker sandbox mode23_sinks<bit>
+// (patch mana yang gagal terlihat walau crash).
+// patchGot mprotect tepat 1 halaman + readback
+// (sama perbaikan patchDataGot batch60; ps+8 bisa
+// gagal). Case file 1,670 -> 1,655 (-17 +2).
+// Varian lama e401/e596 tidak disentuh (pensiun
+// sesudah _ar pass); cases.inc wajib regen
+// integrator. Bukan klaim verified: kenaikan
+// hanya rerun A/B perangkat; plafon slice +1
+// veto +2 frontier = +3 (sisa reversed HUD).
+// Rincian: proposals/batch61/hud.md.
+//
 // Batch60 hud frontier (HEAD f99ea01, verified
 // 15,660; batch59 hud_wave15: 1,701 case = 1,186
 // pass / 20 fail / 495 crash, 649 simbol, 3 belum
@@ -3186,12 +3222,15 @@ struct Guards {
             uintptr_t page =
                 reinterpret_cast<uintptr_t>(slot) &
                 ~(uintptr_t)(ps - 1);
+            // Batch61: tepat 1 halaman + readback
+            // (ps+8 bisa menyentuh halaman tak
+            // terpetakan dan mprotect gagal diam).
             if (mprotect(reinterpret_cast<void*>(page),
-                         (size_t)ps + sizeof(void*),
+                         (size_t)ps,
                          PROT_READ | PROT_WRITE) != 0)
                 return patched;
             *slot = value;
-            patched = true;
+            patched = (*slot == value);
         }
         return patched;
     }
@@ -6012,6 +6051,90 @@ struct Guards {
                          &fakeTextGet22));
         }
     }
+    // ---- Mode-23 (_ar) frontier (batch61 header) ----
+    // FlowScreen: GetHeight 120 puts fY at 426.7,
+    // below the 438 clamp on both sides, so the
+    // recompute branch runs identically and the
+    // unexplained clamp-region diff (orig 440.5 /
+    // rev 471.1) is avoided. OnSocialClub: re-patch
+    // every sink + the SigningOutfromApp data GOT
+    // with checked returns and a sandbox marker, so
+    // a crash still shows which patch failed.
+    bool mode23Installed = false;
+    static float fakeFontGetHeight23(int v) {
+        jniLog("FontGetHeight(%d);", v & 0xFF);
+        return 120.0f;
+    }
+    void installMode23(dt::Ctx& c, const char* sym) {
+        if (mode23Installed) return;
+        mode23Installed = true;
+        auto patchBoth = [&](const char* name, void* fn) {
+            bool okO = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[0]),
+                name, fn);
+            char revName[192];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", name);
+            bool okR = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[1]),
+                revName, fn);
+            return (okO ? 1 : 0) | (okR ? 2 : 0);
+        };
+        if (sym && std::strstr(sym, "FlowScreen")) {
+            int gh = patchBoth(
+                "_ZN5CFont9GetHeightEb",
+                reinterpret_cast<void*>(
+                    &fakeFontGetHeight23));
+            c.check(gh == 3, "mode23 GetHeight GOT");
+            if (sandboxOk) {
+                char path[1024];
+                std::snprintf(path, sizeof path,
+                              "%s/mode23_gh%d",
+                              sandboxDir[0], gh);
+                writeWholeFile(path, "x", 1);
+            }
+        }
+        if (sym && std::strstr(sym, "OnSocialClub")) {
+            int bits = 0;
+            bits |= patchBoth(
+                "_Z11AddMenuStat8MenuStati",
+                reinterpret_cast<void*>(
+                    &fakeAddMenuStat21)) << 0;
+            bits |= patchBoth(
+                "_Z16SetAndroidPausedi",
+                reinterpret_cast<void*>(
+                    &fakeSetAndroidPaused)) << 2;
+            bits |= patchBoth(
+                "_Z18IsSCCloudAvailablev",
+                reinterpret_cast<void*>(
+                    &fakeIsSCCloud)) << 4;
+            bits |= patchBoth(
+                "_Z15EnterSocialCLubv",
+                reinterpret_cast<void*>(
+                    &fakeEnterSocialClub)) << 6;
+            static unsigned char signingOut23 = 0;
+            bool okO = patchDataGot(
+                reinterpret_cast<void*>(initPerFrameFn[0]),
+                "SigningOutfromApp", &signingOut23);
+            bool okR = patchDataGot(
+                reinterpret_cast<void*>(initPerFrameFn[1]),
+                "rev_SigningOutfromApp", &signingOut23);
+            if (!okR)
+                okR = patchDataGot(
+                    reinterpret_cast<void*>(
+                        initPerFrameFn[1]),
+                    "SigningOutfromApp", &signingOut23);
+            bits |= ((okO ? 1 : 0) | (okR ? 2 : 0)) << 8;
+            c.check(bits == 0x3FF, "mode23 sinks GOT");
+            if (sandboxOk) {
+                char path[1024];
+                std::snprintf(path, sizeof path,
+                              "%s/mode23_sinks%03x",
+                              sandboxDir[0], bits);
+                writeWholeFile(path, "x", 1);
+            }
+        }
+    }
     // Mode-19 (_an) per-side seeding on top of mode 18
     // (batch57 header): two populated PreviousBriefs
     // (stride 0x30, pMessage +0x08, numbers +0x10..,
@@ -6250,6 +6373,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 20) g.installMode20(c);
     if (mode >= 21) g.installMode21(c);
     if (mode >= 22) g.installMode22(c, e.sym);
+    if (mode >= 23) g.installMode23(c, e.sym);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -12153,16 +12277,6 @@ DT_TEST(hud_wave15, hud_w15_77_6_v,
     runCase(c, 622, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_78_2,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_78_2_v,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_78_7,
         "_ZN10MobileMenu10InitializeEv") {
     runCase(c, 631, 1);
@@ -15327,11 +15441,6 @@ DT_TEST(hud_wave15, hud_w15_77_5_v_w,
     runCase(c, 622, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_78_1_v_w,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 2);
-}
-
 DT_TEST(hud_wave15, hud_w15_78_6_v_w,
         "_ZN10MobileMenu10InitializeEv") {
     runCase(c, 631, 1, 2);
@@ -15745,11 +15854,6 @@ DT_TEST(hud_wave15, hud_w15_e615_x,
     runCase(c, 615, 1, 3);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_x,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 3);
-}
-
 
 
 // Triage r18 mode-4 (_y) variants for the 260
@@ -16101,11 +16205,6 @@ DT_TEST(hud_wave15, hud_w15_e596_y,
 DT_TEST(hud_wave15, hud_w15_e605_y,
         "_ZN10MenuScreen8DrawBackEb") {
     runCase(c, 605, 1, 4);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_y,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 4);
 }
 
 
@@ -16460,11 +16559,6 @@ DT_TEST(hud_wave15, hud_w15_e602_z,
     runCase(c, 602, 1, 5);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_z,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 5);
-}
-
 DT_TEST(hud_wave15, hud_w15_e641_z,
         "_ZN14MobileSettings12LoadFromFileEy") {
     runCase(c, 641, 1, 5);
@@ -16685,11 +16779,6 @@ DT_TEST(hud_wave15, hud_w15_e624_aa,
 DT_TEST(hud_wave15, hud_w15_e625_aa,
         "_ZN10MobileMenu10InitForNagEv") {
     runCase(c, 625, 1, 6);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_aa,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 6);
 }
 
 DT_TEST(hud_wave15, hud_w15_e627_aa,
@@ -16959,11 +17048,6 @@ DT_TEST(hud_wave15, hud_w15_e603_ab,
     runCase(c, 603, 1, 7);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_ab,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 7);
-}
-
 DT_TEST(hud_wave15, hud_w15_e629_ab,
         "_ZN10MobileMenu16InitForSignedOutEv") {
     runCase(c, 629, 1, 7);
@@ -17163,11 +17247,6 @@ DT_TEST(hud_wave15, hud_w15_e596_ac,
     runCase(c, 596, 1, 8);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_ac,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 8);
-}
-
 // Batch47 mode-9 (_ad) frontier: 79 simbol belum
 // pernah pass (batch47 hud.md).
 
@@ -17228,11 +17307,6 @@ DT_TEST(hud_wave15, hud_w15_e596_ad,
     runCase(c, 596, 1, 9);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_ad,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 9);
-}
-
 // Batch48 mode-10 (_ae): 78 simbol crash _ad batch47.
 
 DT_TEST(hud_wave15, hud_w15_e123_ae,
@@ -17291,11 +17365,6 @@ DT_TEST(hud_wave15, hud_w15_e596_ae,
     runCase(c, 596, 1, 10);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_ae,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 10);
-}
-
 // Batch49 mode-11 (_af): 77 simbol crash _ae batch48.
 
 DT_TEST(hud_wave15, hud_w15_e123_af,
@@ -17347,11 +17416,6 @@ DT_TEST(hud_wave15, hud_w15_e517_af,
 DT_TEST(hud_wave15, hud_w15_e596_af,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 11);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_af,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 11);
 }
 
 // Batch50 mode-12 (_ag): 77 simbol non-pass _af batch49.
@@ -17409,11 +17473,6 @@ DT_TEST(hud_wave15, hud_w15_e517_ag,
 DT_TEST(hud_wave15, hud_w15_e596_ag,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 12);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_ag,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 12);
 }
 
 DT_TEST(hud_wave15, hud_w15_e123_ah,
@@ -17559,11 +17618,6 @@ DT_TEST(hud_wave15, hud_w15_e576_ah,
 DT_TEST(hud_wave15, hud_w15_e596_ah,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 13);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_ah,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 13);
 }
 
 DT_TEST(hud_wave15, hud_w15_e634_ah,
@@ -17716,11 +17770,6 @@ DT_TEST(hud_wave15, hud_w15_e602_ai,
     runCase(c, 602, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_ai,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 14);
-}
-
 DT_TEST(hud_wave15, hud_w15_e628_ai,
         "_ZN10MobileMenu11InitForSaveEv") {
     runCase(c, 628, 1, 14);
@@ -17820,11 +17869,6 @@ DT_TEST(hud_wave15, hud_w15_e623_aj,
     runCase(c, 623, 1, 15);
 }
 
-DT_TEST(hud_wave15, hud_w15_e626_aj,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 15);
-}
-
 DT_TEST(hud_wave15, hud_w15_e24_ak,
         "_Z21Menu_SwitchOnFromGamev") {
     runCase(c, 24, 1, 16);
@@ -17893,11 +17937,6 @@ DT_TEST(hud_wave15, hud_w15_e573_ak,
 DT_TEST(hud_wave15, hud_w15_e596_ak,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 16);
-}
-
-DT_TEST(hud_wave15, hud_w15_e626_ak,
-        "_ZN10MobileMenu12InitForPauseEv") {
-    runCase(c, 626, 1, 16);
 }
 
 // Batch55 mode-17 (_al): 54 simbol belum pernah pass
@@ -18449,4 +18488,14 @@ DT_TEST(hud_wave15, hud_w15_e596_aq,
 DT_TEST(hud_wave15, hud_w15_e626_aq,
         "_ZN10MobileMenu12InitForPauseEv") {
     runCase(c, 626, 1, 22);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_ar,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 23);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_ar,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 23);
 }

@@ -150,8 +150,11 @@ void RQTexture::SetMipMode(RQMipMode mode) {
 // PVR 2bpp 16x8, PVR 4bpp 8x8, everything else 1x1.
 void RQTexture::GetMipDimensions(uint32 mip, int32& outWidth,
                                  int32& outHeight) const {
-    uint32 w = MaxU(width >> mip, 1);
-    uint32 h = MaxU(height >> mip, 1);
+    // TERAMATI 0x269318: lsr w (shift masked to 5 bits), then
+    // cmp #1 / csinc gt = signed clamp max((int32)raw, 1), so
+    // a width >= 0x80000000 clamps to 1, not to itself.
+    uint32 w = MaxS(width >> (mip & 31), 1);
+    uint32 h = MaxS(height >> (mip & 31), 1);
     uint32 minW = 1, minH = 1;
     if ((uint32)format <= TF_ETC1) {
         uint32 bit = 1u << (uint32)format;
@@ -227,8 +230,10 @@ uint32 RQTexture::GetMipOffset(uint32 width, uint32 height,
 uint32 RQTexture::GetMipSize(uint32 mip) const {
     static const uint8 kMinW[] = {4, 4, 4, 4, 4, 4, 4, 16, 16, 8, 8};
     static const uint8 kMinH[] = {4, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8};
-    uint32 w = MaxU(width >> mip, 1);
-    uint32 h = MaxU(height >> mip, 1);
+    // Same signed csinc clamp + masked shift as
+    // GetMipDimensions (TERAMATI 0x2695DC).
+    uint32 w = MaxS(width >> (mip & 31), 1);
+    uint32 h = MaxS(height >> (mip & 31), 1);
     if ((uint32)(format - TF_DXT1) <= TF_PVR_4BPP_RGBA - TF_DXT1) {
         w = MaxU(w, kMinW[format - TF_DXT1]);
         h = MaxU(h, kMinH[format - TF_DXT1]);

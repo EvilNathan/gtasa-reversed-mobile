@@ -1947,13 +1947,16 @@ void CBike::PreRender() {
         if (m_aWheelCounts[a] <= 0.0f &&
             m_aWheelCounts[a + 1] <= 0.0f)
             continue;
+        // Batch61 TERAMATI (orig 0x68667C/0x686718):
+        // point.y uses line[a+1].start.y (lines+0x24/
+        // +0x64), not end.x.
         const CColLine& line = colData->m_pLineArray[a];
         float history = std::fmin(m_aRatioHistory[a],
                                   m_aRatioHistory[a + 1]);
         CVector point(
             0.0f,
             (line.m_vecStart.y +
-             colData->m_pLineArray[a + 1].m_vecEnd.x) *
+             colData->m_pLineArray[a + 1].m_vecStart.y) *
                 0.5f,
             modelInfo->m_wheelScale * 0.5f -
                 (line.m_vecStart.z -
@@ -1999,7 +2002,10 @@ void CBike::PreRender() {
             matrix.Attach(&m_aBikeNodes[BIKE_HANDLEBARS]->modelling,
                           false);
             CVector barPos(matrix.tx, matrix.ty, matrix.tz);
-            if (GetStatus() == 2) {
+            // Batch61 TERAMATI (orig 0x6868A8): rotate
+            // lane is (m_info & 0xF0) == 0x20, i.e.
+            // status 4, not 2 (aux node7 modelling).
+            if (GetStatus() == 4) {
                 matrix.SetUnity();
                 matrix = matrix * steerMatrix;
                 matrix.tx += barPos.x;
@@ -2032,7 +2038,7 @@ void CBike::PreRender() {
         const CColLine& line = colData->m_pLineArray[0];
         float y = m_fForkYOffset -
                   (line.m_vecStart.y +
-                   colData->m_pLineArray[1].m_vecEnd.x) *
+                   colData->m_pLineArray[1].m_vecStart.y) *
                       0.5f;
         float z = m_aWheelSuspensionHeights[0] - m_fForkZOffset;
         // Front tx is the front node's own tx, not the

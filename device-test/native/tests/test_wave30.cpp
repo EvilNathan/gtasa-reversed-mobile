@@ -550,7 +550,12 @@ void CompressOutputCase(dt::Ctx& c, unsigned addr, const char* revName,
                 }
                 wrPtr(s.coef, 32, s.wholeArr);
             } else {
-                for (int i = 0; i < 10; ++i)
+                // batch61: whole_image[MAX_COMPONENTS=4]
+                // @0x70..0x90 (L09Jpeg.h TERAMATI); menulis
+                // 10 token menimpa entropy/inputctl Side
+                // (encode_mcu jadi token 16) = crash jcc
+                // semua skenario batch60.
+                for (int i = 0; i < 4; ++i)
                     wrPtr(s.coef, 0x70 + 8 * i,
                           (void*)(uintptr_t)(11 + i));
                 // buffer[10] workspace: poison pointer tak dikenal

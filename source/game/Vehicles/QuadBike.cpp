@@ -366,10 +366,13 @@ void CQuadBike::PreRender() {
     CMatrix matrix;
     CVector wheelPos;
     modelInfo->GetWheelPosn(1, wheelPos, false);
+    // Batch61 TERAMATI (orig 0x69E3F0): heights[1]/[3]
+    // (0xA58/0xA60), not pitch angles -- aux node16
+    // modelling diff in every _ai.._al run.
     SetTransmissionRotation(m_aCarNodes[16],
-                            m_aWheelPitchAngles[1],
-                            m_aWheelPitchAngles[3], wheelPos,
-                            false);
+                            m_aWheelSuspensionHeights[1],
+                            m_aWheelSuspensionHeights[3],
+                            wheelPos, false);
     modelInfo->GetWheelPosn(0, wheelPos, false);
 
     if (m_aCarNodes[15]) {

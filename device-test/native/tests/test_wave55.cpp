@@ -775,7 +775,13 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
                               "_ZN7CCamera12ProcessShakeEf") ||
                  !std::strcmp(
                      sink.mangled,
-                     "_ZN7CCamera23CopyCameraMatrixToRWCamEb"))) {
+                     "_ZN7CCamera23CopyCameraMatrixToRWCamEb") ||
+                 // batch61: batch60 restore/setup_mirror
+                 // firstFail hanya slot GOT orig sink ini
+                 // (self-call satu TU, pola batch60).
+                 !std::strcmp(
+                     sink.mangled,
+                     "_ZN7CCamera22CalculateFrustumPlanesEb"))) {
                 // Batch60 entry-hook fallback (see EntryHook).
                 s.hooks.emplace_back();
                 found = s.hooks.back().apply(

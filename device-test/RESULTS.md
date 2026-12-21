@@ -960,3 +960,31 @@ Vetoed 19. Hasil ~/workspace/gtasa-results/2026-12-22-batch60/.
 Frontier batch61: hud crash 472, vehicle crash 247/fail 29,
 animation crash 67, platform crash 62, save crash 52,
 renderware fail 30/crash 15, library 436.
+
+## 2026-12-22 batch61 fix + rerun
+
+10 worker slice paralel (hud, vehicle, animation, platform, save,
+renderware, library, coremath/world, audio, unclaimed) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud mode-23 _ar + pensiun veto 17 (1184/1655, crash 454),
+vehicle mode-18 _am + pensiun veto 93 + Bike/QuadBike disasm
+(518/703, crash 174 fail 7), animation manager file sandbox +
+cutscene/IK seed (588/636, crash 44), platform mode-4 _y +
+pensiun veto 18 (316/371, crash 50), save mode-4 _y + Pad
+CheckPointSave pointer (336/399, crash 16 fail 47), renderware
+3 akar csinc + RQShader string merge (rqtexdb 39/39 tuntas,
+rwstuff_vis 48/59), library DSP echo + HRTF tabel builtin
+(batch3 12/53), coremath Camera draw_borders + wave30 jpeg
+fixture (wave30 13/15 crash 0, wave55 6/8, batch5_coremath
+12/12), audio bank-loader thread + ped intelligence seed
+(299/301, crash 2), unclaimed audit 29 simbol tak bisa A/B
+jujur (plafon 18.236 terkonfirmasi), Object m_fOriginalAngle
+-10000. APK cases=14739 signer 4027eaca, install terverifikasi
+lastUpdateTime 2026-12-22 04:55:13, rerun SM-A5560 30 grup
+(hud jsonl disanitasi utf-8). Apply veto 30 file: raised=48,
+verified 15.773 -> 15.821/18.265 (86,62%); game 14.142,
+library 1.679. Vetoed 16.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch61/.
+Frontier batch62: hud crash 454, vehicle crash 174/fail 7,
+animation crash 44, platform crash 50, save fail 47/crash 16,
+renderware fail 30/crash 15, library 429.

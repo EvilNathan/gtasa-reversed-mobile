@@ -822,6 +822,40 @@ bool resolveGlobal(dt::Ctx& c, uintptr_t origAddr,
 }
 
 // ---------------------------------------------------------- perekam GOT
+// Batch61 diagnostik png colormapped kind1 saja: batch60
+// divergensi orig free(asing) vs rev malloc(n=8) @13 dan
+// png-pre/pre2 cocok, jadi kandidat pointer pra-klaim tak
+// membedakan. Untuk dua event itu saja (dan hanya saat
+// flag ini menyala di cmappedScript kind1, yang sudah
+// gagal) log ditambah rantai caller frame-pointer
+// (simbol+offset via dladdr) agar call-site free/malloc
+// terbaca di firstFail rerun. Kind lain tak berubah.
+bool g_pngCallerDiag = false;
+std::string callerChain(void* fp0) {
+    std::string s = "@";
+    uintptr_t fp = reinterpret_cast<uintptr_t>(fp0);
+    for (int i = 0; i < 4 && fp; ++i) {
+        if (fp & 0xf) break;
+        uintptr_t prev = *reinterpret_cast<uintptr_t*>(fp);
+        uintptr_t lr = *reinterpret_cast<uintptr_t*>(fp + 8);
+        if (!lr) break;
+        Dl_info info{};
+        if (dladdr(reinterpret_cast<void*>(lr), &info) &&
+            info.dli_sname) {
+            if (i) s += "<";
+            s += info.dli_sname;
+            s += "+" + hex32((uint32_t)(
+                     lr - reinterpret_cast<uintptr_t>(
+                              info.dli_saddr)));
+        } else {
+            if (i) s += "<";
+            s += "?";
+        }
+        if (prev <= fp || prev - fp > 0x10000) break;
+        fp = prev;
+    }
+    return s;
+}
 void* rec_malloc(size_t n) {
     if (!recActive()) {
         // _Znwm/_Znam juga bisa dipasang ke
@@ -837,7 +871,10 @@ void* rec_malloc(size_t n) {
     RecGuard recGuard;
     int idx = g_cnt.malloc_++;
     void* r = (idx == g_pre.mallocNullAt) ? nullptr : heapAlloc(n);
-    recOut("malloc(n=" + num((long long)n) + ")=" + ptrTag(r));
+    recOut("malloc(n=" + num((long long)n) + ")=" + ptrTag(r) +
+           (g_pngCallerDiag && n == 8
+                ? callerChain(__builtin_frame_address(0))
+                : std::string()));
     tryMutate({900, 901});
     return r;
 }
@@ -891,7 +928,10 @@ void rec_free(void* p) {
     }
     RecGuard recGuard;
     ++g_cnt.free_;
-    recOut("free(" + ptrTag(p) + ")");
+    recOut("free(" + ptrTag(p) + ")" +
+           (g_pngCallerDiag && ptrTag(p) == "asing"
+                ? callerChain(__builtin_frame_address(0))
+                : std::string()));
     tryMutate({910, 911, 912});
 }
 char* rec_strdup(const char* s) {
@@ -2446,10 +2486,14 @@ void case_batch3_png(dt::Ctx& c) {
                 x.buffer[1] ^= 0xff;
                 out("mutasi buffer[1]");
             };
+            // Batch61: caller-chain hanya kind1 (lihat
+            // g_pngCallerDiag di perekam GOT).
+            g_pngCallerDiag = (kind == 1);
             int r = callClaim([&] {
                 return safeFn[side](x.image, cmappedFn[side],
                                     x.display);
             });
+            g_pngCallerDiag = false;
             out("colormapped kind=" + num(kind) + " rc=" + num(r));
             snap(x, "colormapped");
             freeFn[side](x.image);
@@ -2822,6 +2866,18 @@ void case_batch3_mpg123(dt::Ctx& c) {
             unsigned char* mh = makeHandle(side, data);
             if (!mh) { out("handle null"); return; }
             int nrc = nextFrame[side](mh); // setup, diungkap
+            // Batch61: jsbound (0x9414) di-seed 0 kedua sisi.
+            // Batch60 do_layer2 mh-pre orig jsbound=32 rev 0:
+            // field ini hanya ditulis do_layer1 (0x2d47a4)
+            // dan do_layer2 (0x2d5528) di disasm orig --
+            // get_next_frame/decode_header tak menyentuhnya,
+            // jadi 32 orig adalah warisan blok heap handle
+            // do_layer1 sebelumnya yang ter-free (batch60
+            // do_layer1 kini menyimpan 32), sedangkan rev
+            // menolkan di mpg123_new (batch47). Nilai
+            // pra-do_layer tak tentu heap; do_layer sendiri
+            // menimpanya dan mh sesudahnya tetap dibandingkan.
+            at<int>(mh, 0x9414) = 0;
             // Batch57 diagnostik: bo SEBELUM do_layer.
             // Batch56 bufs/decwin identik tapi out0 rev =
             // negasi persis orig; sim host rev bo awal 1
@@ -3438,7 +3494,19 @@ void case_batch3_alc(dt::Ctx& c) {
                 at<unsigned>(h, 0) = kind == 0 ? 44100 : 48000;
                 at<unsigned>(h, 4) = 32;  // irSize
                 at<unsigned>(h, 8) = 19;  // evCount
-                at<unsigned>(h, 0x10) = 24; // azCount
+                // Batch61: azCount (0x10) adalah pointer
+                // array uint8 per elevasi, bukan int
+                // (L37Hrtf azCount@0x10, evOffset@0x18,
+                // coeffs@0x20, delays@0x28). Seed lama
+                // menulis int 24 di slot pointer dan dump
+                // membacanya sebagai unsigned: kind0 cocok
+                // semu, kind1/4 builtin membaca bit bawah
+                // pointer tabel (batch60 azCount orig
+                // 570233644 rev 392560832).
+                unsigned char* az = fab.bytes(19, true);
+                for (int i = 0; i < 19; ++i)
+                    az[i] = (unsigned char)(i + 1);
+                at<void*>(h, 0x10) = az;
                 at<void*>(h, 0x18) = fab.bytes(256, true);
                 at<void*>(h, 0x20) = fab.bytes(4096, true);
                 at<void*>(h, 0x28) = fab.bytes(1024, true);
@@ -3453,7 +3521,10 @@ void case_batch3_alc(dt::Ctx& c) {
                 out("hrtf rate=" + num(atc<unsigned>(h, 0)) +
                     " irSize=" + num(atc<unsigned>(h, 4)) +
                     " evCount=" + num(atc<unsigned>(h, 8)) +
-                    " azCount=" + num(atc<unsigned>(h, 0x10)) +
+                    " azCount=" +
+                    hashBytes(atc<unsigned char*>(h, 0x10), 19) +
+                    " evOffset=" +
+                    hashBytes(atc<unsigned char*>(h, 0x18), 38) +
                     " coeffs=" +
                     hashBytes(atc<unsigned char*>(h, 0x20), 256) +
                     " delays=" +

@@ -1351,7 +1351,9 @@ void CCamera::DrawBordersForWideScreen() {
         CRGBA black(0, 0, 0, 255);
         CRect top(0.0f, bar, width, 0.0f);
         CSprite2d_DrawRect(top, black);
-        CRect bottom(0.0f, height, width, height - bar);
+        // batch61: urutan orig (0,height-bar,width,height)
+        // (log A/B batch60 wave55 draw_borders).
+        CRect bottom(0.0f, height - bar, width, height);
         CSprite2d_DrawRect(bottom, black);
     }
 }

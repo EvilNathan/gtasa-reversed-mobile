@@ -5132,7 +5132,7 @@ struct Mat { // RwMatrixTag 0x40
     V3 pos;   uint32_t pad3;
 };
 static_assert(sizeof(Mat) == 0x40, "b60 dot layout");
-void run(dt::Ctx& c) {
+void run(dt::Ctx& c, int onlyV = -1, uint32_t onlyFl = 0) {
     using DotFn = float (*)(Mat*, Mat*, uint32_t);
     DotFn oFn = nullptr, rFn = nullptr;
     if (!c.pair("_ZN18CVisibilityPlugins29GetDotProductWith"
@@ -5169,7 +5169,9 @@ void run(dt::Ctx& c) {
         0x30 | 0x100, 0x30 | 0x200, 0x24 | 0x8000,
     };
     for (int v = 0; v < 2; ++v) {
+        if (onlyV >= 0 && v != onlyV) continue;
         for (uint32_t fl : flagSets) {
+            if (onlyV >= 0 && fl != onlyFl) continue;
             const float a = oFn(&atom[v], &veh[v], fl);
             const float b = rFn(&atom[v], &veh[v], fl);
             char what[96];
@@ -5184,3 +5186,28 @@ void run(dt::Ctx& c) {
 }
 } // namespace b60_dot_diag
 DT_TEST(rwstuff_vis, b60_dot_basis) { b60_dot_diag::run(c); }
+// Batch61 split (zero claims): batch60 b60_dot_basis failed
+// 8/42, firstFail v=0 flags=0x8b3c orig=-3.25 rev=-1.25, but
+// the disasm of GetDotProductWithCameraVector (0x6FA2A8)
+// reads exactly like the reversed body (up/right select,
+// 0x24 fcsel negate, 0x8000 at-term scale 2.5/0.25, 0x300
+// s4 up-term with fnmadd z-subtract on bit8, same-sign adds
+// via fccmp), which predicts -1.25. The s4-negated reading
+// predicts -3.25 there but 10 failures over the diag, not 8,
+// so no source change is justified yet. One case per suspect
+// (variant, flags) combo so every orig/rev pair is readable
+// from its own firstFail instead of only the first.
+DT_TEST(rwstuff_vis, b61_dot_v0_8b3c) { b60_dot_diag::run(c, 0, 0x8B3C); }
+DT_TEST(rwstuff_vis, b61_dot_v0_ffff) { b60_dot_diag::run(c, 0, 0xFFFF); }
+DT_TEST(rwstuff_vis, b61_dot_v0_8030) { b60_dot_diag::run(c, 0, 0x8030); }
+DT_TEST(rwstuff_vis, b61_dot_v0_030c) { b60_dot_diag::run(c, 0, 0x030C); }
+DT_TEST(rwstuff_vis, b61_dot_v0_0130) { b60_dot_diag::run(c, 0, 0x0130); }
+DT_TEST(rwstuff_vis, b61_dot_v0_0230) { b60_dot_diag::run(c, 0, 0x0230); }
+DT_TEST(rwstuff_vis, b61_dot_v0_8024) { b60_dot_diag::run(c, 0, 0x8024); }
+DT_TEST(rwstuff_vis, b61_dot_v1_8b3c) { b60_dot_diag::run(c, 1, 0x8B3C); }
+DT_TEST(rwstuff_vis, b61_dot_v1_ffff) { b60_dot_diag::run(c, 1, 0xFFFF); }
+DT_TEST(rwstuff_vis, b61_dot_v1_8030) { b60_dot_diag::run(c, 1, 0x8030); }
+DT_TEST(rwstuff_vis, b61_dot_v1_030c) { b60_dot_diag::run(c, 1, 0x030C); }
+DT_TEST(rwstuff_vis, b61_dot_v1_0130) { b60_dot_diag::run(c, 1, 0x0130); }
+DT_TEST(rwstuff_vis, b61_dot_v1_0230) { b60_dot_diag::run(c, 1, 0x0230); }
+DT_TEST(rwstuff_vis, b61_dot_v1_8024) { b60_dot_diag::run(c, 1, 0x8024); }

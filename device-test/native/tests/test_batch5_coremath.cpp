@@ -1563,7 +1563,7 @@ Sink g_sinks[] = {
     {"_ZN8CCredits6UpdateEv", "CCredits::Update", "", 'I', "", "", ""},
     {"_ZN8CFileMgr6SetDirEPKc", "CFileMgr::SetDir", "s", 'I', "", "", ""},
     {"_ZN8CFileMgr8OpenFileEPKcS1_", "CFileMgr::OpenFile", "ss", 'I', "", "", ""},
-    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lpi", 'I', "readline", "", ""},
+    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lbi", 'I', "readline", "", ""},
     {"_ZN8CFileMgr8Read_oldEyPci", "CFileMgr::Read_old", "lsi", 'I', "", "", ""},
     {"_ZN8CFileMgr9CloseFileEy", "CFileMgr::CloseFile", "l", 'I', "", "", ""},
     {"_ZN8CFileMgr9ReadBytesEyPci", "CFileMgr::ReadBytes", "lpi", 'I', "", "", ""},
@@ -2059,6 +2059,16 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
                 line += "cb:MoveTexturesCB";
             else
                 line += v ? ptrTag((const void*)(uintptr_t)v) : "null";
+            break;
+        }
+        case 'b': { // batch61: buffer tulis caller
+            // (stack/statis ms_line, identitas ptr tak
+            // dibandingkan; isi ditulis sem readline
+            // dan teramati lewat parsing berikutnya).
+            // batch60 batch4 loaders asing di arg ini.
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += v ? "buf" : "null";
             break;
         }
         case 'i': {

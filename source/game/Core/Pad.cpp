@@ -808,8 +808,12 @@ void CPad::ProcessStoppie() {
 }
 
 void CPad::CheckPointSave() {
-    // pActiveScripts dereferenced unchecked (TERAMATI).
-    SaveGameForPause(4, at<char*>(g_activeScripts, 0x10));
+    // Batch61: orig (24 byte, 0x4DC21C) passes
+    // pActiveScripts+0x10 as the name pointer without
+    // dereferencing it -- diagx batch60: orig survive /
+    // rev crash with pActiveScripts seeded null, karena
+    // at<char*> membaca *(ptr+0x10). Pointer arithmetic.
+    SaveGameForPause(4, static_cast<char*>(g_activeScripts) + 0x10);
 }
 
 int16 CPad::GetCarGunFired(bool a, bool b) {

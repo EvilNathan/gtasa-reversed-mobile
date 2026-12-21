@@ -915,7 +915,7 @@ Sink g_sinks[] = {
     {"_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb", "CCoronas::RegisterCorona", "lpyyyyVffpyyyyfofofoo", 'I', "", "_ZN8CCoronas14RegisterCoronaEmP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb", ""},
     {"_ZN8CFileMgr6SetDirEPKc", "CFileMgr::SetDir", "s", 'I', "", "", ""},
     {"_ZN8CFileMgr8OpenFileEPKcS1_", "CFileMgr::OpenFile", "ss", 'I', "", "", ""},
-    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lpi", 'I', "readline", "", ""},
+    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lbi", 'I', "readline", "", ""},
     {"_ZN8CFileMgr9ChangeDirEPKc", "CFileMgr::ChangeDir", "s", 'I', "", "", ""},
     {"_ZN8CFileMgr9CloseFileEy", "CFileMgr::CloseFile", "l", 'I', "", "", ""},
     {"_ZN8CFileMgr9ReadBytesEyPci", "CFileMgr::ReadBytes", "lpi", 'I', "", "", ""},
@@ -1036,11 +1036,14 @@ std::function<void()> g_hook;
 const char* g_hookLabel = nullptr;
 int g_hookAt = 1;
 bool g_hookDone = false;
-void* g_callbackFn[3][2] = {};
-const char* kCallbackNames[3] = {
+void* g_callbackFn[4][2] = {}; // batch61: +sortLODs
+const char* kCallbackNames[4] = {
     "CRenderer::ScanSectorList",
     "CRenderer::ScanBigBuildingList",
-    "CRenderer::ScanSectorList_RequestModels"};
+    "CRenderer::ScanSectorList_RequestModels",
+    // batch61: comparator qsort renderer (batch60
+    // asing); alamat ledger sortLODs 0x4F5104.
+    "sortLODs"};
 void* g_vtbl[64] = {};
 
 Preset& presetAt(int id, int idx) {
@@ -1126,7 +1129,7 @@ std::string ptrTag(const void* ptr) {
         return "VT+" +
                num((long long)(a -
                                reinterpret_cast<uintptr_t>(g_vtbl)));
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
         for (int s = 0; s < 2; ++s)
             if (ptr == g_callbackFn[i][s] && ptr)
                 return std::string("CB:") + kCallbackNames[i];
@@ -1344,6 +1347,16 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += v ? ptrTag((const void*)(uintptr_t)v) : "null";
+            break;
+        }
+        case 'b': { // batch61: buffer tulis caller
+            // (stack/statis ms_line, identitas ptr tak
+            // dibandingkan; isi ditulis sem readline
+            // dan teramati lewat parsing berikutnya).
+            // batch60 batch4 loaders asing di arg ini.
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += v ? "buf" : "null";
             break;
         }
         case 'i': {
@@ -2700,6 +2713,8 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
         "rev__ZN9CRenderer19ScanBigBuildingListEii");
     g_callbackFn[2][1] = c.revNamedFn(
         "rev__ZN9CRenderer28ScanSectorList_RequestModelsEii");
+    g_callbackFn[3][0] = reinterpret_cast<void*>(base + 0x4F5104);
+    g_callbackFn[3][1] = c.revNamedFn("rev__Z8sortLODsPKvS0_");
     for (auto& g : g_globals) {
         // Fail-closed: tabel nol (dynamic-init ter-neuter,
         // lihat struct Global) harus fail, bukan crash di

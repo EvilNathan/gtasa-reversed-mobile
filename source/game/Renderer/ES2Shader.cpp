@@ -165,12 +165,15 @@ ES2AttributeVectorBinding ES2Shader::aBindings[1];
 ES2Shader* ES2Shader::activeShader;
 
 // 0x263350 (weak in the original: defined in RQES2.h).
-// TERAMATI: bonesLocation = pixelShader = -1, vertexShader =
-// fullProgram = 0; ownsPixelShader, ownsVertexShader and
+// TERAMATI: bonesLocation = -1, pixelShader = vertexShader =
+// fullProgram = 0 (0x2635CC mov w9,#-1 zero-extends, then
+// str x9,[x0,#0x3D8] writes bonesLocation=-1 and
+// pixelShader=0 in one store); ownsPixelShader,
+// ownsVertexShader and
 // flags are NOT initialised (quirk kept — Build sets the owns
 // flags before the dtor can read them on the normal path).
 __attribute__((weak)) ES2Shader::ES2Shader()
-    : bonesLocation(-1), pixelShader(0xFFFFFFFFu),
+    : bonesLocation(-1), pixelShader(0),
       vertexShader(0), fullProgram(0) {}
 
 // 0x261B6C (D1/D2) + 0x261BE8 (D0, compiler-generated

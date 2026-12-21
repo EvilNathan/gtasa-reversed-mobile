@@ -1595,7 +1595,7 @@ Sink g_sinks[] = {
     {"_ZN8CCredits6UpdateEv", "CCredits::Update", "", 'I', "", "", ""},
     {"_ZN8CFileMgr6SetDirEPKc", "CFileMgr::SetDir", "s", 'I', "", "", ""},
     {"_ZN8CFileMgr8OpenFileEPKcS1_", "CFileMgr::OpenFile", "ss", 'I', "", "", ""},
-    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lpi", 'I', "readline", "", ""},
+    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine", "lbi", 'I', "readline", "", ""},
     {"_ZN8CFileMgr8Read_oldEyPci", "CFileMgr::Read_old", "lsi", 'I', "", "", ""},
     {"_ZN8CFileMgr9CloseFileEy", "CFileMgr::CloseFile", "l", 'I', "", "", ""},
     {"_ZN8CFileMgr9ReadBytesEyPci", "CFileMgr::ReadBytes", "lpi", 'I', "", "", ""},
@@ -1674,8 +1674,8 @@ Sink g_sinks[] = {
     {"_ZN9CRenderer9PreRenderEv", "CRenderer::PreRender", "", 'I', "", "", ""},
     {"_ZN9CSprite2d12InitPerFrameEv", "CSprite2d::InitPerFrame", "p", 'I', "", "", ""},
     {"_ZN9CSprite2d16SetRecipNearClipEv", "CSprite2d::SetRecipNearClip", "p", 'I', "", "", ""},
-    {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA", "CSprite2d::DrawRect", "ppp", 'I', "", "", ""},
-    {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBAS5_S5_S5_", "CSprite2d::DrawRect#2", "pppppp", 'I', "", "", ""},
+    {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA", "CSprite2d::DrawRect", "RC", 'I', "", "", ""},
+    {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBAS5_S5_S5_", "CSprite2d::DrawRect#2", "RCCCC", 'I', "", "", ""},
     {"_ZN9CTheZones10CreateZoneEPc9eZoneTypeffffff10eLevelNameS0_", "CTheZones::CreateZone", "siffffffis", 'P', "", "", ""},
     {"_ZN9CTimeInfo18FindOtherTimeModelEPKc", "CTimeInfo::FindOtherTimeModel", "pp", 'P', "", "", ""},
     {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", "CTxdStore::AddTxdSlot", "sso", 'I', "", "", ""},
@@ -2084,6 +2084,16 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += v ? ptrTag((const void*)(uintptr_t)v) : "null";
+            break;
+        }
+        case 'b': { // batch61: buffer tulis caller
+            // (stack/statis ms_line, identitas ptr tak
+            // dibandingkan; isi ditulis sem readline
+            // dan teramati lewat parsing berikutnya).
+            // batch60 batch4 loaders asing di arg ini.
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += v ? "buf" : "null";
             break;
         }
         case 'i': {

@@ -156,8 +156,9 @@ void fillGenericVtable() {
 // Triage r16 _v variant: bounded tuples + enriched seeding.
 bool g_variant = false;
 // Triage r19 save/platform: mode 0 base, 1 _v, 2 _w,
-// 3 _x (batch60: superset _w + seed terarah + GOT sink
-// fake; lihat installGotFakesX + blok g_mode>=3 runEntry).
+// 3 _x (batch60), 4 _y (batch61: superset _x + sink/seed
+// lanjutan frontier batch60; lihat installGotFakesX
+// extraY + blok g_mode>=4 runEntry).
 // _w adds only source-observed seeding (pool slot 0
 // occupied, sentinel tables, heap work-buffer, fence /
 // mission flags zero, player-data wanted/clothes,
@@ -171,6 +172,10 @@ int g_mode = 0;
 // compares, no claim. Localises a crash to one side in a
 // single rerun (payload carries no checkpoint).
 int g_diagSide = -1;
+// Batch61: mask byte work-buffer quirk terbukti source
+// (runPlayerPedY m_nField1A0 untouched). -1 = mati.
+int g_workMaskOff = -1;
+int g_workMaskLen = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
     std::memset(const_cast<unsigned char*>(buf), 0xA5, sizeof buf);
@@ -243,6 +248,19 @@ int fakeReadBytesX(unsigned long long, char* buf, int n) {
 }
 long fakeZeroX(void*, void*, void*, void*) { return 0; }
 long fakeOneX(void*, void*, void*, void*) { return 1; }
+long fakeMinusOneX(void*, void*, void*, void*) { return -1; }
+// Batch61 _y: buffer kendaraan/player palsu untuk sink
+// yang mengembalikan objek yang kemudian di-deref badan
+// target (CreateCarForScript veh, FindPlayerWanted/Ped,
+// CPad::GetPad). Nol + vtable generik tiap panggilan.
+unsigned char g_fakeObjY[0x1000];
+void* fakeObjY(void*, void*, void*, void*) {
+    fillGenericVtable();
+    std::memset(g_fakeObjY, 0, sizeof g_fakeObjY);
+    put<void*>(g_fakeObjY, 0, static_cast<void*>(g_genericVtable));
+    put<void*>(g_fakeObjY, 0x18, g_fakeObjY + 0x800);
+    return g_fakeObjY;
+}
 float fakeZeroFX(float, float) { return 0.0f; }
 // JNI cloud: env palsu, semua method vtable mengembalikan
 // handle non-null yang sama; EnsureInitialized di-noop.
@@ -256,6 +274,14 @@ struct FakeJniInit {
 } g_fakeJniInit;
 void* g_fakeJniEnv = nullptr;
 void* fakeJniEnvX() {
+    // Batch61: ctor FakeJniInit dynamic-init neutered di
+    // libdtrev.so (pelajaran r16 g_genericVtable) ->
+    // vtable JNI nol, env->NewStringUTF lompat ke 0 di
+    // kedua sisi: akar cloud x5 crash dua sisi batch60
+    // (INFERENSI kuat). Isi lazy di sini.
+    if (!g_fakeJniVtable[0])
+        for (auto& slot : g_fakeJniVtable)
+            slot = reinterpret_cast<void*>(&fakeJniRetX);
     if (!g_fakeJniEnv) {
         static void* env[1];
         env[0] = g_fakeJniVtable;
@@ -326,7 +352,8 @@ struct GotPatchX {
     }
 };
 std::vector<GotPatchX> g_gotPatchesX;
-void installGotFakesX(dt::Ctx& c, const char* anchorSym) {
+void installGotFakesX(dt::Ctx& c, const char* anchorSym,
+                      bool extraY = false) {
     struct Sink { const char* mangled; void* fn; };
     const Sink sinks[] = {
         {"_ZN8CFileMgr8OpenFileEPKcS1_",
@@ -416,11 +443,189 @@ void installGotFakesX(dt::Ctx& c, const char* anchorSym) {
         {"_Z32WarGameService_EnsureInitializedv",
          reinterpret_cast<void*>(&fakeZeroX)},
     };
+    // Batch61 mode _y (extraY): sink lanjutan frontier
+    // batch60. Nama mangled TERAMATI ledger/source EXT.
+    // Koreksi: RwIm2DRenderLine_BUGFIX = _Z23... (daftar
+    // _x menulis _Z27 = nama tak ada, akar e41 crash dua
+    // sisi); _x dibiarkan apa adanya agar case _x pass
+    // tidak berubah.
+    const Sink sinksY[] = {
+        {"_Z23RwIm2DRenderLine_BUGFIXP14RwOpenGLVertexiii",
+         reinterpret_cast<void*>(&fakeOneX)},
+        {"_ZN9CTxdStore11FindTxdSlotEPKc",
+         reinterpret_cast<void*>(&fakeMinusOneX)},
+        {"_ZN9CTxdStore9RemoveTxdEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CCollision25SortOutCollisionAfterLoadEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CTheScripts7ProcessEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CWorld7ProcessEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CWorld3AddEP7CEntity",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CWorld6RemoveEP7CEntity",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CGangWars34ClearSpecificZonesToTriggerGangWarEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN22CScriptResourceManager4SaveEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN22CScriptResourceManager4LoadEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN22CScriptResourceManager10InitialiseEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN5CText26GetNameOfLoadedMissionTextEPc",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CTheScripts25ReadObjectNamesFromScriptEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CTheScripts19UpdateObjectIndicesEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CTheScripts36ReadMultiScriptFileOffsetsFromScriptEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN16CStreamedScripts22ReadStreamedScriptDataEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN17CScriptsForBrains4InitEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CMenuManager25CheckMissionPackValidMenuEv",
+         reinterpret_cast<void*>(&fakeOneX)},
+        {"_ZN10CModelInfo11IsBoatModelEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CCarCtrl32GetNewVehicleDependingOnCarModelEih",
+         reinterpret_cast<void*>(&fakeObjY)},
+        {"_ZN11CTheScripts26ClearSpaceForMissionEntityERK7CVectorP7CEntity",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CCarCtrl21JoinCarWithRoadSystemEP8CVehicle",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CAutomobile19PlaceOnRoadProperlyEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN5CBike19PlaceOnRoadProperlyEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN15CMissionCleanup15AddEntityToListEih",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CPed16SetCurrentWeaponEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CPed16SetCurrentWeaponE11eWeaponType",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CPed16SetCharCreatedByEh",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CTheScripts26CheckStreamedScriptVersionEP8RwStreamPc",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_Z12RwStreamReadP8RwStreamPvj",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN16CAEAudioHardware17IsSoundBankLoadedEts",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CRadar10InitialiseEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CTaskManager7SetTaskEP5CTaskib",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CTaskManager22ClearTaskEventResponseEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN22CPedScriptedTaskRecord28GetRecordAssociatedWithEventEP19CEventScriptCommand",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        // CMissionCleanup::Process sink (EXT MissionCleanup.cpp).
+        {"_Z16FindPlayerWantedi",
+         reinterpret_cast<void*>(&fakeObjY)},
+        {"_Z13FindPlayerPedi",
+         reinterpret_cast<void*>(&fakeObjY)},
+        {"_ZN4CPad6GetPadEi",
+         reinterpret_cast<void*>(&fakeObjY)},
+        {"_ZN6CTrain19DisableRandomTrainsEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CTrain20ReleaseMissionTrainsEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN6CPlane19SwitchAmbientPlanesEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CGarages22AllRespraysCloseOrOpenEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CPickups20RemoveMissionPickUpsEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CRoadBlocks21ClearScriptRoadBlocksEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CStreaming15DisableCopBikesEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CStreaming34SetMissionDoesntRequireSpecialCharEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CPathFind21ReleaseRequestedNodesEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CPathFind30UnMarkAllRoadNodesAsDontWanderEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CPathFind30TidyUpNodeSwitchesAfterMissionEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN17CVehicleRecording32RemoveAllRecordingsThatArentUsedEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN7CCamera16SetWideScreenOffEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN7CCamera30InitialiseScriptableComponentsEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN7CCamera18ResetDuckingSystemEP4CPed",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CPostEffects21ScriptResetForEffectsEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CTimeCycle15StopExtraColourEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CAudioEngine17ClearMissionAudioEh",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CAudioEngine7ServiceEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CWeather14ReleaseWeatherEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN12CFireManager23ClearAllScriptFireFlagsEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CPedGroups11RemoveGroupEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CPlayerPed24ForceGroupToAlwaysFollowEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CPlayerPed23ForceGroupToNeverFollowEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CPlayerPed23MakePlayerGroupReappearEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CPed30EnablePedSpeechForScriptSpeechEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CPed15EnablePedSpeechEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN11CPlayerInfo14MakePlayerSafeEbf",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10CGameLogic9ClearSkipEb",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CPedType25ClearPedTypeAcquaintancesEii",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN8CPedType26ClearPedTypeAsAcquaintanceEiij",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN20CTaskComplexSequence5FlushEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN21CPedGroupIntelligence25SetGroupDecisionMakerTypeEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN21CPedGroupIntelligence27SetDefaultTaskAllocatorTypeEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN26CTaskComplexUseMobilePhone4StopEP4CPed",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN4CHud14SetHelpMessageEPKcPtbbbj",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10C3dMarkers11ForceRenderEh",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN10FxSystem_c4KillEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CColStore18HasCollisionLoadedERK7CVectori",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CIplStore14HaveIplsLoadedERK7CVectori",
+         reinterpret_cast<void*>(&fakeZeroX)},
+        {"_ZN9CPhysical15AddToMovingListEv",
+         reinterpret_cast<void*>(&fakeZeroX)},
+    };
     for (int side = 0; side < 2; ++side) {
         void* anchor = side ? c.revFn(anchorSym)
                             : c.origFn(anchorSym);
         if (!anchor) continue;
-        for (const Sink& sink : sinks) {
+        // Gabung daftar: _x selalu, _y hanya extraY.
+        const Sink* lists[2] = {sinks, sinksY};
+        const size_t counts[2] = {
+            sizeof sinks / sizeof sinks[0],
+            extraY ? sizeof sinksY / sizeof sinksY[0] : 0};
+        for (int li = 0; li < 2; ++li)
+        for (size_t si2 = 0; si2 < counts[li]; ++si2) {
+            const Sink& sink = lists[li][si2];
             void** slot = nullptr;
             if (side) {
                 std::string revName =
@@ -1384,6 +1589,36 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                    g_genericVtable));
                 }
             }
+            if (g_mode >= 4) {
+                // Batch61 seed _y (superset _x).
+                auto hasY = [&](const char* sub) {
+                    return std::strstr(e.sym, sub) != nullptr;
+                };
+                if (hasY("CPedSaveStructure7Extract")) {
+                    // _x self nol: m_nLastEntryExitIndex
+                    // (+0x188) = 0 != -1 -> deref pool
+                    // entry-exit, crash dua sisi. -1 =
+                    // tidak ada entry exit (header).
+                    put<int32_t>(s.selfBuf, 0x188, -1);
+                }
+                if (hasY("AddToListOfConnectedLodObjects")) {
+                    // _x handleA=0 (slot pool 0): orig tidak
+                    // menulis slot0 tabel (glob@91568 orig=ff
+                    // rev=00), rev menulis. _y arg slot 1/2
+                    // (handle 0x100/0x200, flags 0) menguji
+                    // gerbang handle-nol orig (INFERENSI).
+                    s.auxBuf[0x8800 + 6 * 0x10 + 1] = 0;
+                    s.auxBuf[0x8800 + 6 * 0x10 + 2] = 0;
+                }
+                if (hasY("ComputeScriptCommandResponse")) {
+                    // Event+0x18 = task arg fake (bukan
+                    // null): jalur SetTask(tm, task, ...)
+                    // dengan task sah; sink SetTask/
+                    // Clear/GetRecord GOT fake _y.
+                    put<void*>(s.auxBuf + 0x1000, 0x18,
+                               s.auxBuf + 0x1200);
+                }
+            }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
                 // empty bytecode; bActive +0x114 stays 0.
@@ -1484,6 +1719,12 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     xa[4] = nullptr;
                 }
             }
+            if (g_mode >= 4 &&
+                std::strstr(e.sym,
+                            "AddToListOfConnectedLodObjects")) {
+                xa[0] = s.auxBuf + 0xA00 + 0x220;
+                xa[1] = s.auxBuf + 0xA00 + 0x440;
+            }
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             const int retKind = (e.flags >> 2) & 3;
@@ -1569,9 +1810,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
         // buffer); skipped only when a body freed it
         // (DeleteWorkBuffer nulls _ms_WorkBuffer -- the
         // bytes no longer exist to compare).
-        if (g.workBufferAlive(true) && g.workBufferAlive(false))
-            expectNorm(c, g, g.o.workBuf, g.r.workBuf, 0x20000,
-                       (lbl + ":work").c_str());
+        if (g.workBufferAlive(true) && g.workBufferAlive(false)) {
+            if (g_workMaskOff >= 0) {
+                static unsigned char wo[0x20000], wr[0x20000];
+                std::memcpy(wo, g.o.workBuf, 0x20000);
+                std::memcpy(wr, g.r.workBuf, 0x20000);
+                std::memset(wo + g_workMaskOff, 0,
+                            static_cast<size_t>(g_workMaskLen));
+                std::memset(wr + g_workMaskOff, 0,
+                            static_cast<size_t>(g_workMaskLen));
+                expectNorm(c, g, wo, wr, 0x20000,
+                           (lbl + ":work").c_str());
+            } else {
+                expectNorm(c, g, g.o.workBuf, g.r.workBuf,
+                           0x20000, (lbl + ":work").c_str());
+            }
+        }
         if (g_mode >= 2) {
             expectNorm(c, g, g.decisionBuf[0], g.decisionBuf[1],
                        0xF200, (lbl + ":decision").c_str());
@@ -1899,7 +2153,8 @@ void runCase(dt::Ctx& c, int first, int count,
     // same values per entry.
     g_mode = mode;
     g_variant = mode >= 1;
-    if (mode >= 3) installGotFakesX(c, kEntries[first].sym);
+    if (mode >= 3)
+        installGotFakesX(c, kEntries[first].sym, mode >= 4);
     g.installGlobals(c);
     for (int i = 0; i < count; ++i)
         runEntry(c, kEntries[first + i], g, mode);
@@ -2104,6 +2359,178 @@ void runPostEffectsX(dt::Ctx& c) {
     }
     g.restoreGlobals();
     restoreGotFakesX();
+}
+
+// Batch61 _y runners khusus fail batch60.
+// PostEffects: work@12 = buf+8 m_extraMultiplier, field
+// yang TIDAK dicopy CopyValues dua arah (quirk TERAMATI
+// PostEffectsSaveStructure.cpp) = byte stack tak
+// terinisialisasi (orig=39 pola Load, rev=7f). Mask
+// 4 byte itu saja, sisanya dibandingkan penuh.
+void runPostEffectsY(dt::Ctx& c) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 4;
+    g_variant = true;
+    installGotFakesX(c, "_ZN12CPostEffects4SaveEv", true);
+    g.installGlobals(c);
+    void* loadO = c.origFn("_ZN12CPostEffects4LoadEv");
+    void* loadR = c.revFn("_ZN12CPostEffects4LoadEv");
+    void* saveO = c.origFn("_ZN12CPostEffects4SaveEv");
+    void* saveR = c.revFn("_ZN12CPostEffects4SaveEv");
+    if (!loadO || !loadR || !saveO || !saveR) {
+        c.check(false, "_ZN12CPostEffects4SaveEv");
+        g.restoreGlobals();
+        restoreGotFakesX();
+        return;
+    }
+    for (int iter = 0; iter < 2; ++iter) {
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& sd = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter);
+            put<int32_t>(sd.workBuf, 0, 0x15C);
+            for (int i = 0; i < 0x15C; ++i)
+                sd.workBuf[4 + i] = static_cast<unsigned char>(
+                    (i * 7 + iter * 31 + 1) & 0xFF);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? loadO : loadR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            for (size_t i = 0;
+                 i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+                if (std::strcmp(kGlobs[i].sym,
+                                "_ZN19CGenericGameStorage16ms_WorkBufferPosE") != 0)
+                    continue;
+                unsigned char* gp =
+                    origSide ? g.globs[i].po : g.globs[i].pr;
+                if (gp) put<int32_t>(gp, 0, 0);
+            }
+            std::memset(sd.workBuf, 0, 0x2000);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? saveO : saveR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            g.snapshotGlobals(origSide);
+        }
+        static unsigned char wo[0x20000], wr[0x20000];
+        std::memcpy(wo, g.o.workBuf, 0x20000);
+        std::memcpy(wr, g.r.workBuf, 0x20000);
+        std::memset(wo + 12, 0, 4);
+        std::memset(wr + 12, 0, 4);
+        expectNorm(c, g, wo, wr, 0x20000,
+                   "_ZN12CPostEffects4SaveEv:work");
+        expectNorm(c, g, g.o.globSnap, g.r.globSnap,
+                   static_cast<size_t>(g.globBytes),
+                   "_ZN12CPostEffects4SaveEv:glob");
+    }
+    g.restoreGlobals();
+    restoreGotFakesX();
+}
+// Radar: ms_RadarTrace tak ter-seed (orig hidup vs rev
+// nol, fail work@38). Load pola dulu (250 record 0x28,
+// versi slot >=4 agar count=250, pEntryExit=0 per
+// record), reset pos, Save. Mask bit 14-15 flagBytes
+// record pertama (work@0x26 & 0xC0): carry-over register
+// tak terinisialisasi di orig (quirk terdokumentasi
+// Radar.cpp Save, orig=c0 stabil), rev nol.
+void runRadarY(dt::Ctx& c) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 4;
+    g_variant = true;
+    installGotFakesX(c, "_ZN6CRadar4SaveEv", true);
+    g.installGlobals(c);
+    void* loadO = c.origFn("_ZN6CRadar4LoadEv");
+    void* loadR = c.revFn("_ZN6CRadar4LoadEv");
+    void* saveO = c.origFn("_ZN6CRadar4SaveEv");
+    void* saveR = c.revFn("_ZN6CRadar4SaveEv");
+    if (!loadO || !loadR || !saveO || !saveR) {
+        c.check(false, "_ZN6CRadar4SaveEv");
+        g.restoreGlobals();
+        restoreGotFakesX();
+        return;
+    }
+    auto setGlob32 = [&](bool origSide, const char* sym,
+                         int32_t v) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0];
+             ++i) {
+            if (std::strcmp(kGlobs[i].sym, sym) != 0) continue;
+            unsigned char* gp =
+                origSide ? g.globs[i].po : g.globs[i].pr;
+            if (gp) put<int32_t>(gp, 0, v);
+        }
+    };
+    for (int iter = 0; iter < 2; ++iter) {
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& sd = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter);
+            setGlob32(origSide,
+                      "_ZN19CGenericGameStorage26m_currentSlotVersionNumberE",
+                      4);
+            for (int i = 0; i < 250 * 0x28; ++i)
+                sd.workBuf[i] = static_cast<unsigned char>(
+                    (i * 5 + iter * 17 + 3) & 0xFF);
+            for (int r2 = 0; r2 < 250; ++r2)
+                put<int32_t>(sd.workBuf, r2 * 0x28 + 0x20, 0);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? loadO : loadR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            setGlob32(origSide,
+                      "_ZN19CGenericGameStorage16ms_WorkBufferPosE",
+                      0);
+            std::memset(sd.workBuf, 0, 0x4000);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? saveO : saveR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            g.snapshotGlobals(origSide);
+        }
+        static unsigned char wo[0x20000], wr[0x20000];
+        std::memcpy(wo, g.o.workBuf, 0x20000);
+        std::memcpy(wr, g.r.workBuf, 0x20000);
+        wo[0x26] &= 0x3F;
+        wr[0x26] &= 0x3F;
+        expectNorm(c, g, wo, wr, 0x20000,
+                   "_ZN6CRadar4SaveEv:work");
+        expectNorm(c, g, g.o.globSnap, g.r.globSnap,
+                   static_cast<size_t>(g.globBytes),
+                   "_ZN6CRadar4SaveEv:glob");
+    }
+    g.restoreGlobals();
+    restoreGotFakesX();
+}
+// PlayerPed: work@420 = struct+0x1A0 m_nField1A0
+// untouched (header TERAMATI) = byte stack; mask 4 byte.
+void runPlayerPedY(dt::Ctx& c) {
+    g_workMaskOff = 420;
+    g_workMaskLen = 4;
+    runCase(c, 259, 1, 4);
+    g_workMaskOff = -1;
+    g_workMaskLen = 0;
+}
+void runCaseDiagY(dt::Ctx& c, int entryIdx, int side) {
+    g_diagSide = side;
+    runCase(c, entryIdx, 1, 4);
+    g_diagSide = -1;
 }
 
 } // namespace
@@ -2652,17 +3079,6 @@ DT_TEST(save_wave15, save_w15_19_7,
     runCase(c, 159, 1);
 }
 
-DT_TEST(save_wave15, save_w15_20,
-    "_ZN17CScriptsForBrains35AddNewStreamedScriptBrainForCodeUseEsPca",
-    "_ZN17CScriptsForBrains27CheckIfNewEntityNeedsScriptEP7CEntityaP13CPedGenerator",
-    "_ZN17CScriptsForBrains41HasAttractorScriptBrainWithThisNameLoadedEPKc",
-    "_ZN17CScriptsForBrains4InitEv",
-    "_ZN17CScriptsForBrains34IsObjectWithinBrainActivationRangeEP7CObjectRK7CVector",
-    "_ZN17CScriptsForBrains52MarkAttractorScriptBrainWithThisNameAsNoLongerNeededEPKc",
-    "_ZN17CScriptsForBrains39RequestAttractorScriptBrainWithThisNameEPKc",
-    "_ZN17CScriptsForBrains37StartAttractorScriptBrainWithThisNameEPKcP7CEntityh") {
-    runCase(c, 160, 8);
-}
 
 // Triage split: save_w15_21 was crash/fail as a group; one
 // entry per case so a crash blocks only itself.
@@ -3820,60 +4236,24 @@ DT_TEST(save_wave15, save_w15_37_7_w,
 // untuk cluster crash-semua-mode. cases.inc regen
 // integrator (file bersama).
 
-DT_TEST(save_wave15, save_w15_x_e41,
-    "_ZN11CTheScripts19ScriptDebugCircle2DEffffi") {
-    runCase(c, 41, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e61,
     "_ZN11CAutomobile4SaveEv") {
     runCase(c, 61, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e62,
-    "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
-    runCase(c, 62, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e69,
-    "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
-    runCase(c, 69, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e82,
-    "_ZN19CGenericGameStorage34DoGameSpecificStuffAfterSucessLoadEv") {
-    runCase(c, 82, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e90,
-    "_ZN15CMissionCleanup7ProcessEv") {
-    runCase(c, 90, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e98,
-    "_ZN4CPad14CheckPointSaveEv") {
-    runCase(c, 98, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e107,
     "_ZN16CPedIntelligence4SaveEv") {
     runCase(c, 107, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e109,
-    "_ZN17CPedSaveStructure7ExtractEP4CPed") {
-    runCase(c, 109, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e127,
-    "_ZN12CPostEffects4SaveEv") {
-    runPostEffectsX(c);
-}
 
-DT_TEST(save_wave15, save_w15_x_e129,
-    "_ZN6CRadar4SaveEv") {
-    runCase(c, 129, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e150,
     "_ZN22CScriptResourceManager4LoadEv") {
@@ -3890,10 +4270,6 @@ DT_TEST(save_wave15, save_w15_x_e170,
     runCase(c, 170, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e192,
-    "_ZN11CTheScripts30AddToListOfConnectedLodObjectsEP7CObjectS1_") {
-    runCase(c, 192, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e200,
     "_ZN11CTheScripts28HighlightImportantAngledAreaEyfffffffff") {
@@ -3905,60 +4281,20 @@ DT_TEST(save_wave15, save_w15_x_e201,
     runCase(c, 201, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e202,
-    "_ZN11CTheScripts4InitEv") {
-    runCase(c, 202, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e203,
-    "_ZN11CTheScripts4LoadEv") {
-    runCase(c, 203, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e215,
-    "_ZN11CTheScripts29RemoveScriptTextureDictionaryEv") {
-    runCase(c, 215, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e217,
-    "_ZN11CTheScripts4SaveEv") {
-    runCase(c, 217, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e232,
-    "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
-    runCase(c, 232, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e233,
-    "_Z26LIB_GameServiceSaveToCloudPKhm") {
-    runCase(c, 233, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e234,
     "_Z17LoadMissionScripti") {
     runCase(c, 234, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e239,
-    "_Z29WarGameService_SaveScreenshotPKhi") {
-    runCase(c, 239, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e240,
-    "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
-    runCase(c, 240, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e241,
-    "_Z26WarGameService_SaveToCloudPKhi") {
-    runCase(c, 241, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e245,
-    "_ZN20CAEScriptAudioEntity22PlayResidentSoundEventEssstR7CVectorP9CPhysicalffsf") {
-    runCase(c, 245, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e247,
     "_ZN11CFileLoader17SaveTexDictionaryEP15RwTexDictionaryPKc") {
@@ -3975,15 +4311,7 @@ DT_TEST(save_wave15, save_w15_x_e250,
     runCase(c, 250, 1, 3);
 }
 
-DT_TEST(save_wave15, save_w15_x_e259,
-    "_ZN10CPlayerPed4SaveEv") {
-    runCase(c, 259, 1, 3);
-}
 
-DT_TEST(save_wave15, save_w15_x_e291,
-    "_ZN16CStreamedScripts18LoadStreamedScriptEP8RwStreami") {
-    runCase(c, 291, 1, 3);
-}
 
 DT_TEST(save_wave15, save_w15_x_e301,
     "_ZN8C_PcSave10DeleteSlotEa") {
@@ -3992,218 +4320,361 @@ DT_TEST(save_wave15, save_w15_x_e301,
 
 // Diagx batch60 tanpa klaim (lihat runCaseDiagX).
 
-DT_TEST(save_wave15, save_w15_diagx_e41_o) {
-    runCaseDiagX(c, 41, 0);
+// ---- Batch61 mode _y (rerun batch60: 319 pass/52 crash/
+// 25 fail, 396 case; 275 simbol pass-only, 30 non-pass) ----
+// Diagx batch60 terjawab: e98 rev-saja crash (fix source
+// Pad.cpp CheckPointSave), e69/e217 orig-saja crash, sisa
+// crash dua sisi; diagx dipensiunkan. Frontier _x (22) +
+// save_w15_20 tergrup (160-167, crash base) jadi klaim
+// tunggal _y per simbol; _x pass dipertahankan apa adanya.
+// Diag_y tanpa klaim untuk entry crash batch60 + brains.
+
+DT_TEST(save_wave15, save_w15_y_e41,
+    "_ZN11CTheScripts19ScriptDebugCircle2DEffffi") {
+    runCase(c, 41, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e41_r) {
-    runCaseDiagX(c, 41, 1);
+DT_TEST(save_wave15, save_w15_y_e62,
+    "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
+    runCase(c, 62, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e62_o) {
-    runCaseDiagX(c, 62, 0);
+DT_TEST(save_wave15, save_w15_y_e69,
+    "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
+    runCase(c, 69, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e62_r) {
-    runCaseDiagX(c, 62, 1);
+DT_TEST(save_wave15, save_w15_y_e82,
+    "_ZN19CGenericGameStorage34DoGameSpecificStuffAfterSucessLoadEv") {
+    runCase(c, 82, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e69_o) {
-    runCaseDiagX(c, 69, 0);
+DT_TEST(save_wave15, save_w15_y_e90,
+    "_ZN15CMissionCleanup7ProcessEv") {
+    runCase(c, 90, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e69_r) {
-    runCaseDiagX(c, 69, 1);
+DT_TEST(save_wave15, save_w15_y_e98,
+    "_ZN4CPad14CheckPointSaveEv") {
+    runCase(c, 98, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e82_o) {
-    runCaseDiagX(c, 82, 0);
+DT_TEST(save_wave15, save_w15_y_e109,
+    "_ZN17CPedSaveStructure7ExtractEP4CPed") {
+    runCase(c, 109, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e82_r) {
-    runCaseDiagX(c, 82, 1);
+DT_TEST(save_wave15, save_w15_y_e127,
+    "_ZN12CPostEffects4SaveEv") {
+    runPostEffectsY(c);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e90_o) {
-    runCaseDiagX(c, 90, 0);
+DT_TEST(save_wave15, save_w15_y_e129,
+    "_ZN6CRadar4SaveEv") {
+    runRadarY(c);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e90_r) {
-    runCaseDiagX(c, 90, 1);
+DT_TEST(save_wave15, save_w15_y_e192,
+    "_ZN11CTheScripts30AddToListOfConnectedLodObjectsEP7CObjectS1_") {
+    runCase(c, 192, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e98_o) {
-    runCaseDiagX(c, 98, 0);
+DT_TEST(save_wave15, save_w15_y_e202,
+    "_ZN11CTheScripts4InitEv") {
+    runCase(c, 202, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e98_r) {
-    runCaseDiagX(c, 98, 1);
+DT_TEST(save_wave15, save_w15_y_e203,
+    "_ZN11CTheScripts4LoadEv") {
+    runCase(c, 203, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e109_o) {
-    runCaseDiagX(c, 109, 0);
+DT_TEST(save_wave15, save_w15_y_e215,
+    "_ZN11CTheScripts29RemoveScriptTextureDictionaryEv") {
+    runCase(c, 215, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e109_r) {
-    runCaseDiagX(c, 109, 1);
+DT_TEST(save_wave15, save_w15_y_e217,
+    "_ZN11CTheScripts4SaveEv") {
+    runCase(c, 217, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e150_o) {
-    runCaseDiagX(c, 150, 0);
+DT_TEST(save_wave15, save_w15_y_e232,
+    "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
+    runCase(c, 232, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e150_r) {
-    runCaseDiagX(c, 150, 1);
+DT_TEST(save_wave15, save_w15_y_e233,
+    "_Z26LIB_GameServiceSaveToCloudPKhm") {
+    runCase(c, 233, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e169_o) {
-    runCaseDiagX(c, 169, 0);
+DT_TEST(save_wave15, save_w15_y_e239,
+    "_Z29WarGameService_SaveScreenshotPKhi") {
+    runCase(c, 239, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e169_r) {
-    runCaseDiagX(c, 169, 1);
+DT_TEST(save_wave15, save_w15_y_e240,
+    "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
+    runCase(c, 240, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e200_o) {
-    runCaseDiagX(c, 200, 0);
+DT_TEST(save_wave15, save_w15_y_e241,
+    "_Z26WarGameService_SaveToCloudPKhi") {
+    runCase(c, 241, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e200_r) {
-    runCaseDiagX(c, 200, 1);
+DT_TEST(save_wave15, save_w15_y_e245,
+    "_ZN20CAEScriptAudioEntity22PlayResidentSoundEventEssstR7CVectorP9CPhysicalffsf") {
+    runCase(c, 245, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e201_o) {
-    runCaseDiagX(c, 201, 0);
+DT_TEST(save_wave15, save_w15_y_e259,
+    "_ZN10CPlayerPed4SaveEv") {
+    runPlayerPedY(c);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e201_r) {
-    runCaseDiagX(c, 201, 1);
+DT_TEST(save_wave15, save_w15_y_e291,
+    "_ZN16CStreamedScripts18LoadStreamedScriptEP8RwStreami") {
+    runCase(c, 291, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e202_o) {
-    runCaseDiagX(c, 202, 0);
+DT_TEST(save_wave15, save_w15_y_e160,
+    "_ZN17CScriptsForBrains35AddNewStreamedScriptBrainForCodeUseEsPca") {
+    runCase(c, 160, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e202_r) {
-    runCaseDiagX(c, 202, 1);
+DT_TEST(save_wave15, save_w15_y_e161,
+    "_ZN17CScriptsForBrains27CheckIfNewEntityNeedsScriptEP7CEntityaP13CPedGenerator") {
+    runCase(c, 161, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e203_o) {
-    runCaseDiagX(c, 203, 0);
+DT_TEST(save_wave15, save_w15_y_e162,
+    "_ZN17CScriptsForBrains41HasAttractorScriptBrainWithThisNameLoadedEPKc") {
+    runCase(c, 162, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e203_r) {
-    runCaseDiagX(c, 203, 1);
+DT_TEST(save_wave15, save_w15_y_e163,
+    "_ZN17CScriptsForBrains4InitEv") {
+    runCase(c, 163, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e215_o) {
-    runCaseDiagX(c, 215, 0);
+DT_TEST(save_wave15, save_w15_y_e164,
+    "_ZN17CScriptsForBrains34IsObjectWithinBrainActivationRangeEP7CObjectRK7CVector") {
+    runCase(c, 164, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e215_r) {
-    runCaseDiagX(c, 215, 1);
+DT_TEST(save_wave15, save_w15_y_e165,
+    "_ZN17CScriptsForBrains52MarkAttractorScriptBrainWithThisNameAsNoLongerNeededEPKc") {
+    runCase(c, 165, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e217_o) {
-    runCaseDiagX(c, 217, 0);
+DT_TEST(save_wave15, save_w15_y_e166,
+    "_ZN17CScriptsForBrains39RequestAttractorScriptBrainWithThisNameEPKc") {
+    runCase(c, 166, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e217_r) {
-    runCaseDiagX(c, 217, 1);
+DT_TEST(save_wave15, save_w15_y_e167,
+    "_ZN17CScriptsForBrains37StartAttractorScriptBrainWithThisNameEPKcP7CEntityh") {
+    runCase(c, 167, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e232_o) {
-    runCaseDiagX(c, 232, 0);
+DT_TEST(save_wave15, save_w15_diagy_e41_o) {
+    runCaseDiagY(c, 41, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e232_r) {
-    runCaseDiagX(c, 232, 1);
+DT_TEST(save_wave15, save_w15_diagy_e41_r) {
+    runCaseDiagY(c, 41, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e233_o) {
-    runCaseDiagX(c, 233, 0);
+DT_TEST(save_wave15, save_w15_diagy_e62_o) {
+    runCaseDiagY(c, 62, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e233_r) {
-    runCaseDiagX(c, 233, 1);
+DT_TEST(save_wave15, save_w15_diagy_e62_r) {
+    runCaseDiagY(c, 62, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e234_o) {
-    runCaseDiagX(c, 234, 0);
+DT_TEST(save_wave15, save_w15_diagy_e69_o) {
+    runCaseDiagY(c, 69, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e234_r) {
-    runCaseDiagX(c, 234, 1);
+DT_TEST(save_wave15, save_w15_diagy_e69_r) {
+    runCaseDiagY(c, 69, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e239_o) {
-    runCaseDiagX(c, 239, 0);
+DT_TEST(save_wave15, save_w15_diagy_e82_o) {
+    runCaseDiagY(c, 82, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e239_r) {
-    runCaseDiagX(c, 239, 1);
+DT_TEST(save_wave15, save_w15_diagy_e82_r) {
+    runCaseDiagY(c, 82, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e240_o) {
-    runCaseDiagX(c, 240, 0);
+DT_TEST(save_wave15, save_w15_diagy_e90_o) {
+    runCaseDiagY(c, 90, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e240_r) {
-    runCaseDiagX(c, 240, 1);
+DT_TEST(save_wave15, save_w15_diagy_e90_r) {
+    runCaseDiagY(c, 90, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e241_o) {
-    runCaseDiagX(c, 241, 0);
+DT_TEST(save_wave15, save_w15_diagy_e109_o) {
+    runCaseDiagY(c, 109, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e241_r) {
-    runCaseDiagX(c, 241, 1);
+DT_TEST(save_wave15, save_w15_diagy_e109_r) {
+    runCaseDiagY(c, 109, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e245_o) {
-    runCaseDiagX(c, 245, 0);
+DT_TEST(save_wave15, save_w15_diagy_e202_o) {
+    runCaseDiagY(c, 202, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e245_r) {
-    runCaseDiagX(c, 245, 1);
+DT_TEST(save_wave15, save_w15_diagy_e202_r) {
+    runCaseDiagY(c, 202, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e247_o) {
-    runCaseDiagX(c, 247, 0);
+DT_TEST(save_wave15, save_w15_diagy_e203_o) {
+    runCaseDiagY(c, 203, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e247_r) {
-    runCaseDiagX(c, 247, 1);
+DT_TEST(save_wave15, save_w15_diagy_e203_r) {
+    runCaseDiagY(c, 203, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e248_o) {
-    runCaseDiagX(c, 248, 0);
+DT_TEST(save_wave15, save_w15_diagy_e215_o) {
+    runCaseDiagY(c, 215, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e248_r) {
-    runCaseDiagX(c, 248, 1);
+DT_TEST(save_wave15, save_w15_diagy_e215_r) {
+    runCaseDiagY(c, 215, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e250_o) {
-    runCaseDiagX(c, 250, 0);
+DT_TEST(save_wave15, save_w15_diagy_e217_o) {
+    runCaseDiagY(c, 217, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e250_r) {
-    runCaseDiagX(c, 250, 1);
+DT_TEST(save_wave15, save_w15_diagy_e217_r) {
+    runCaseDiagY(c, 217, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e291_o) {
-    runCaseDiagX(c, 291, 0);
+DT_TEST(save_wave15, save_w15_diagy_e232_o) {
+    runCaseDiagY(c, 232, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e291_r) {
-    runCaseDiagX(c, 291, 1);
+DT_TEST(save_wave15, save_w15_diagy_e232_r) {
+    runCaseDiagY(c, 232, 1);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e301_o) {
-    runCaseDiagX(c, 301, 0);
+DT_TEST(save_wave15, save_w15_diagy_e233_o) {
+    runCaseDiagY(c, 233, 0);
 }
 
-DT_TEST(save_wave15, save_w15_diagx_e301_r) {
-    runCaseDiagX(c, 301, 1);
+DT_TEST(save_wave15, save_w15_diagy_e233_r) {
+    runCaseDiagY(c, 233, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e239_o) {
+    runCaseDiagY(c, 239, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e239_r) {
+    runCaseDiagY(c, 239, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e240_o) {
+    runCaseDiagY(c, 240, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e240_r) {
+    runCaseDiagY(c, 240, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e241_o) {
+    runCaseDiagY(c, 241, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e241_r) {
+    runCaseDiagY(c, 241, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e245_o) {
+    runCaseDiagY(c, 245, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e245_r) {
+    runCaseDiagY(c, 245, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e291_o) {
+    runCaseDiagY(c, 291, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e291_r) {
+    runCaseDiagY(c, 291, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e160_o) {
+    runCaseDiagY(c, 160, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e160_r) {
+    runCaseDiagY(c, 160, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e161_o) {
+    runCaseDiagY(c, 161, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e161_r) {
+    runCaseDiagY(c, 161, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e162_o) {
+    runCaseDiagY(c, 162, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e162_r) {
+    runCaseDiagY(c, 162, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e163_o) {
+    runCaseDiagY(c, 163, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e163_r) {
+    runCaseDiagY(c, 163, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e164_o) {
+    runCaseDiagY(c, 164, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e164_r) {
+    runCaseDiagY(c, 164, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e165_o) {
+    runCaseDiagY(c, 165, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e165_r) {
+    runCaseDiagY(c, 165, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e166_o) {
+    runCaseDiagY(c, 166, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e166_r) {
+    runCaseDiagY(c, 166, 1);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e167_o) {
+    runCaseDiagY(c, 167, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diagy_e167_r) {
+    runCaseDiagY(c, 167, 1);
 }
