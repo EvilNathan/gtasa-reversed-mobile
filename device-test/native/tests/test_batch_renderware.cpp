@@ -2182,8 +2182,13 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_mutMode = 0;
         g_mutated = false;
         g_mutFn = nullptr;
-        seedAll(side);
-        runGuarded(what, [&] { fn(side); });
+        // Batch66: seedAll ikut di dalam guard; crash ES2
+        // batch65 tetap agregat walau script ter-guard,
+        // jadi seed/setup-adjacent harus terdiag juga.
+        runGuarded(what, [&] {
+            seedAll(side);
+            fn(side);
+        });
         logs[side] = g_out;
     }
     if (logs[0] != logs[1]) {
@@ -3525,6 +3530,24 @@ void runTextureDb(dt::Ctx& c) {
                });
                out("call DeleteTextures ret=" + num(ret) + " " +
                    snap());
+               // Batch66 diag: batch65 rev meng-annihilate
+               // F10 dua kali (queue 3->0) sedang orig
+               // selesai ret=2048 queue=1; akar BELUM
+               // TERBUKTI. State queue/entry eksplisit agar
+               // rerun menamai entry yang tersisa.
+               {
+                   std::string st = "state DeleteTextures queue=" +
+                       num(fAt<uint32_t>(side, 1, 0xDC));
+                   for (int i = 0; i < 3; ++i) {
+                       void* inst = nullptr;
+                       std::memcpy(&inst,
+                                   fab(side, 2) + 31 * i + 0x17,
+                                   8);
+                       st += " entry" + num(i) + "=" +
+                             ptrTag(inst);
+                   }
+                   out(st + " " + snap());
+               }
                dumpState();
            });
     script(c,
@@ -4077,7 +4100,9 @@ void runP2Core(dt::Ctx& c) {
             "call PipelineOpen heapfail ret=0",
             "RxHeapDestroy[sink](p=F10+0x0,",
             "_rxHeapReset[sink](p=F9+0x0,",
-            "NodeBodyCb[sink](node=F3+0x0,param=G4+0x0",
+            // param = &_rxExecCtxGlobal.param, offset
+            // 0x18 = 24 desimal di ptrTag.
+            "NodeBodyCb[sink](node=F3+0x0,param=G4+0x24",
             "_rxPacketDestroy[sink](p=F12+0x0,",
             "call PipelineExecute invalid ret=NULL"},
            {"asing"}, "brw p2core dasar", [&](int side) {
@@ -4136,7 +4161,8 @@ void runP2Core(dt::Ctx& c) {
                              reinterpret_cast<void*>(&rec_NodeBody));
                zeroFab(side, 9, 0x40);
                putVal<uint32_t>(side, 9, 0x28, 1);
-               g_pre.retInt[kNodeBody][0] = 1;
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kNodeBody][i] = 1;
                setMutate(kNodeBody, 1, 1, [&](int) {
                    putVal<uint32_t>(side, 1, 0x14, 3);
                    out("mutasi packetState=3 " + snap());
@@ -4159,7 +4185,11 @@ void runP2Core(dt::Ctx& c) {
                putVal<void*>(side, 4, 8,
                              reinterpret_cast<void*>(&rec_NodeBody));
                zeroFab(side, 9, 0x40);
-               g_pre.retInt[kNodeBody][0] = 0;
+               // Batch66: callIdx kumulatif, invalid adalah
+               // panggilan NodeBody kedua; preset semua
+               // indeks 0 agar ret=NULL (default 7 truthy).
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kNodeBody][i] = 0;
                invokeClaim(2, [&](void* fn) {
                    ret = reinterpret_cast<void* (*)(void*, void*,
                                                     int)>(
@@ -4380,7 +4410,12 @@ void runRQDraw(dt::Ctx& c) {
             "glDrawArrays[sink](mode=6,first=14,count=4,",
             "call DrawNonIndexed mode=6",
             "glDrawElements[sink](mode=5,count=9,type=5123,indices=F10+0x16",
-            "glVertexAttribPointer[sink](index=1,size=3,type=5126,norm=0,stride=32,ptr=F11+0x4,",
+            // Attrib1 seed: count=2, format=1 (GL_BYTE
+            // 5120), norm=1, offset=4. Want lama size=3/
+            // type=5126/norm=0 adalah jalur tri-strip
+            // fixup DrawIndexed (ptr=F11+0x0), bukan
+            // SetVertexDescription.
+            "glVertexAttribPointer[sink](index=1,size=2,type=5120,norm=1,stride=32,ptr=F11+0x4,",
             "glDrawElements[sink](mode=6,count=4,type=5123,indices=F10+0x25",
             "glEnableVertexAttribArray[sink](a=0,",
             "glVertexAttribPointer[sink](index=0,"},
@@ -4549,7 +4584,10 @@ void runRQShaderTexture(dt::Ctx& c) {
             put32(type);
             put32(type == 4 ? 0 : type == 5 ? 1 : type);
             align();
-            int bytes = type == 0 ? 8
+            // Batch66: type1 slot payload 8 byte
+            // (producer Apply numVals=2), bukan 16;
+            // orig FAULT desync di type2 batch65.
+            int bytes = type <= 1 ? 8
                         : type <= 3 ? 16
                                     : 64;
             putFloats(bytes / 4, type * 10.0f);

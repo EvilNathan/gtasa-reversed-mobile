@@ -1841,7 +1841,7 @@ DT_TEST(events, b65_ev_danger,
     if (!setup65(c, s, "_ZN13CEventHandler21ComputeDangerResponseEP6CEventP5CTaskS3_", kDanger, fns)) return;
     script65(c, fns,
              {"IsDriver(entB,ped)->0", "IsDriver(entB,ped)->1",
-              "CarDriveMissionCtor(arena0,entB,null,1,2,12.500000)",
+              "CarDriveMissionCtor(arena0,entB,null,1,2,40.000000)",
               "SmartFleeCtor(arena0,entA,1,100000.000000,4321,777,2.250000)",
               "state slot40=null", "state slot40=arena0",
               "state slot40=sentinel"},
@@ -1852,6 +1852,8 @@ DT_TEST(events, b65_ev_danger,
                  auto inVeh = [&]() {
                      put<uint32_t>(F.ped, 0x584, 1u << 8);
                      put<void*>(F.ped, 0x708, F.entB);
+                     // Diskriminator: orig mengabaikan field ini,
+                     // kecepatan ctor konstanta 40.0 (batch66).
                      put<float>(F.entB, 0xB4, 12.5f);
                  };
                  seed65(side); put<void*>(F.event, 0x18, nullptr);

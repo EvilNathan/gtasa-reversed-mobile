@@ -255,10 +255,28 @@
 // 375 - 4 + 6 = 377. Klaim _ac = domain terbatas per
 // simbol (proposals/batch65/platform.md); verified hanya
 // rerun A/B integrator.
+// Batch66 platform15 (HEAD cbe3621; batch65 rerun 317 pass /
+// 60 crash / 0 fail, 377 case): keenam _ac crash, pass utuh,
+// 10 simbol belum pernah pass. Akar TERAMATI dari badan
+// reversed: TransitionFinished state-2 dengan fading=0
+// masuk commonTail (rantai penuh), bukan return false --
+// lane _z/_aa/_ab/_ac salah seed; GetFading()=m_bFading
+// TheCamera+0x57, fading=1 return false sebelum commonTail.
+// Mode-9 `_ad` baru 3 case (seedMode9): TransitionFinished
+// fading=1 + CShopping::Init / CRoadBlocks::Init fixture
+// file sandbox (pola animation batch61: ms_dirName sandbox,
+// nama literal-backslash + slash; shopping.dat minimal
+// section prices/end, roadblox.dat NumRoadBlocks=0 + tabel
+// node nol). Tanpa _ad: 5 _ac lain + GiveRemote/TryCop.
+// Total case 377 + 3 = 380. Klaim _ad = domain terbatas
+// (proposals/batch66/platform.md); verified hanya rerun
+// A/B integrator.
 #include "../framework.h"
 
 #include <cstdlib>
 #include <initializer_list>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -359,7 +377,8 @@ bool g_variant = false;
 // tidak berubah). Batch64: mode 7 _ab (seedMode7, never-pass
 // saja; mode 0-6 tidak berubah selain fix OOB playerScratch
 // di bawah). Batch65: mode 8 _ac (seedMode8, never-pass
-// saja; mode 0-7 tidak berubah).
+// saja; mode 0-7 tidak berubah). Batch66: mode 9 _ad
+// (seedMode9, 3 simbol; mode 0-8 tidak berubah).
 int g_mode = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -1138,6 +1157,26 @@ const ZeroGlob kMode8Globs[] = {
     {"_ZN9CRenderer16m_loadingPriorityE", 1},
 };
 
+// Batch66 mode-9 globals: saved, zeroed, restored like
+// kMode8Globs but only in mode 9. CFileMgr dir names point
+// at the sandbox (seedMode9); Shopping/RoadBlocks statics
+// zeroed so Init writes are identical per side. Orig
+// by-address fallback for the dir names in seedMode9
+// (FileMgr.h 0xBC124C/0xBC11CC/0xBC11C8).
+const ZeroGlob kMode9Globs[] = {
+    {"_ZN8CFileMgr10ms_dirNameE", 128},
+    {"_ZN8CFileMgr14ms_rootDirNameE", 128},
+    {"_ZN8CFileMgr12fileDataAreaE", 4},
+    {"_ZN9CShopping12ms_numPricesE", 4},
+    {"_ZN9CShopping20ms_numPriceModifiersE", 4},
+    {"_ZN9CShopping18ms_numBuyableItemsE", 4},
+    {"_ZN11CRoadBlocks13NumRoadBlocksE", 4},
+    {"_ZN11CRoadBlocks14RoadBlockNodesE", 325 * 4},
+    {"_ZN11CRoadBlocks7InOrOutE", 325},
+    {"_ZN11CRoadBlocks17aScriptRoadBlocksE", 16 * 0x1C},
+    {"_ZN11CRoadBlocks26bGenerateDynamicRoadBlocksE", 1},
+};
+
 // Batch40 triage (platform15 rerun 277/451 pass; 308 unique
 // symbols, 263 pass in >=1 mode, 45 never pass). Targeted
 // seeding below applies ONLY to those 45 in variant modes, so
@@ -1281,6 +1320,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     SavedGlob savedMode6[sizeof kMode6Globs / sizeof kMode6Globs[0]] = {};
     SavedGlob savedMode7[sizeof kMode7Globs / sizeof kMode7Globs[0]] = {};
     SavedGlob savedMode8[sizeof kMode8Globs / sizeof kMode8Globs[0]] = {};
+    SavedGlob savedMode9[sizeof kMode9Globs / sizeof kMode9Globs[0]] = {};
     SavedGlob savedTarget[sizeof kTargetGlobs /
                           sizeof kTargetGlobs[0]] = {};
     const bool targeted = variant && isTargeted(e.sym);
@@ -1438,6 +1478,24 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 }
             }
         }
+        if (g_mode >= 9) {
+            for (size_t i = 0;
+                 i < sizeof kMode9Globs / sizeof kMode9Globs[0];
+                 ++i) {
+                SavedGlob& g = savedMode9[i];
+                g.n = kMode9Globs[i].n;
+                g.p[0] = c.orig<unsigned char*>(kMode9Globs[i].sym);
+                g.p[1] = c.rev<unsigned char*>(kMode9Globs[i].sym);
+                if (!g.p[0]) g.p[0] = g.p[1];
+                if (!g.p[1]) g.p[1] = g.p[0];
+                for (int side = 0; side < 2; ++side) {
+                    if (!g.p[side]) continue;
+                    g.saved[side] =
+                        static_cast<unsigned char*>(std::malloc(g.n));
+                    std::memcpy(g.saved[side], g.p[side], g.n);
+                }
+            }
+        }
         if (targeted) {
             for (size_t i = 0;
                  i < sizeof kTargetGlobs / sizeof kTargetGlobs[0];
@@ -1578,6 +1636,28 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                         origBase7 + kMode8OrigStats[i].addr,
                         kMode8OrigStats[i].n);
     }
+    // Batch66 mode-9 orig dir-name blocks (FileMgr.h):
+    // saved here, seeded in seedMode9 (side 0), restored
+    // after the entry.
+    static const OrigBlock8 kMode9OrigBlocks[] = {
+        {0xBC124C, 128}, // CFileMgr::ms_dirName
+        {0xBC11CC, 128}, // CFileMgr::ms_rootDirName
+        {0xBC11C8, 4},   // CFileMgr::fileDataArea
+    };
+    unsigned char* savedOrig9[sizeof kMode9OrigBlocks /
+                              sizeof kMode9OrigBlocks[0]] = {};
+    if (g_mode >= 9 && origBase7) {
+        for (size_t i = 0;
+             i < sizeof kMode9OrigBlocks /
+                     sizeof kMode9OrigBlocks[0];
+             ++i) {
+            savedOrig9[i] = static_cast<unsigned char*>(
+                std::malloc(kMode9OrigBlocks[i].n));
+            std::memcpy(savedOrig9[i],
+                        origBase7 + kMode9OrigBlocks[i].addr,
+                        kMode9OrigBlocks[i].n);
+        }
+    }
     auto seedVariantGlobals = [&](int side) {
         if (!variant) return;
         for (auto& g : savedGlobs)
@@ -1602,6 +1682,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (g_mode >= 8)
             for (auto& g : savedMode8)
+                if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        if (g_mode >= 9)
+            for (auto& g : savedMode9)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (targeted)
             for (auto& g : savedTarget)
@@ -1683,6 +1766,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              i < sizeof kMode8Globs / sizeof kMode8Globs[0]; ++i)
             if (std::strcmp(kMode8Globs[i].sym, sym) == 0)
                 return savedMode8[i].p[side];
+        for (size_t i = 0;
+             i < sizeof kMode9Globs / sizeof kMode9Globs[0]; ++i)
+            if (std::strcmp(kMode9Globs[i].sym, sym) == 0)
+                return savedMode9[i].p[side];
         for (size_t i = 0;
              i < sizeof kTargetGlobs / sizeof kTargetGlobs[0]; ++i)
             if (std::strcmp(kTargetGlobs[i].sym, sym) == 0)
@@ -3357,6 +3444,154 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             }
         }
     };
+
+    // Batch66 mode-9 seeding (_ad only; runs after
+    // seedMode8, so mode-8 lanes stay). Roots TERAMATI from
+    // the reversed bodies: TransitionFinished state 2 with
+    // fading=0 enters commonTail (full respawn/streaming
+    // chain), it does NOT return false -- every earlier
+    // lane seeded TheCamera+0x57=0. CCamera::GetFading()
+    // returns m_bFading (+0x57, Camera.h); fading=1 returns
+    // false before commonTail, exitEnterState stays 2.
+    // CShopping::Init -> LoadStats opens data\shopping.dat
+    // and dereferences the handle unchecked (FindSection ->
+    // LoadLine(0)); CRoadBlocks::Init reads NumRoadBlocks +
+    // the 325-node table from data\paths\roadblox.dat
+    // unchecked. Sandbox pattern from animation batch61:
+    // fabricated files in the first writable dir, literal-
+    // backslash + slash name variants, ms_dirName /
+    // ms_rootDirName pointed at the sandbox (glob + orig
+    // by-address), chdir into it (each case is a forked
+    // child, framework.h). shopping.dat is the minimal
+    // honest file: FindSection("prices") hits, then
+    // GetNextSection sees "end" and LoadStats ends with
+    // ms_numBuyableItems=0. roadblox.dat: NumRoadBlocks=0
+    // + zeroed 325-node table. BELUM TERBUKTI: whether
+    // OS_FileOpen resolves ms_dirName-relative names the
+    // same way on orig and rev in this harness.
+    auto seedMode9 = [&](int side, uint64_t* iargs,
+                         float* fargs) {
+        (void)iargs; (void)fargs;
+        if (g_mode < 9) return;
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        unsigned char* ped = g_glob.playerPed[side];
+        if (has("TransitionFinished")) {
+            // State 2 + fading: return false, no commonTail.
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager17ms_exitEnterStateE"))
+                put<int32_t>(pp, 0, 2);
+            if (side == 0)
+                if (unsigned char* pp = origStat7(0x982090))
+                    put<int32_t>(pp, 0, 2);
+            for (int s2 = 0; s2 < 2; ++s2)
+                if (g_glob.theCamera.ptr[s2])
+                    g_glob.theCamera.ptr[s2][0x57] = 1;
+            // Held entity null: intelligence task slots zero.
+            if (unsigned char* intel =
+                    get<unsigned char*>(ped, 0x538)) {
+                std::memset(intel, 0, 0x400);
+                put<void*>(intel, 0, ped);
+                put<void*>(intel, 0x60, ped);
+            }
+            put<void*>(ped, 0x708, nullptr);
+            ped[0x585] &= static_cast<unsigned char>(~0x01);
+        }
+        if (has("CShopping4Init") || has("CRoadBlocks4Init")) {
+            static char sandbox[512] = {};
+            static bool sandboxOk = false;
+            static bool sandboxTried = false;
+            if (!sandboxTried) {
+                sandboxTried = true;
+                static const char kShopping[] =
+                    "section prices\nend\n";
+                static unsigned char kRoad[4 + 325 * 4] = {};
+                const char* candidates[6] = {
+                    std::getenv("TMPDIR"),
+                    "/storage/emulated/0/Android/data/"
+                    "com.evilnathan.gtasareversed.test/files",
+                    "/data/user/0/com.evilnathan.gtasareversed."
+                    "test/files",
+                    "/data/data/com.evilnathan.gtasareversed."
+                    "test/files",
+                    "/data/local/tmp",
+                    ".",
+                };
+                auto writeFab = [](const char* dir,
+                                   const char* rel,
+                                   const void* data, size_t n) {
+                    char path[1024];
+                    std::snprintf(path, sizeof path, "%s/%s",
+                                  dir, rel);
+                    std::FILE* fh = std::fopen(path, "wb");
+                    if (!fh) return false;
+                    bool ok = n == 0 ||
+                        std::fwrite(data, 1, n, fh) == n;
+                    std::fclose(fh);
+                    return ok;
+                };
+                for (const char* cand : candidates) {
+                    if (!cand || !cand[0]) continue;
+                    char dir[512];
+                    std::snprintf(dir, sizeof dir, "%s/plat66",
+                                  cand);
+                    mkdir(dir, 0777);
+                    char sub[1024];
+                    std::snprintf(sub, sizeof sub, "%s/data",
+                                  dir);
+                    mkdir(sub, 0777);
+                    std::snprintf(sub, sizeof sub,
+                                  "%s/data/paths", dir);
+                    mkdir(sub, 0777);
+                    bool ok =
+                        writeFab(dir, "data\\shopping.dat",
+                                 kShopping,
+                                 sizeof kShopping - 1) &&
+                        writeFab(dir, "data/shopping.dat",
+                                 kShopping,
+                                 sizeof kShopping - 1) &&
+                        writeFab(dir, "data\\paths\\roadblox.dat",
+                                 kRoad, sizeof kRoad) &&
+                        writeFab(dir, "data/paths/roadblox.dat",
+                                 kRoad, sizeof kRoad);
+                    if (ok) {
+                        std::snprintf(sandbox, sizeof sandbox,
+                                      "%s", dir);
+                        sandboxOk = true;
+                        break;
+                    }
+                }
+            }
+            if (sandboxOk) {
+                chdir(sandbox);
+                char dirName[512];
+                std::snprintf(dirName, sizeof dirName, "%s/",
+                              sandbox);
+                for (const char* sym :
+                     {"_ZN8CFileMgr10ms_dirNameE",
+                      "_ZN8CFileMgr14ms_rootDirNameE"})
+                    if (unsigned char* pp = glob(sym))
+                        std::strcpy(
+                            reinterpret_cast<char*>(pp), dirName);
+                if (unsigned char* pp = glob(
+                        "_ZN8CFileMgr12fileDataAreaE"))
+                    put<int32_t>(pp, 0, 0);
+                if (side == 0) {
+                    for (unsigned addr : {0xBC124Cu, 0xBC11CCu})
+                        if (unsigned char* pp = origStat7(addr))
+                            std::strcpy(
+                                reinterpret_cast<char*>(pp),
+                                dirName);
+                    if (unsigned char* pp = origStat7(0xBC11C8))
+                        put<int32_t>(pp, 0, 0);
+                }
+            }
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -3443,6 +3678,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             seedMode6(side, iargs, fargs);
             seedMode7(side, iargs, fargs);
             seedMode8(side, iargs, fargs);
+            seedMode9(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -3561,6 +3797,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 std::free(g.saved[side]);
             }
         }
+        for (auto& g : savedMode9) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
         for (auto& g : savedMode8) {
             for (int side = 0; side < 2; ++side) {
                 if (g.p[side] && g.saved[side])
@@ -3653,6 +3896,17 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              ++i)
             std::memcpy(origBase7 + kMode8OrigStats[i].addr,
                         savedOrig8s[i], kMode8OrigStats[i].n);
+    }
+    if (g_mode >= 9 && origBase7) {
+        for (size_t i = 0;
+             i < sizeof kMode9OrigBlocks /
+                     sizeof kMode9OrigBlocks[0];
+             ++i) {
+            if (savedOrig9[i])
+                std::memcpy(origBase7 + kMode9OrigBlocks[i].addr,
+                            savedOrig9[i], kMode9OrigBlocks[i].n);
+            std::free(savedOrig9[i]);
+        }
     }
 }
 
@@ -5896,4 +6150,26 @@ DT_TEST(platform15, plat15_21_cgamelogic_3_ac,
 DT_TEST(platform15, plat15_21_cgamelogic_5_ac,
     "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
     runEntry(c, kEntries[173], 8);
+}
+
+// ---- Batch66 mode-9 _ad variants (never-pass) ----
+// seedMode9 on top of seedMode8; old non-pass variants stay
+// until an _ad pass is proven on device (then retire them).
+// TransitionFinished: state-2 + fading=1 early return (the
+// fading=0 lanes entered commonTail). Shopping/RoadBlocks
+// Init: sandbox file fixture (minimal shopping.dat /
+// roadblox.dat, ms_dirName pointed at the sandbox).
+DT_TEST(platform15, plat15_19_cgangwars_7_ad,
+    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
+    runEntry(c, kEntries[159], 9);
+}
+
+DT_TEST(platform15, plat15_10_cpickups_5_ad,
+    "_ZN9CShopping4InitEv") {
+    runEntry(c, kEntries[85], 9);
+}
+
+DT_TEST(platform15, plat15_23_croadblocks_3_ad,
+    "_ZN11CRoadBlocks4InitEv") {
+    runEntry(c, kEntries[187], 9);
 }

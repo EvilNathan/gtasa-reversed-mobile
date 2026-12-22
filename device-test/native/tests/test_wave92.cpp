@@ -968,14 +968,19 @@ DT_TEST(wave92, w92_ev_passive,
     Sides sides;
     Fns f;
     if (!setup(c, sides, f, kM_passive)) return;
+    // Badan orig batch66 (disasm 0x455A0C): vehicle/simplest
+    // null return; bInVehicle return sebelum IsGoToTask;
+    // moveState event 1 return; group ada -> moveState 6;
+    // NewTask 112. Model lama (guard simplest+0x10, group->4,
+    // NewTask 72) gugur oleh A/B batch65 @6.
     script(c,
            {"IsGoToTask(simplest)->0", "IsGoToTask(simplest)->1",
             "GetPedsGroup(ped)->null", "GetPedsGroup(ped)->group",
             "IsPedGoingForCarDoor(intel)->0",
-            "IsPedGoingForCarDoor(intel)->1", "NewTask(72)->arena0",
+            "IsPedGoingForCarDoor(intel)->1", "NewTask(112)->arena0",
             "WalkRoundCarCtor(arena0,2,(1.000000,2.000000,3.000000),"
             "entA,0,0)",
-            "WalkRoundCarCtor(arena0,4,(1.000000,2.000000,3.000000),"
+            "WalkRoundCarCtor(arena0,6,(1.000000,2.000000,3.000000),"
             "entA,1,0)",
             "WalkRoundCarCtor(arena0,5,(-1.500000,0.250000,4.000000),"
             "entA,1,0)",
@@ -986,7 +991,6 @@ DT_TEST(wave92, w92_ev_passive,
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.entA);
                    wr<int32_t>(F.event, 0x20, 2);
-                   wr<int32_t>(F.simplest, 0x10, 1);
                    wr<float>(F.simplest, 0x14, 1.0f);
                    wr<float>(F.simplest, 0x18, 2.0f);
                    wr<float>(F.simplest, 0x1C, 3.0f);
@@ -1003,21 +1007,24 @@ DT_TEST(wave92, w92_ev_passive,
                dumpState();
                resetState(side);
                seedOk();
+               wr<uint32_t>(F.ped, 0x584, 0x100u); // bInVehicle
+               f.resp[4][side](F.handler, F.event, nullptr,
+                               F.simplest);
+               dumpState();
+               resetState(side);
+               seedOk();
                g_pre.isGoTo = 0;
                f.resp[4][side](F.handler, F.event, nullptr,
                                F.simplest);
                dumpState();
                resetState(side);
                seedOk();
-               wr<int32_t>(F.simplest, 0x10, 0);
-               wr<uint32_t>(F.ped, 0x584, 0u);
+               wr<int32_t>(F.event, 0x20, 1); // moveState 1
                f.resp[4][side](F.handler, F.event, nullptr,
                                F.simplest);
                dumpState();
                resetState(side);
                seedOk();
-               wr<int32_t>(F.simplest, 0x10, 0);
-               wr<uint32_t>(F.ped, 0x584, 0x100u);
                g_pre.group = 0;
                g_pre.goingDoor = 0;
                f.resp[4][side](F.handler, F.event, nullptr,

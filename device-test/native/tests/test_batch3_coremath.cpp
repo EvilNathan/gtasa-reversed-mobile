@@ -1227,10 +1227,20 @@ std::string matTag(const void* m) {
 // float, agar beda isi asli terlihat di firstFail.
 std::string rwMatTag(const void* m) {
     if (!m) return "null";
-    const float* f = static_cast<const float*>(m);
-    std::string r = "rwmat(" +
-        hex64(hashNorm(static_cast<const unsigned char*>(m),
-                       0x40));
+    // batch66: batch65 renderer logdiff@78 field
+    // semantik identik, beda hanya pad word 7/11/15
+    // (orig 0000007e/e88c0000/0000007c sisa stack
+    // RwMatrixTag tak terinisialisasi di
+    // RequestObjectsInDirection, rev {} nol).
+    // Pad bukan perilaku: nol-kan di salinan hash+
+    // field. Word 3 (flags, -1 kedua sisi) tetap
+    // dibandingkan.
+    unsigned char copy[0x40];
+    std::memcpy(copy, m, 0x40);
+    uint32_t* w = reinterpret_cast<uint32_t*>(copy);
+    w[7] = w[11] = w[15] = 0;
+    const float* f = reinterpret_cast<const float*>(copy);
+    std::string r = "rwmat(" + hex64(hashNorm(copy, 0x40));
     for (int i = 0; i < 16; ++i) r += "," + fbits(f[i]);
     return r + ")";
 }

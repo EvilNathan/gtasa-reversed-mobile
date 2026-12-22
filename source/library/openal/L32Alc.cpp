@@ -26,6 +26,14 @@ ALCchar *alcDefaultAllDevicesSpecifier = nullptr;
 ALCchar *alcCaptureDefaultDeviceSpecifier = nullptr;
 pthread_once_t alc_config_once = PTHREAD_ONCE_INIT;
 alignas(16) unsigned char DefaultEffect[0xe0] = {}; // 0x8b4108 .bss
+// Batch66: definisi tunggal LoadedHrtfs 0x8b4640.
+// Sebelumnya tak terdefinisi di source (stub build lokal)
+// sementara L37 gHrtfList anon-namespace adalah list yang
+// sama di orig; fixture men-seed gHrtfList sehingga rev
+// alc_deinit tak pernah free node LoadedHrtfs (batch65
+// @14 free thunk vs orig free node+0x10). L37 kini alias
+// ke simbol ini.
+void *LoadedHrtfs = nullptr;
 }
 
 namespace {

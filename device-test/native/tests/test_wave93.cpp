@@ -306,7 +306,8 @@ struct Preset {
     int32_t isPlayer = 0;
     int32_t meleePed = 0;
     int32_t meleeDriver = 0;
-    int32_t gang = 0;          // FindActiveTaskByType -> entC
+    int32_t gang = 0;          // FindActiveTaskByType(0x4B7) -> entC
+    int32_t task907 = 1;       // FindActiveTaskByType(0x38B) -> entB
     int32_t leaderState = 3;
     int32_t fighting = 0;      // GetTaskFighting -> entC
     int32_t isLooking = 0;
@@ -498,7 +499,11 @@ void* rec_PartnerShoveCtor(void* t, char* name, void* ped,
 }
 void* rec_FindActiveTask(void* mgr, int32_t type) {
     Fixture& F = g_fix[g_side];
-    void* r = g_pre.gang ? (void*)F.entC : nullptr;
+    // Dua panggilan collide dibedakan: 0x4B7 gang task entC,
+    // 0x38B task dekat entB (field +0x2C radius di-seed test).
+    void* r = type == 0x38B
+                  ? (g_pre.task907 ? (void*)F.entB : nullptr)
+                  : (g_pre.gang ? (void*)F.entC : nullptr);
     out("FindActiveTaskByType(" + tagPtr(mgr) + "," + num(type) +
         ")->" + tagPtr(r));
     return r;
@@ -1106,7 +1111,7 @@ DT_TEST(wave93, w93_ev_revive,
             "state resp=arena0 say=arena1 health=100.000000",
             "sayfields vtbl=sayVtbl+16 id=179 dur=-1 t0=0 "
             "t1=0 act=0",
-            "pedflags w28=0xa1 w584=0x7ffeffffffffffff "
+            "pedflags w28=0xa1 w584=0x7fffffefffffffff "
             "w58c=0xfffffffffffffeff w64=0xdfffffff"},
            {"DuckCtor", "BadVirtual"},
            "w93 revive state+say+wander", [&](int side) {
@@ -1357,17 +1362,21 @@ DT_TEST(wave93, w93_ev_collide,
     Sides sides;
     Fns f;
     if (!setup(c, sides, f, kM_collide)) return;
+    // Badan orig batch66 (disasm 0x4563DC): tt 0x4B9 shove
+    // NewTask 136, tt 0x395 avoid NewTask 112, tt 200 null,
+    // asing diam; IsGoToTask tanpa syarat (simplest null pun).
     script(c,
-           {"state resp=sentinel", "state resp=null",
+           {"IsGoToTask(simplest)->1", "IsGoToTask(null)->1",
+            "state resp=sentinel", "state resp=null",
             "PartnerShoveCtor(arena0,\"CompPotPedCollResp\",entA,1,"
             "0.500000,1,(0.000000,0.000000,0.000000))",
-            "NewTask(144)->arena0"},
+            "NewTask(136)->arena0", "state resp=arena0"},
            {"AvoidOtherPedCtor", "BadVirtual"},
-           "w93 collide guard+200+shove", [&](int side) {
+           "w93 collide guard+200+shove+asing", [&](int side) {
                Fixture& F = g_fix[side];
                resetState(side);
                wr<void*>(F.event, 0x20, nullptr);
-               wr<int16_t>(F.event, 0x0E, 0x4B0);
+               wr<int16_t>(F.event, 0x0E, 0x4B9);
                f.resp[5][side](F.handler, F.event, nullptr,
                                F.simplest);
                dumpState();
@@ -1377,73 +1386,118 @@ DT_TEST(wave93, w93_ev_collide,
                f.resp[5][side](F.handler, F.event, nullptr,
                                F.simplest);
                dumpState();
-               const int16_t types[] = {0x4B0, 0x1F4};
-               for (int16_t t : types) {
-                   resetState(side);
-                   wr<void*>(F.event, 0x20, F.entA);
-                   wr<int16_t>(F.event, 0x0E, t);
-                   f.resp[5][side](F.handler, F.event, nullptr,
-                                   F.simplest);
-                   dumpState();
-               }
+               resetState(side);
+               wr<void*>(F.event, 0x20, F.entA);
+               wr<int16_t>(F.event, 0x0E, 0x4B9);
+               f.resp[5][side](F.handler, F.event, nullptr,
+                               F.simplest);
+               dumpState();
+               resetState(side);
+               wr<void*>(F.event, 0x20, F.entA);
+               wr<int16_t>(F.event, 0x0E, 0x123);
+               f.resp[5][side](F.handler, F.event, nullptr,
+                               F.simplest);
+               dumpState();
+               resetState(side);
+               wr<void*>(F.event, 0x20, F.entA);
+               wr<int16_t>(F.event, 0x0E, 200);
+               f.resp[5][side](F.handler, F.event, nullptr, nullptr);
+               dumpState();
            });
     script(c,
            {"IsGoToTask(simplest)->1", "IsGoToTask(simplest)->0",
-            "FindActiveTaskByType(taskMgr,1001)->null",
-            "FindActiveTaskByType(taskMgr,1001)->entC",
+            "FindActiveTaskByType(taskMgr,1207)->null",
+            "FindActiveTaskByType(taskMgr,1207)->entC",
+            "FindActiveTaskByType(taskMgr,907)->entB",
+            "FindActiveTaskByType(taskMgr,907)->null",
             "GetMoveStateFromGoToTask(intel)->3",
-            "GetMoveStateFromGoToTask(intel)->4",
-            "NewTask(72)->arena0",
+            "GetMoveStateFromGoToTask(intel)->6",
+            "NewTask(112)->arena0",
             "AvoidOtherPedCtor(arena0,entA,(1.000000,2.000000,"
             "3.000000),5)",
             "AvoidOtherPedCtor(arena0,entA,(1.000000,2.000000,"
+            "3.000000),4)",
+            "AvoidOtherPedCtor(arena0,entA,(1.000000,2.000000,"
             "3.000000),2)",
-            "state resp=arena0"},
+            "arena0b6c=0", "arena0b6c=4", "state resp=arena0"},
            {"PartnerShoveCtor", "BadVirtual"},
            "w93 collide avoid gang+leader", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x20, F.entA);
-                   wr<int16_t>(F.event, 0x0E, 0x123);
+                   wr<int16_t>(F.event, 0x0E, 0x395);
                    wr<float>(F.event, 0x14, 1.0f);
                    wr<float>(F.event, 0x18, 2.0f);
                    wr<float>(F.event, 0x1C, 3.0f);
                    wr<int32_t>(F.event, 0x28, 5);
                };
+               auto seedGang = [&]() {
+                   // gang entC, leader driver, intel leader sama
+                   // dengan intel ped (tag intel), radius 907.
+                   wr<void*>(F.entC, 0x20, F.driver);
+                   wr<void*>(F.driver, 0x538, F.intel);
+                   wr<float>(F.entB, 0x2C, 10.0f);
+                   g_pre.gang = 1;
+               };
+               auto run = [&]() {
+                   f.resp[5][side](F.handler, F.event, nullptr,
+                                   F.simplest);
+                   dumpState();
+                   out("arena0b6c=" +
+                       num(F.arena[0][0x6C]));
+               };
+               // Tanpa gang: moveState event utuh, b6c 0.
                resetState(side);
                seedOk();
-               g_pre.gang = 0;
-               f.resp[5][side](F.handler, F.event, nullptr,
-                               F.simplest);
-               dumpState();
+               run();
+               // Gang + leader dekat (dist 0 < 2*r^2): clamp 4.
                resetState(side);
                seedOk();
-               g_pre.gang = 1;
+               seedGang();
                g_pre.leaderState = 3;
-               f.resp[5][side](F.handler, F.event, nullptr,
-                               F.simplest);
-               dumpState();
+               run();
+               // LeaderState 6 > 5: tanpa clamp.
                resetState(side);
                seedOk();
-               g_pre.gang = 1;
-               g_pre.leaderState = 4;
-               f.resp[5][side](F.handler, F.event, nullptr,
-                               F.simplest);
-               dumpState();
+               seedGang();
+               g_pre.leaderState = 6;
+               run();
+               // Leader player (+0x540 ada, state +0x550=3)
+               // tapi jauh (x=10, r=0.1): tanpa clamp, tanpa
+               // GetMoveStateFromGoToTask.
                resetState(side);
                seedOk();
+               seedGang();
+               wr<void*>(F.driver, 0x540, F.vehicle);
+               wr<int32_t>(F.driver, 0x550, 3);
+               wr<float>(F.driver, 0x8, 10.0f);
+               wr<float>(F.entB, 0x2C, 0.1f);
+               run();
+               // Task 907 null: tanpa clamp.
+               resetState(side);
+               seedOk();
+               seedGang();
+               g_pre.task907 = 0;
+               run();
+               // Leader null: tanpa cek leader/907.
+               resetState(side);
+               seedOk();
+               seedGang();
+               wr<void*>(F.entC, 0x20, nullptr);
+               run();
+               // Bukan goTo: moveState default 4, gang tetap
+               // dicari, cek leader dilewati (moveState < 5).
+               resetState(side);
+               seedOk();
+               seedGang();
                g_pre.isGoTo = 0;
-               g_pre.gang = 1;
-               f.resp[5][side](F.handler, F.event, nullptr,
-                               F.simplest);
-               dumpState();
+               run();
+               // moveState 2 < 5: cek leader dilewati.
                resetState(side);
                seedOk();
+               seedGang();
                wr<int32_t>(F.event, 0x28, 2);
-               g_pre.gang = 1;
-               f.resp[5][side](F.handler, F.event, nullptr,
-                               F.simplest);
-               dumpState();
+               run();
            });
 }
 
@@ -1498,15 +1552,18 @@ DT_TEST(wave93, w93_ev_deadped,
                    g_pre.isPlayer = 1;
                    wr<void*>(F.event, 0x18, F.entA);
                    wr<int16_t>(F.event, 0x0E, 0x1AB);
-                   wr<float>(F.ped, 0x14, 0.0f);
-                   wr<float>(F.ped, 0x18, 0.0f);
-                   wr<float>(F.entA, 0x14, 0.5f);
-                   wr<float>(F.entA, 0x18, 0.0f);
+                   // Posisi CPlaceable di +0x8/+0xC (batch66:
+                   // seed lama +0x14 adalah heading, membuat
+                   // jarak orig 0 dan firstFail menyesatkan).
+                   wr<float>(F.ped, 0x8, 0.0f);
+                   wr<float>(F.ped, 0xC, 0.0f);
+                   wr<float>(F.entA, 0x8, 0.5f);
+                   wr<float>(F.entA, 0xC, 0.0f);
                    wr<uint16_t>(F.camera, 0x186, 9);
                };
                resetState(side);
                seedPlayer();
-               wr<float>(F.entA, 0x14, 1.0f);
+               wr<float>(F.entA, 0x8, 1.0f);
                f.resp[6][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);

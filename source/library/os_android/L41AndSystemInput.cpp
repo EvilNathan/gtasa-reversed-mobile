@@ -22,7 +22,15 @@ char staticDeviceID[256] = {};
 // accelerometerValues/billingMutex: extern only (header).
 // Sole definitions in L40AndMainService.cpp (batch33 dedupe;
 // sizes/inits were identical, L40 won the archive order).
-_jobject* L41_s_event_globalThiz = nullptr;
+// Batch66: storage tunggal orig _ZL18s_event_globalThiz
+// 0x8b60c0 milik TU nv_event (rev L28 anon-namespace);
+// salinan L41 lama selalu null sehingga AND_SystemInitialize
+// CallIntMethod obj=NULL vs orig obj ter-seed (batch65
+// case_batch5_and @43, 2 failures). Alias ke storage L28,
+// pola s_vm batch27. Salinan L39/L42 masih terpisah
+// (follow-up, bukan jalur case ini).
+extern _jobject* L41_s_event_globalThiz
+    asm("_ZN12_GLOBAL__N_118s_event_globalThizE");
 int L41_KeyboardWasVisible = 0;
 unsigned char L41_appDenied = 0; // _ZL9appDenied (definisi kuat;
 // L40 weak def simbol sama, dibaca OS_Billing* di sana)

@@ -18,7 +18,8 @@ extern "C" {
 // Jangan stub ulang simbol-simbol itu.
 unsigned char TrapALError = 0;
 int RTPrioLevel = 0;
-void *LoadedHrtfs = nullptr;
+// Batch66: LoadedHrtfs kini didefinisikan L32Alc.cpp
+// sendiri; stub duplikat di sini multiple-definition.
 // ThunkInit/ThunkExit milik L38; target CMake tes ini hanya
 // test+L32Alc.cpp, jadi stub di sini dengan semantik orig
 // ThunkInit 0x2f95cc (disasm ab39a4ce): nolkan ThunkLock 0x14,

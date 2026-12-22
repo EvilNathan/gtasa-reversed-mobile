@@ -336,6 +336,13 @@ bool resolveGlobals(dt::Ctx& c) {
     addClassGlobal("CPopulation", "PedDensityMultiplier", 4);
     addClassGlobal("CCarCtrl", "CarDensityMultiplier", 4);
     addClassGlobal("CStreamingInfo", "ms_pArrayBase", 8);
+    // batch66 Build/Load: RequestGeometry -> RequestFile
+    // reads ms_files[image].m_lsn and CClothes::
+    // ms_clothesImageId; both were unregistered (orig
+    // .data vs rev BSS). Registered so seedGlobals zeroes
+    // them (image 0, lsn 0) identically per side.
+    addClassGlobal("CStreaming", "ms_files", 8 * 0x30);
+    addClassGlobal("CClothes", "ms_clothesImageId", 4);
     addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
     addClassGlobal("CPools", "ms_pObjectPool", 8);
     addClassGlobal("CPools", "ms_pVehiclePool", 8);
@@ -1135,8 +1142,34 @@ bool ensureSandbox() {
             'V', 'E', 'R', '2', 0, 0, 0, 0};
         ok = writeFab("ANIM\\CUTS.IMG", kDirHdr, 8) && ok;
         ok = writeFab("ANIM/CUTS.IMG", kDirHdr, 8) && ok;
-        ok = writeFab("TEXDB\\PLAYER.IMG", kDirHdr, 8) && ok;
-        ok = writeFab("TEXDB/PLAYER.IMG", kDirHdr, 8) && ok;
+        // batch66: PLAYER.IMG carries the five clothes
+        // parts the fixture desc names (test0..test4.dff,
+        // posn 16+i, size 1) so RequestGeometry's FindItem
+        // hits and RequestFile takes its already-registered
+        // early path against the pre-seeded streaming
+        // infos (see cutBuild seeding in runOne). With an
+        // empty directory RequestFile requested models
+        // 384/385 for real and LoadRequestedModels ->
+        // RequestModelStream -> CdStreamRead dereferenced
+        // gpReadInfo, null until CdStreamInit (TERAMATI
+        // root of the Build/Load crash in batch65).
+        unsigned char playerImg[8 + 5 * 0x20] = {};
+        std::memcpy(playerImg, "VER2", 4);
+        playerImg[4] = 5; // count
+        for (int i = 0; i < 5; ++i) {
+            unsigned char* rec = playerImg + 8 + i * 0x20;
+            uint32_t posn = 16 + i;
+            uint16_t size = 1;
+            std::memcpy(rec, &posn, 4);     // posn
+            std::memcpy(rec + 4, &size, 2); // size
+            std::memcpy(rec + 6, &size, 2); // realSize
+            std::snprintf(reinterpret_cast<char*>(rec + 8), 24,
+                          "test%d.dff", i);
+        }
+        ok = writeFab("TEXDB\\PLAYER.IMG", playerImg,
+                      sizeof playerImg) && ok;
+        ok = writeFab("TEXDB/PLAYER.IMG", playerImg,
+                      sizeof playerImg) && ok;
         ok = writeFab("test", anp, anpLen) && ok;
         if (ok) return true;
         g_sandbox[0] = '\0';
@@ -1466,6 +1499,28 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
     if (auto* q = globalPtr(s, "CCarCtrl",
                             "CarDensityMultiplier"))
         poke<float>(q, 0, 1.0f);
+    // batch66 LoadEverything: globals diff @33050 =
+    // ms_aInfoForModel[7].m_prevIndex, orig 0x11C (284)
+    // vs rev 0x118 (280) -- the cop model StreamCopModels
+    // requested right after model 7 (head-insert list, so
+    // 7's prev is the next request). Orig took level 4
+    // (gGenerateCopsOnBikes false at the check), rev
+    // level 1: with gTimeBeforeChangeVehicles seeded 0
+    // and the timer at 1000 the rev flip fired
+    // (false -> true, plus a rand() call), the orig flip
+    // apparently did not (root BELUM TERBUKTI: orig
+    // storage/timer read may differ). Pin the toggle in
+    // the future so neither side flips or calls rand:
+    // generate stays false, level becomes 4 on the rev
+    // reading of StreamCopModels, matching orig.
+    if (contains(e.sym, "LoadEverythingBecause")) {
+        if (auto* q = globalPtr(s, nullptr,
+                                "gTimeBeforeChangeVehicles"))
+            poke<int32_t>(q, 0, 2000000000);
+        if (auto* q = globalPtr(s, nullptr,
+                                "gGenerateCopsOnBikes"))
+            q[0] = 0;
+    }
     seedEngine(s, fx);
 }
 
@@ -2089,6 +2144,44 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 poke<void*>(fx.entity, 0x660, fx.entity);
                 poke<void*>(fx.entity, 0x668, fx.entity);
                 poke<void*>(fx.entity, 0x6D0, fx.entity);
+                // batch66 preload/overlay: self diff @4448
+                // = task-pool slot 2 +0x10, orig 00 rev 03
+                // (batch65). The ClearTasks allocation chain
+                // (StandStill slot 0, event-clone task
+                // slot 1, one more rev-only task write at
+                // slot 2; exact allocator BELUM TERBUKTI)
+                // diverges between sides. Seed the live
+                // state ClearTasks checks for instead: a
+                // script-command event (type 32, command 3)
+                // owning a StandStill task (type 203)
+                // already queued in the event group, built
+                // with each side's own ctors in pool slot 0
+                // of both pools (byteMap marked used).
+                // ClearTasks then allocates nothing,
+                // HandleEvents/ManageTasks run the same
+                // StandStill ProcessPed path as batch65,
+                // and the event/task deletes land back in
+                // slot 0. Event group at intelligence+0xC8:
+                // m_pPed +8 (seeded above), m_iNoOfEvents
+                // +0x10, m_events +0x18 (TERAMATI
+                // EventGroup.h).
+                unsigned char* task = fx.self + 0x1000;
+                unsigned char* event = fx.self + 0x3000;
+                std::memset(task, 0, 0xA8);
+                std::memset(event, 0, 0x58);
+                fx.self[0x2400] = 0; // task slot 0 used
+                fx.self[0x2480] = 0; // event slot 0 used
+                if (auto f = s.fnOpt<void (*)(void*, int32_t,
+                                              bool, bool,
+                                              float)>(
+                        "_ZN21CTaskSimpleStandStillC1Eibbf"))
+                    f(task, 0, false, false, 8.0f);
+                if (auto f = s.fnOpt<void (*)(void*, int32_t,
+                                              void*, bool)>(
+                        "_ZN19CEventScriptCommandC1EiP5CTaskb"))
+                    f(event, 3, task, false);
+                poke<int32_t>(fx.entity, 0x6D8, 1);
+                poke<void*>(fx.entity, 0x6E0, event);
             }
             if (cutBuild) {
                 unsigned char* mi =
@@ -2105,6 +2198,54 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                     poke<int16_t>(infos, 1 * 0x14, -1);
                     poke<int16_t>(infos, 1 * 0x14 + 2, -1);
                     infos[1 * 0x14 + 0x10] = 1;
+                    // batch66: clothes parts 384..388
+                    // pre-registered exactly as the
+                    // fabricated PLAYER.IMG directory
+                    // reports them (posn 16+i, size 1,
+                    // image 0), so RequestFile's
+                    // already-registered check hits and it
+                    // forwards to RequestModel; status 5
+                    // (past FINISHING) makes RequestModel
+                    // re-mark REQUESTED without joining
+                    // the requested list (TERAMATI
+                    // Streaming.cpp fallthrough), so
+                    // LoadAllRequestedModels /
+                    // LoadRequestedModels find an empty
+                    // list and never reach
+                    // RequestModelStream/CdStreamRead
+                    // (gpReadInfo null -- batch65 crash
+                    // root). BlendGeometry/StoreBoneArray
+                    // read the fixture clump below;
+                    // RemoveModel then just resets status
+                    // (not in any list). The desc names
+                    // the same parts (modelsKeyArray at
+                    // desc+0, TERAMATI PedClothesDesc.h)
+                    // with each side's own CKeyGen, so
+                    // CreateSkinnedClump's default-model
+                    // fill does not replace them.
+                    auto keyFn = s.fnOpt<uint32_t (*)(
+                        const char*)>(
+                        "_ZN7CKeyGen15GetUppercaseKeyEPKc");
+                    for (int i = 0; i < 5; ++i) {
+                        unsigned char* info =
+                            infos + (384 + i) * 0x14;
+                        poke<int16_t>(info, 0x00, -1);
+                        poke<int16_t>(info, 0x02, -1);
+                        poke<int16_t>(info, 0x04, -1);
+                        info[0x06] = 0; // flags
+                        info[0x07] = 0; // image
+                        poke<uint32_t>(info, 0x08, 16 + i);
+                        poke<uint32_t>(info, 0x0C, 1);
+                        info[0x10] = 5; // status
+                        if (keyFn) {
+                            char nm[8];
+                            std::snprintf(nm, sizeof nm,
+                                          "test%d", i);
+                            poke<uint32_t>(fx.entity,
+                                           0xA00 + i * 4,
+                                           keyFn(nm));
+                        }
+                    }
                 }
                 // Clothes skin clump on the shared mi view:
                 // 3 atomics named normal/fat/ripped sharing

@@ -13,6 +13,10 @@ int windowSize[2] = {1024, 600};
 char priceBuffer[128] = {};
 L41BillingItem* items = nullptr;
 int numItems = 0;
+// Batch66: thiz storage tunggal milik L28 (anon-namespace);
+// tes standalone L41 menyediakan storage-nya.
+_jobject* L41ThizStub
+    asm("_ZN12_GLOBAL__N_118s_event_globalThizE") = nullptr;
 #include <cassert>
 #include <cstdio>
 #include <cstring>

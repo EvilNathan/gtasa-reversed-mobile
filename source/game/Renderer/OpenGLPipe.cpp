@@ -310,13 +310,16 @@ void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry* resEntry, void*,
 // 0x2CD92C. node is ignored (TERAMATI).
 RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode*) {
     if (!openglAllInOneInitRefCount) {
-        // GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, 0,
-        // GL_TRIANGLE_FAN, 0 (values TERAMATI, names INFERENSI).
+        // GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES,
+        // GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN, 0 (values
+        // TERAMATI batch65 snapx g0@16 orig=05/rev=00 untuk
+        // indeks 4; sama seperti openGLPrimConvTbl
+        // NodeOpenGLSubmitNoLight).
         _rwOpenGLPrimConvTbl[0] = 0;
         _rwOpenGLPrimConvTbl[1] = 1;
         _rwOpenGLPrimConvTbl[2] = 3;
         _rwOpenGLPrimConvTbl[3] = 4;
-        _rwOpenGLPrimConvTbl[4] = 0;
+        _rwOpenGLPrimConvTbl[4] = 5;
         _rwOpenGLPrimConvTbl[5] = 6;
         _rwOpenGLPrimConvTbl[6] = 0;
         _rwOpenGLVertexArrayEnabled =

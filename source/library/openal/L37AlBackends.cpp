@@ -2051,8 +2051,12 @@ extern "C" int loopback_start_playback(L37AlcDevice*) { return 1; }
 extern "C" void loopback_stop_playback(L37AlcDevice*) {}
 
 // ---------------- hrtf.c ----------------
+// Batch66: list tunggal orig LoadedHrtfs 0x8b4640,
+// didefinisikan L32Alc.cpp; alias agar GetHrtf/FreeHrtfs
+// dan alc_deinit melihat list yang sama. Deklarasi di
+// luar anon-namespace agar tak -Wundefined-internal.
+extern L37Hrtf* gHrtfList asm("LoadedHrtfs");
 namespace {
-L37Hrtf* gHrtfList = nullptr;
 struct HrtfWeights {
     float w00, w01, w10, w11;
     uint32_t idxA, idxB, idxC, idxD;   // ev0/az, ev0/az+1, ev1/az, ev1/az+1

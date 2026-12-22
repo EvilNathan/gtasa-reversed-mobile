@@ -1115,3 +1115,36 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch65/.
 Frontier batch66: hud crash 414, vehicle crash 40, platform
 crash 60, animation crash 4/fail 6, renderware fail 20/crash 9,
 save crash 3/fail 1, library 382.
+
+## 2026-12-22 batch66 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud pensiun 378 crash superseded + mode27 _av 24
+(1204/1259, crash 414->40, fail 15), vehicle mode23 _ar e354/e380
+dirty-list root (529/573, crash 40), platform mode9 _ad
+TransitionFinished/Shopping/RoadBlocks (320/380, crash 60),
+save mode9 e62 CreateCarForScript + mask pad e61 (356/358,
+fail 2 crash 0), animation PLAYER.IMG fabrikasi + seed event +
+pin timer (631/639, crash 4 fail 4), renderware normBuf/fault
+guard port batch2/3/4 + PrimConvTbl[4]=5 + SelectShader type1
+(27/51, fail 16 crash 7), library AND thiz + LoadedHrtfs storage
+tunggal + fixture skip (batch5 17/28), coremath exclude/pad/
+pool/noinline mirror (batch2_coremath 10/10, batch3_coremath 7/8,
+wave55 13/14, world2 129/131), audio audit 139 reversed semua
+sudah terklaim 0 tak-terklaim (311/311), dorman EventHandler
+disasm passive/revive/collide/deadped/danger + handsignal dtor
+(events 81/81, wave92 8/8, wave93 7/7, wave111 2/2; dorman
+wave85 1/8, wave94 0/5, wave95 0/5, wave96 0/5, wave97 2/6
+firstFail untuk batch67). Ped 493/493, wave15 503/503 tetap
+tuntas. APK cases=14254 signer 4027eaca, install terverifikasi
+lastUpdateTime 2026-12-22 09:55:34, rerun SM-A5560 39 grup
+(force-stop per grup; hud jsonl disanitasi utf-8). Apply veto
+39 file: raised=50, verified 16.029 -> 16.079/18.265 (88,03%);
+game 14.351, library 1.728. Vetoed 6.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch66/.
+Frontier batch67: hud crash 40/fail 15, vehicle crash 40,
+platform crash 60, animation crash 4/fail 4, renderware
+fail 16/crash 7, save fail 2, library 380, dorman
+wave85/94/95/96/97.

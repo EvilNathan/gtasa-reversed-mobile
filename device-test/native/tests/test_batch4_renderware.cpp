@@ -225,7 +225,10 @@ std::string ptrTag(const void* p) {
     FlagGuard fg_;
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
-    if (v < 0x10000) return "int" + num((long long)v);
+    // Batch66: nilai 32-bit sentinel/out-int bukan
+    // pointer (port batch65); pointer A/B >4GB.
+    if (v < 0x100000000ull)
+        return "int" + num((long long)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
     for (int i = 0; i < kNumFab; ++i) {
@@ -251,63 +254,122 @@ std::string strTag(const char* s) {
         r += (s[i] >= 32 && s[i] < 127) ? s[i] : '?';
     return r + "\"";
 }
-// Hash ternormalisasi: kata pointer sejajar ke fabrikasi
-// (termasuk queueEnd fabrikasi+ukuran antrean, jangkauan
-// diperluas 0x200000), global, atau DSO diganti kode tag.
-std::string hashTag(const unsigned char* p, size_t n) {
+// Batch66 port normBuf+snapx dari test_batch_renderware
+// (batch65): scan pointer semua offset byte, bukan hanya
+// kelipatan 8; pointer tak-sejajar (struct packed/entry
+// stride ganjil) lolos normalisasi lama -> snapdiff
+// barstate/texworld/plant/clump walau; rentang
+// fabrikasi diperluas 0x200000 seperti hashTag lama
+// (queueEnd di luar array fabrikasi)
+// log arg sama. Deteksi dari salinan asli, kode tag
+// ditulis ke buffer hash. snapx menamai byte pertama
+// beda sesudah kurung snap bila masih divergen.
+std::vector<unsigned char> normBuf(const unsigned char* p,
+                                   size_t n) {
     FlagGuard fg_;
-    std::vector<unsigned char> buf(p, p + n);
-    for (size_t off = 0; off + 8 <= n; off += 8) {
-        uintptr_t v;
-        std::memcpy(&v, buf.data() + off, 8);
-        uint64_t tag = 0;
-        for (int i = 0; i < kNumFab && !tag; ++i) {
-            uintptr_t base =
-                reinterpret_cast<uintptr_t>(g_fab[g_side][i]);
-            if (v >= base && v < base + 0x200000)
-                tag = 0xF000000000000000ull |
-                      ((uint64_t)(i + 1) << 32) |
-                      (uint32_t)(v - base);
+    std::vector<unsigned char> orig(p, p + n);
+    std::vector<unsigned char> buf = orig;
+    for (size_t off = 0; off + 8 <= n; ++off) {
+        uintptr_t w;
+        std::memcpy(&w, orig.data() + off, 8);
+        if (w < 0x100000000ull || (w >> 48)) continue;
+        uint64_t code = 0;
+        const unsigned char* q =
+            reinterpret_cast<const unsigned char*>(w);
+        const unsigned char* fabBase = g_fab[g_side][0];
+        if (q >= fabBase && q < fabBase + 0x200000) {
+            size_t rel = (size_t)(q - fabBase);
+            code = 0xFAB0000000000000ull |
+                   (uint64_t)(rel / kFabSize) << 20 |
+                   (uint64_t)(rel % kFabSize);
         }
-        for (int i = 0; i < g_nGlob && !tag; ++i) {
-            uintptr_t base =
-                reinterpret_cast<uintptr_t>(glob(g_side, i));
-            if (v >= base && v < base + g_gdesc[i].size)
-                tag = 0x6000000000000000ull |
-                      ((uint64_t)(i + 1) << 32) |
-                      (uint32_t)(v - base);
+        for (int i = 0; i < g_nGlob && !code; ++i) {
+            const unsigned char* base = glob(g_side, i);
+            if (q >= base && q < base + g_gdesc[i].size)
+                code = 0x610B000000000000ull |
+                       (uint64_t)i << 24 | (uint64_t)(q - base);
         }
-        if (!tag && inStack(v))
-            tag = 0x5700000000000000ull;
-        if (!tag && inDso(v))
-            tag = 0xD000000000000000ull;
-        if (tag) std::memcpy(buf.data() + off, &tag, 8);
+        if (!code && inStack(w))
+            code = 0x57AC000000000000ull;
+        if (!code && inDso(w))
+            code = 0xD500000000000000ull;
+        if (code) std::memcpy(buf.data() + off, &code, 8);
     }
+    return buf;
+}
+uint64_t hashNorm(const unsigned char* p, size_t n) {
+    FlagGuard fg_;
+    std::vector<unsigned char> buf = normBuf(p, n);
     uint64_t h = 1469598103934665603ull;
     for (unsigned char b : buf) {
         h ^= b;
         h *= 1099511628211ull;
     }
-    char tmp[24];
-    std::snprintf(tmp, sizeof tmp, "%016llx",
-                  (unsigned long long)h);
-    return tmp;
+    return h;
 }
+std::string hashTag(const unsigned char* p, size_t n) {
+    FlagGuard fg_;
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%016llx",
+                  (unsigned long long)hashNorm(p, n));
+    return buf;
+}
+int g_snapSeq = 0;
+std::vector<std::vector<std::pair<std::string,
+                                  std::vector<unsigned char>>>>
+    g_origSnaps;
 std::string snap() {
     FlagGuard fg_;
+    std::vector<std::pair<std::string,
+                          std::vector<unsigned char>>>
+        segs;
     std::string s = "g[";
     for (int i = 0; i < g_nGlob; ++i) {
         size_t sn = g_gdesc[i].snapSize ? g_gdesc[i].snapSize
                                         : g_gdesc[i].size;
         if (i) s += ",";
-        s += hashTag(glob(g_side, i) + g_gdesc[i].snapOff, sn);
+        const unsigned char* gp =
+            glob(g_side, i) + g_gdesc[i].snapOff;
+        s += hashTag(gp, sn);
+        segs.push_back({"g" + num(i), normBuf(gp, sn)});
     }
     s += "]f[";
     for (int i = 0; i < kNumFab; ++i) {
         if (i) s += ",";
         s += hashTag(g_fab[g_side][i], kFabSize);
+        segs.push_back(
+            {"f" + num(i), normBuf(g_fab[g_side][i], kFabSize)});
     }
-    return s + "]";
+    s += "]";
+    int seq = g_snapSeq++;
+    if (g_side == 0) {
+        if (seq < 128) {
+            if ((int)g_origSnaps.size() <= seq)
+                g_origSnaps.resize(seq + 1);
+            g_origSnaps[seq] = segs;
+        }
+    } else if (seq < (int)g_origSnaps.size()) {
+        const auto& orig = g_origSnaps[seq];
+        for (size_t i = 0; i < segs.size() && i < orig.size();
+             ++i) {
+            const auto& a = orig[i].second;
+            const auto& b = segs[i].second;
+            size_t n = a.size() < b.size() ? a.size() : b.size();
+            size_t off = 0;
+            while (off < n && a[off] == b[off]) ++off;
+            if (off < n || a.size() != b.size()) {
+                char buf[96];
+                std::snprintf(
+                    buf, sizeof buf, " snapx=%s@%zu:%02x/%02x",
+                    segs[i].first.c_str(), off,
+                    off < a.size() ? a[off] : 0,
+                    off < b.size() ? b[off] : 0);
+                s += buf;
+                break;
+            }
+        }
+    }
+    return s;
 }
 
 // ------------------------------------------------------------ sinks
@@ -1232,11 +1294,18 @@ void* rec_Virt(void* self, long a, long b) {
                     ? reinterpret_cast<void*>(
                           (long)retInt(kVirt))
                     : retPtr(kVirt);
-    logSink(kVirt, "slot=" + num(Slot) +
-                       ",this=" + ptrTag(self) +
-                       ",a=" + ptrTag((void*)a) +
-                       ",b=" + ptrTag((void*)b) +
-                       ",ret=" + ptrTag(ret));
+    // Batch66: slot6 = RQTexture::Select(uint32 stage);
+    // a stage int, b register sampah. Slot lain tetap.
+    if (Slot == 6)
+        logSink(kVirt, "slot=6,this=" + ptrTag(self) +
+                           ",stage=" + num((long long)a) +
+                           ",ret=" + ptrTag(ret));
+    else
+        logSink(kVirt, "slot=" + num(Slot) +
+                           ",this=" + ptrTag(self) +
+                           ",a=" + ptrTag((void*)a) +
+                           ",b=" + ptrTag((void*)b) +
+                           ",ret=" + ptrTag(ret));
     maybeMutate(kVirt);
     return ret;
 }
@@ -1655,13 +1724,64 @@ std::string snapDiff(const std::string& x, const std::string& y) {
     return " snapdiff=none";
 }
 
+// Batch66 port fault guard tingkat script (batch65 file
+// utama): crash di seed/script/recorder-mutasi antar-claim
+// jadi baris FAULT script=... (script wajib fail), bukan
+// crash agregat tanpa nama. invokeClaim bersarang di
+// depth berikutnya.
+template <typename Fn>
+void runGuarded(const char* what, Fn&& fn) {
+    std::fprintf(stderr, "b66crumb script=%s side=%d\n", what,
+                 g_side);
+    std::fflush(stderr);
+    volatile int depth = (int)g_faultDepth;
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    volatile bool haveHandlers =
+        depth < 4 &&
+        sigaction(SIGSEGV, &sa, &oldSegv) == 0 &&
+        sigaction(SIGBUS, &sa, &oldBus) == 0;
+    volatile sig_atomic_t savedArmed = g_faultArmed;
+    if (haveHandlers &&
+        sigsetjmp(g_faultJmp[depth], 1) != 0) {
+        g_faultDepth = depth;
+        g_faultArmed = savedArmed;
+        g_inClaim = false;
+        g_inRecorder = false;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        out(std::string("FAULT script=") + what +
+            " side=" + num(g_side) +
+            " sig=" + num((int)g_faultSig) +
+            " addr=" + ptrTag(g_faultAddr));
+        return;
+    }
+    if (haveHandlers) {
+        g_faultDepth = depth + 1;
+        g_faultArmed = 1;
+    }
+    fn();
+    if (haveHandlers) {
+        g_faultArmed = savedArmed;
+        g_faultDepth = depth;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+    }
+}
+
+
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const char* what, Fn&& fn) {
     std::vector<std::string> logs[2];
+    g_origSnaps.clear();
     for (int side = 0; side < 2; ++side) {
         g_side = side;
+        g_snapSeq = 0;
         g_out.clear();
         g_pre = Preset{};
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
@@ -1683,8 +1803,10 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_miteOff = 0;
         g_stalacFailAt = -1;
         g_stalacCount = 0;
-        seedAll(side);
-        fn(side);
+        runGuarded(what, [&] {
+            seedAll(side);
+            fn(side);
+        });
         logs[side] = g_out;
     }
     if (logs[0] != logs[1]) {
@@ -1704,7 +1826,7 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         return;
     }
     for (const std::string& line : logs[0]) {
-        if (line.rfind("FAULT claim=", 0) == 0) {
+        if (line.rfind("FAULT ", 0) == 0) {
             c.check(false, (std::string(what) +
                             " fault: " + line)
                                .c_str());

@@ -26,6 +26,9 @@
 static int gMixCount = 0;
 static void* gFakeVM = reinterpret_cast<void*>(static_cast<uintptr_t>(0x1234));
 extern "C" {
+// Batch66: LoadedHrtfs didefinisikan L32; tes standalone
+// L37 menyediakan storage-nya (gHrtfList alias ke sini).
+void* LoadedHrtfs = nullptr;
 void al_print(const char*, const char*, const char*, ...) {}
 void* StartThread(void* (*fn)(void*), void* arg) {
     unsigned char* t = static_cast<unsigned char*>(std::calloc(1, 0x20));

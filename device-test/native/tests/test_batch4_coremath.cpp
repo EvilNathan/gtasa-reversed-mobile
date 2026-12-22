@@ -5028,11 +5028,17 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // itu. Badan asli: vehicle null + intel fab21 nol
     // -> parachute null, sama kedua sisi (pola
     // GetTask* batch63/64).
-    static const int sinkIds[] = {3,4,5,7,19,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,584,586,587,592,593,594,597,598,600,602,607};
+    // batch66: sink 465 Normalise + 578 GetTaskDuck
+    // dilepas: batch65 cam #0 logdiff@7/34,19 orig
+    // Normalise(0,0,0) vs rev GetTaskDuck(F21,1,
+    // ret=F22 preset non-null palsu). Badan asli:
+    // Normalise nol -> x=1 kedua sisi; intel fab21
+    // nol -> duck null kedua sisi (pola GetTask*).
+    static const int sinkIds[] = {3,4,5,7,19,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,468,469,470,492,505,508,531,573,575,579,582,584,586,587,592,593,594,597,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 104, "cam")) return;
+                   sinkIds, 102, "cam")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5429,11 +5435,17 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     // camdw #0 logdiff@1/29,13 orig FindPlayerVehicle
     // ret=F16 preset vs rev Normalise; rev inline
     // vehicle null).
-    static const int sinkIds[] = {5,7,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,586,587,592,593,594,598,600,602,607};
+    // batch66: sink 465 Normalise + 578 GetTaskDuck
+    // dilepas, pola cam (batch65 camdw #0
+    // logdiff@1/26,13 orig Normalise(0,0,0) vs rev
+    // Normalise(-0.77,-0.66,0): panggilan Normalise
+    // pertama rev inline/tak tercatat, yang tercatat
+    // panggilan berikutnya; duck preset fab22 palsu).
+    static const int sinkIds[] = {5,7,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,469,470,492,508,573,579,582,586,587,592,593,594,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 67, "camdw")) return;
+                   sinkIds, 65, "camdw")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5855,7 +5867,17 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
              callClaimVoid("CCamera::AvoidTheGeometry", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, const Vec3&, const Vec3&, Vec3&, float)>(fn)((void*)(fab(0)), tgt, tgt, outVec, 0.25f); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CCamera::AvoidTheGeometry"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"camera utama #3 CCamera::CamControl", [] { commonSeed(); },
+        // batch66: seed diskriminatif SmoothZoom.
+        // Batch65: smoothed seed 2.0, target 0, step
+        // 0.5 -> orig 1.94, rev 1.975 (0.05*step).
+        // Orig delta 0.06 cocok tiga keluarga rumus:
+        // 0.12*step, proporsional 3% (2*0.97), atau
+        // 0.05*1.2. Smoothed=4 memisah: konstan-step
+        // orig 3.94, proporsional 3.88, rev 3.975.
+        // Konstanta source TIDAK diubah dari satu
+        // titik data; rerun yang menentukan keluarga.
+        {"camera utama #3 CCamera::CamControl",
+         [] { commonSeed(); at<float>(fab(0), 0xD8) = 4.0f; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
@@ -6206,10 +6228,16 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     // inline copy 0x40). Badan asli menyalin 0x40 +
     // RwMat null ter-seed; perekam lama menyalin 0x50
     // termasuk m_pRwMat/owner stack, asimetris sendiri.
-    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,593,607};
+    // batch66: sink 454 Reorthogonalise dilepas:
+    // batch65 worldphys #0 logdiff@3/5,5 orig
+    // Reorthogonalise(F9) vs rev ApplyTurnSpeed(F1)
+    // (rev inline Reorthogonalise). Badan asli
+    // menormalisasi basis F9 ter-seed sama kedua sisi;
+    // perekam lama tidak menulis matriks.
+    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,457,458,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,593,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 67, "worldphys")) return;
+                   sinkIds, 66, "worldphys")) return;
     g_dropVirt80Log = true; // batch59, lihat virtRectStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,

@@ -1,3 +1,40 @@
+// Batch66 (HEAD cbe3621, verified 16029; batch65 run:
+// vehicle_wave14 527 pass / 0 fail / 40 crash /
+// 4 timeout of 571; e127/e209 veto retired, frontier
+// exactly GenerateHeli e354 + CreateMissionTrain e380,
+// every variant crash, e380 _ah-_ak timeout). Mode-23
+// variant (_ar, runEntry mode 23; seedVariant23 on top
+// of _aq) for exactly e354/e380 (571+2=573).
+// Generation crash root TERAMATI (orig disasm, samptest
+// lib ab39a4ce + fixture seeding): both tails call
+// CWorld::Add 0x507518 on the ctor-built object
+// (GenerateHeli 0x695D2C, CreateMissionTrain 0x6A3314
+// after Remove 0x6A330C). Add reads m_pRwObject (live
+// fixture clump, frame = node 0), UpdateRwMatrix, then
+// CEntity::UpdateRwFrame 0x4CBAEC ->
+// RwFrameUpdateObjects 0x26F7B4: root = frame+0xC0 =
+// node 0, privateFlags byte+3 & 3 == 0 in the fixture
+// (aux memset 0; only the seedVariant18 upgrade lane
+// sets node0[3] |= 3), so it inserts the root into the
+// engine dirty list: head = [RwEngineInstance+0x168],
+// store rootLink at [head+8]. The fixture engine block
+// is memset 0 (seed 28 + seedVariant17 device lanes),
+// so head is null and the store is to null+8 -- the
+// same root batch61 proved for RwFrameAddChild upgrade
+// entries, missed here because no wave14 entry called
+// CWorld::Add before generation. Ctor entries pass
+// because they never reach Add. Fix lane: seedVariant23
+// sets nodeFrame(0)[3] |= 3 (root already in dirty
+// list, exactly the proven upgrade lane) for e354/e380
+// only; UpdateObjects then skips insertion and sets
+// frame privateFlags |= 0xC, snapshot-compared in aux.
+// Sector/moving-list node allocation (mode-22 storage),
+// SetUpDriver null return and the train out-pointer
+// tail run after this point and stay discriminating.
+// BELUM TERBUKTI: tails past Add (no A/B run yet).
+// No mode<23 seeding or argument changes. cases.inc
+// regen by integrator. See proposals/batch66/vehicle.md.
+//
 // Batch65 (HEAD 5343bed, verified 15979; batch64 run:
 // vehicle_wave14 525 pass / 1 fail / 74 crash /
 // 4 timeout of 604; 405 entries: 401 all-pass, 2
@@ -5097,6 +5134,28 @@ struct Guards {
             s.shared[2].size = 8;
         }
     }
+    // Mode-23 (_ar) fixture for the batch65 never-pass
+    // entries, on top of seedVariant22. See header.
+    void seedVariant23(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)origSide; (void)classKind; (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        if (has("GenerateHeli") || has("CreateMissionTrain")) {
+            // Root already in the dirty list:
+            // CWorld::Add -> UpdateRwFrame ->
+            // RwFrameUpdateObjects inserts the clump
+            // root (node 0) into the engine dirty list
+            // at RwEngineInstance+0x168 when
+            // privateFlags & 3 is clear, storing to
+            // [head+8]; the fixture engine block is
+            // memset 0, so head is null (store to
+            // null+8). Same lane seedVariant18 proved
+            // for the upgrade AddChild entries.
+            nodeFrame(s, 0)[3] |= 3;
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -5514,6 +5573,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                 iter);
             if (mode >= 22)
                 g.seedVariant22(origSide, s, e.sym, e.classKind,
+                                iter);
+            if (mode >= 23)
+                g.seedVariant23(origSide, s, e.sym, e.classKind,
                                 iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
@@ -10311,4 +10373,15 @@ DT_TEST(vehicle_wave14, veh_w14_e380_aq, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 22);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_e354_ar, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 23);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_ar, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 23);
 }

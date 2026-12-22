@@ -348,13 +348,17 @@ bool PedFlag(const void* ped, int bit) {
 // CPedFlags bits (DWARF bit_offset): 0 bIsStanding, 8 bInVehicle,
 // 9 bIsInTheAir, 26 bIsDucking, second word +0x588: 24 bDontFight...
 
-// Position: CPlaceable m_transform at +0x8 (translation at +0x14),
-// m_pMat at +0x18; matrix translation at +0x30 when present. The
-// original inlines GetPosition() both ways; sites are noted.
+// Position: CPlaceable m_transform at +0x8 (translation x/y/z
+// at +0x8/+0xC/+0x10, heading at +0x14), m_pMat at +0x18;
+// matrix translation at +0x30 when present. The original
+// inlines GetPosition() both ways (TERAMATI disasm
+// ComputeDeadPedResponse 0x45502C: d-load at entity+0x8 /
+// mat+0x30; batch65 A/B w93_ev_deadped membuktikan rev lama
+// +0x14 membaca heading, bukan posisi).
 Vec3 PosOf(const void* entity) {
     if (void* mat = AtC<void*>(entity, 0x18))
         return At<Vec3>(mat, 0x30);
-    return AtC<Vec3>(entity, 0x14);
+    return AtC<Vec3>(entity, 0x8);
 }
 
 bool IsPlayer(const void* ped) {
@@ -756,7 +760,10 @@ void CEventHandler::ComputeDeathResponse(CEvent* event, CTask*, CTask*) {
 void CEventHandler::ComputeReviveResponse(CEvent*, CTask*, CTask*) {
     At<float>(m_pPed, 0x6AC) = 100.0f; // m_nHealth
     At<uint64>(m_pPed, 0x28) |= 1;     // entity flags word
-    At<uint64>(m_pPed, 0x584) &= ~0x0001000000000000ULL;
+    // Mask orig and #0xffffffefffffffff: bit36 dibersihkan,
+    // bukan bit48 (batch65 A/B w93_ev_revive: seed ~0 ->
+    // orig 0x7fffffefffffffff, rev lama 0x7ffeffffffffffff).
+    At<uint64>(m_pPed, 0x584) &= ~(1ULL << 36);
     At<uint64>(m_pPed, 0x584) &= ~0x8000000000000000ULL;
     At<uint64>(m_pPed, 0x58C) &= ~0x100ULL;
     CPed__SetPedState(m_pPed, 1);
@@ -1238,8 +1245,11 @@ void CEventHandler::ComputeDangerResponse(CEvent* event, CTask*, CTask*) {
             return;
         }
         void* t = NewTask(0x48);
+        // Kecepatan konstanta rodata 40.0f (0x7390B4), bukan
+        // field kendaraan +0xB4 (batch65 A/B b65_ev_danger:
+        // orig 40.0, rev lama 12.5 dari seed vehicle+0xB4).
         CTaskComplexCarDriveMission__CTaskComplexCarDriveMission(
-            t, vehicle, nullptr, 1, 2, At<float>(vehicle, 0xB4));
+            t, vehicle, nullptr, 1, 2, 40.0f);
         At<void*>(t, 0) = g_VtblFleeScene + 0x10;
         m_pTaskEventResponse = static_cast<CTask*>(t);
         return;
@@ -1489,13 +1499,17 @@ void CEventHandler::ComputeDeadPedResponse(CEvent* event, CTask*, CTask*) {
     if (!dead)
         return;
     if (IsPlayer(m_pPed)) {
-        // Orig memanggil GetTaskFighting sebelum guard jarak
-        // (wave93 A/B 2026-12-19: jarak >=0.75 tetap tercatat).
-        if (CPedIntelligence__GetTaskFighting(PedIntel(m_pPed)))
-            return;
+        // Urutan orig (disasm 0x455064): guard jarak dulu,
+        // lalu GetTaskFighting, lalu IsLooking. Batch65
+        // firstFail IsLooking@2 muncul karena PosOf lama
+        // membaca +0x14 (heading seed test), bukan karena
+        // urutan sink; posisi asli +0x8 membuat jarak seed
+        // lama 0 sehingga orig lanjut ke fighting/looking.
         Vec3 a = PosOf(m_pPed), b = PosOf(dead);
         float dx = a.x - b.x, dy = a.y - b.y;
         if (dx * dx + dy * dy >= 0.5625f) // 0.75^2, TERAMATI constant
+            return;
+        if (CPedIntelligence__GetTaskFighting(PedIntel(m_pPed)))
             return;
         if (reinterpret_cast<uintptr_t>(
                 IKChainManager_c__IsLooking(g_ikChainMan, m_pPed)) & 0xFF)
@@ -1697,21 +1711,28 @@ void CEventHandler::RegisterKill(const CPed* ped, const CEntity* inflictedBy,
 
 void CEventHandler::ComputeVehiclePotentialPassiveCollisionResponse(
     CEvent* event, CTask*, CTask* simplest) {
+    // Badan orig (disasm 0x455A0C, batch65 A/B w92_ev_passive
+    // @6): vehicle/simplest null return; bInVehicle return
+    // SEBELUM IsGoToTask; moveState event ==1 return;
+    // GetPedsGroup ada -> moveState dipaksa 6 (bukan 4);
+    // IsPedGoingForCarDoor; NewTask 0x70 (bukan 0x48). Guard
+    // simplest+0x10 lama tidak ada di orig.
     void* vehicle = At<void*>(event, 0x18);
-    if (!vehicle || !IsGoTo(simplest))
+    if (!vehicle || !simplest)
+        return;
+    if (PedFlag(m_pPed, 8)) // bInVehicle
+        return;
+    if (!IsGoTo(simplest))
         return;
     int32 moveState = At<int32>(event, 0x20);
-    // Orig memanggil GetPedsGroup SEBELUM guard still/inVehicle
-    // (wave92 A/B 2026-12-19 @5: moveState 0 + flag mati tetap
-    // tercatat GetPedsGroup, lalu return tanpa task).
-    if (CPedGroups__GetPedsGroup(m_pPed))
-        moveState = 4; // PEDMOVE_RUN
-    if (At<int32>(simplest, 0x10) == 0 && !PedFlag(m_pPed, 8))
+    if (moveState == 1)
         return;
+    if (CPedGroups__GetPedsGroup(m_pPed))
+        moveState = 6;
     bool goingForDoor = reinterpret_cast<uintptr_t>(
                             CPedIntelligence__IsPedGoingForCarDoor(
-                                PedIntel(m_pPed))) != 0;
-    void* t = NewTask(0x48);
+                                PedIntel(m_pPed))) & 1;
+    void* t = NewTask(0x70);
     CTaskComplexWalkRoundCar__CTaskComplexWalkRoundCar(
         t, moveState, VecAt(simplest, 0x14), vehicle, goingForDoor, 0);
     m_pTaskEventResponse = static_cast<CTask*>(t);
@@ -1719,36 +1740,61 @@ void CEventHandler::ComputeVehiclePotentialPassiveCollisionResponse(
 
 void CEventHandler::ComputePotentialPedCollideResponse(CEvent* event, CTask*,
                                                        CTask* simplest) {
+    // Badan orig (disasm 0x4563DC, batch65 A/B w93_ev_collide
+    // @4: tt 0x4B0/0x1F4 lama bukan cabang apa pun): IsGoToTask
+    // tanpa syarat sesudah guard other (simplest null pun
+    // dipanggil); moveState = goTo ? event+0x28 : 4; dispatch
+    // tt 0x4B9 partner-shove (NewTask 0x88), tt 0x395 avoid
+    // (NewTask 0x70), tt 200 null, selain itu diam.
     void* other = At<void*>(event, 0x20);
     if (!other)
         return;
-    // Orig memanggil IsGoToTask sebelum dispatch taskType
-    // (wave93 A/B 2026-12-19 @1: taskType 200 pun tercatat).
-    bool goTo = IsGoTo(simplest);
+    bool goTo = (reinterpret_cast<uintptr_t>(
+                     CTask__IsGoToTask(simplest)) & 0xFF) != 0;
+    int32 moveState = goTo ? At<int32>(event, 0x28) : 4;
     int32 tt = TaskTypeOf(event);
-    if (tt == 200) {
-        m_pTaskEventResponse = nullptr;
-    } else if (tt == 0x4B0 || tt == 0x1F4) { // partner shove range
-        void* t = NewTask(0x90);
+    if (tt == 0x4B9) {
+        void* t = NewTask(0x88);
         Vec3 zero{0, 0, 0};
         CTaskComplexPartnerShove__CTaskComplexPartnerShove(
             t, const_cast<char*>("CompPotPedCollResp"), other, true, 0.5f, 1,
             zero);
         m_pTaskEventResponse = static_cast<CTask*>(t);
-    } else {
-        int32 moveState = goTo ? At<int32>(event, 0x28) : 2;
+    } else if (tt == 0x395) {
         void* gang = CTaskManager__FindActiveTaskByType(TaskMgr(m_pPed),
-                                                        0x3E9);
-        if (gang && moveState > 2) {
-            int32 leaderState = static_cast<int32>(reinterpret_cast<uintptr_t>(
-                CPedIntelligence__GetMoveStateFromGoToTask(PedIntel(m_pPed))));
-            if (leaderState < 4)
-                moveState = 2;
+                                                        0x4B7);
+        if (moveState >= 5 && gang) {
+            void* leader = At<void*>(gang, 0x20);
+            if (leader) {
+                // Leader player: moveState dari field +0x550;
+                // selain itu GetMoveStateFromGoToTask intel
+                // leader (+0x538), bukan intel ped sendiri.
+                int32 leaderState =
+                    At<void*>(leader, 0x540)
+                        ? At<int32>(leader, 0x550)
+                        : static_cast<int32>(reinterpret_cast<uintptr_t>(
+                              CPedIntelligence__GetMoveStateFromGoToTask(
+                                  At<void*>(leader, 0x538))));
+                void* nearTask = CTaskManager__FindActiveTaskByType(
+                    TaskMgr(m_pPed), 0x38B);
+                if (leaderState <= 5 && nearTask) {
+                    Vec3 a = PosOf(leader), b = PosOf(m_pPed);
+                    float dx = a.x - b.x, dy = a.y - b.y;
+                    float r = At<float>(nearTask, 0x2C);
+                    // Orig: dist2 - r*r < r*r (fcmp lt).
+                    if (dx * dx + dy * dy - r * r < r * r)
+                        moveState = 4;
+                }
+            }
         }
-        void* t = NewTask(0x48);
+        void* t = NewTask(0x70);
         CTaskComplexAvoidOtherPedWhileWandering__CTaskComplexAvoidOtherPedWhileWandering(
             t, other, VecAt(event, 0x14), moveState);
         m_pTaskEventResponse = static_cast<CTask*>(t);
+        if (gang)
+            At<uint8>(t, 0x6C) |= 4;
+    } else if (tt == 200) {
+        m_pTaskEventResponse = nullptr;
     }
 }
 

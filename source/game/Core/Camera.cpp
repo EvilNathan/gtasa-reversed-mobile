@@ -1571,7 +1571,16 @@ void CCamera::DealWithMirrorBeforeConstructRenderList(bool active,
 }
 
 // 0x4BD420
-void CCamera::CalculateFrustumPlanes(bool mirror) {
+// noinline (batch66): Set/RestoreCameraAfterMirror in
+// the original call this and CopyCameraMatrixToRWCam
+// out-of-line; the rev compiler inlines both into the
+// mirror functions (same TU, IPA), so the wave55
+// entry-hooks never fire on the rev side and the
+// inlined Copy dereferences the fabricated RwCamera
+// frame (batch65 wave55 diag rev mirror crash sig11,
+// diag sync + diag orig pass). Behaviour unchanged.
+__attribute__((noinline)) void
+CCamera::CalculateFrustumPlanes(bool mirror) {
     // Constant is 0x3C8EF921 (0.0174527783f, i.e. 6.283/360),
     // not pi/180 -- TERAMATI .rodata @0x74EE28; the pi/180
     // value shifted cos(halfFov) by 0x53 ULP (r8 camera).
@@ -1943,7 +1952,9 @@ void CCamera::UpdateSoundDistances() {
 // --- RW camera matrix ---
 
 // 0x4BCA24
-void CCamera::CopyCameraMatrixToRWCam(bool mirror) {
+// noinline: see CalculateFrustumPlanes above (batch66).
+__attribute__((noinline)) void
+CCamera::CopyCameraMatrixToRWCam(bool mirror) {
     void* frame = Field<void*>(m_pRwCamera, 0x08);
     uint8* rwMatrix = static_cast<uint8*>(frame) + 0x20;
     if (!mirror) {

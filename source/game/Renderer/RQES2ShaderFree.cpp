@@ -267,7 +267,12 @@ void RQ_Command_rqSelectShader(char*& p) {
                 glUniform1fv(location, 1, data);
             break;
         case 1:
-            p = next + 0x10;
+            // Producer ES2VectorBinding::Apply numVals=2
+            // menulis slot payload 8 byte (TERAMATI di
+            // ES2VectorBinding.cpp); consumer orig maju 8,
+            // bukan 16 (batch65: orig FAULT desync sesudah
+            // Uniform2 bila builder menulis 16).
+            p = next + 8;
             if (location >= 0)
                 glUniform2fv(location, 1, data);
             break;

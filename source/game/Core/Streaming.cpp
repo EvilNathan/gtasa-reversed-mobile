@@ -3284,7 +3284,15 @@ void CStreaming::Init2() { // 0x5572F8
         if (atomic)
             At<uint8>(atomic, 0x26) = 0xFF;
     }
-    void* txdPool = *reinterpret_cast<void**>(CTxdStore_ms_pTxdPool);
+    // CTxdStore_ms_pTxdPool is the pool pointer itself
+    // (batch66): the old extra dereference read
+    // pool->m_pObjects as the pool, then dereferenced
+    // entry 0 as m_pObjects/m_byteMap (batch65 loaders
+    // #4 Init2 rev crash sig11 before the Clear sink,
+    // orig log 10). The two other uses in this file
+    // dereference once to reach m_pObjects entries,
+    // which is correct for their indexing.
+    void* txdPool = CTxdStore_ms_pTxdPool;
     for (int32 i = 0; i < 5000; ++i) {
         void* entry = At<char*>(txdPool, 0) + i * 0x40;
         if (At<int8>(At<char*>(txdPool, 8), i) >= 0 &&

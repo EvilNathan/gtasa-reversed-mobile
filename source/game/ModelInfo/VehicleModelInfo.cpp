@@ -1773,7 +1773,14 @@ void CVehicleModelInfo::SetupCommonData() {
     TxdPopCurrentTxd();
     LoadingNewChunkLoaded();
 
-    auto* pool = new CVehicleStructurePool();
+    // Default-initialised, not value-initialised
+    // (batch66): the original leaves m_bDealWithNoMemory
+    // and the tail padding uninitialised (A/B batch65
+    // loaders setupcommon fabdiff F23+0x18 orig
+    // c7b6a59483726101 = owns byte 1 + untouched arena
+    // pattern, rev 1 = zeroed tail). All other fields
+    // are assigned below before use.
+    auto* pool = new CVehicleStructurePool;
     pool->m_aStorage = new uint8[50 * 0x360];
     pool->m_aFlags = new uint8[50];
     std::memset(pool->m_aFlags, 0x80, 50);

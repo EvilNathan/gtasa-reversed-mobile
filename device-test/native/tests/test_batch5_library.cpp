@@ -164,7 +164,8 @@ size_t g_heapCur[2] = {0, 0};
 int g_side = 0;
 bool g_inClaim = false;
 bool g_inRecorder = false;
-bool g_skipMemcpy256 = false; // batch65 read_markers saja
+bool g_skipMemcpy256 = false; // batch65 read_markers; batch66 +vram
+bool g_skipMemcpy8 = false;   // batch66 comp saja
 
 // Passthrough cluster A (batch36, pola batch35
 // test_batch_library.cpp): sink libc di-patch di kedua DSO,
@@ -804,7 +805,15 @@ void* rec_memcpy(void* dst, const void* src, size_t n) {
     // di-inline compiler sehingga tak tercatat. Isi
     // huffval tetap tercakup snapshot cinfo sesudahnya.
     // Normalisasi sempit: hanya read_markers, hanya n=256.
-    if (!(g_skipMemcpy256 && n == 256))
+    // Batch66: jalur vram1 mencapai get_dht yang sama
+    // (orig memcpy dst=H+801 n=256 @4, rev malloc dulu;
+    // isi tercakup bufHash akhir). Comp: orig
+    // jcopy_sample_rows memcpy PLT n=8 (0x574014,
+    // expand_bottom_edge, num_cols=8) sebelum dest.term;
+    // rev copy yang sama di-inline, output len/hash akhir
+    // sudah cocok batch65. Skip sempit per-script saja.
+    if (!((g_skipMemcpy256 && n == 256) ||
+          (g_skipMemcpy8 && n == 8)))
     recOut("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
            ",n=" + num((long long)n) + ",srcHash=" +
            hashBytes(static_cast<const unsigned char*>(src), n) +
@@ -1801,12 +1810,18 @@ void case_batch5_gz(dt::Ctx& c, int family) {
             g_pre.mutateMode = 972;
             g_mutateHook = [&](int) { at<int>(s, 0xa8) ^= 1; };
             int r = callClaim([&] { return chk[side](s); });
+            // Batch66: kind5 (file kosong) next_in tetap
+            // NULL kedua sisi; nextOff mentah = -alamat
+            // arena yang beda tepat 2MiB antar-sisi
+            // (artefak fixture, bukan perilaku orig).
+            unsigned char* nextIn = atc<unsigned char*>(s, 0);
             out("chk kind=" + num(kind) + " rc=" + num(r) +
                 " zerr=" + num(atc<int>(s, 0x70)) +
                 " zeof=" + num(atc<int>(s, 0x74)) +
                 " avail=" + num(atc<unsigned>(s, 8)) +
                 " nextOff=" +
-                num((long long)(atc<unsigned char*>(s, 0) - inbuf)) +
+                (nextIn ? num((long long)(nextIn - inbuf))
+                        : std::string("NULL")) +
                 " transp=" + num(atc<int>(s, 0xa8)) +
                 " inHash=" + hashBytes(inbuf, 64));
         };
@@ -3613,6 +3628,21 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             g_skipMemcpy256 = false;
             out("readm kind=" + num(kind) + " rc=" + num(r) +
                 " err=" + num(err) + " " + jpegSnap(j));
+            // Batch66 diagnostik: ekor snapshot (kind1
+            // terpotong di firstFail batch65) di baris
+            // pendek terpisah agar field beda terlihat.
+            out("readm-tail kind=" + num(kind) +
+                " unread=" + num(atc<int>(j.cinfo, 0x1fc)) +
+                " sawSOI=" + num(j.marker[0x18]) +
+                " sawSOF=" + num(j.marker[0x19]) +
+                " nextRestart=" + num(atc<int>(j.marker, 0x1c)) +
+                " srcAvail=" +
+                num((long long)atc<size_t>(j.src, 8)) +
+                " srcOff=" +
+                num((long long)(atc<unsigned char*>(j.src, 0) -
+                                j.stream)) +
+                " cinfoHash=" + hashNorm(j.cinfo, 0x258) +
+                " markerHash=" + hashNorm(j.marker, 0x108));
         };
     };
     if (family == 1)
@@ -3766,6 +3796,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             g_mutateHook = [&](int) {
                 at<int>((unsigned char*)g_ss.imageFab, 4) = 8;
             };
+            g_skipMemcpy8 = true; // batch66, lihat rec_memcpy
             if (kind == 0) {
                 callClaimVoid([&] { comp[side](cam, dest); });
                 out("comp kind=0 len=" + num((long long)ds.len) +
@@ -3790,6 +3821,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 callClaimVoid([&] { skip[side](cinfo, 1234); });
                 out("comp kind=2 done");
             }
+            g_skipMemcpy8 = false;
         };
     };
     if (family >= 4 && family <= 6)
@@ -3814,10 +3846,12 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             char* bufPtr = (char*)gallery;
             g_pre.mutateMode = 1016;
             g_mutateHook = [&](int) { raster[0x2e] ^= 1; };
+            g_skipMemcpy256 = true; // batch66 get_dht, rec_memcpy
             int r = callClaim([&] {
                 return vram[side](raster,
                                   kind ? &bufPtr : nullptr);
             });
+            g_skipMemcpy256 = false;
             out("vram kind=" + num(kind) + " rc=" + num(r) +
                 " bufHash=" + hashBytes(g_ss.rasterBuf, 4096) +
                 " scanHash=" +

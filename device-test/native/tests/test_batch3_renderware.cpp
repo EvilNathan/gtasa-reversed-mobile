@@ -234,7 +234,10 @@ std::string ptrTag(const void* p) {
     FlagGuard fg_;
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
-    if (v < 0x10000) return "int" + num((long long)v);
+    // Batch66: nilai 32-bit sentinel/out-int bukan
+    // pointer (port batch65); pointer A/B >4GB.
+    if (v < 0x100000000ull)
+        return "int" + num((long long)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
     for (int i = 0; i < kNumFab; ++i) {
@@ -257,21 +260,32 @@ std::string strTag(const char* s) {
         r += (s[i] >= 32 && s[i] < 127) ? s[i] : '?';
     return r + "\"";
 }
-uint64_t hashNorm(const unsigned char* p, size_t n) {
+// Batch66 port normBuf+snapx dari test_batch_renderware
+// (batch65): scan pointer semua offset byte, bukan hanya
+// kelipatan 8; pointer tak-sejajar (struct packed/entry
+// stride ganjil) lolos normalisasi lama -> snapdiff
+// ba/world/custom/barstate/texworld/plant/clump walau
+// log arg sama. Deteksi dari salinan asli, kode tag
+// ditulis ke buffer hash. snapx menamai byte pertama
+// beda sesudah kurung snap bila masih divergen.
+std::vector<unsigned char> normBuf(const unsigned char* p,
+                                   size_t n) {
     FlagGuard fg_;
-    std::vector<unsigned char> buf(p, p + n);
-    for (size_t off = 0; off + 8 <= n; off += 8) {
+    std::vector<unsigned char> orig(p, p + n);
+    std::vector<unsigned char> buf = orig;
+    for (size_t off = 0; off + 8 <= n; ++off) {
         uintptr_t w;
-        std::memcpy(&w, buf.data() + off, 8);
-        if (!w) continue;
+        std::memcpy(&w, orig.data() + off, 8);
+        if (w < 0x100000000ull || (w >> 48)) continue;
         uint64_t code = 0;
         const unsigned char* q =
             reinterpret_cast<const unsigned char*>(w);
-        for (int i = 0; i < kNumFab && !code; ++i) {
-            const unsigned char* base = g_fab[g_side][i];
-            if (q >= base && q < base + kFabSize)
-                code = 0xFAB0000000000000ull |
-                       (uint64_t)i << 20 | (uint64_t)(q - base);
+        const unsigned char* fabBase = g_fab[g_side][0];
+        if (q >= fabBase && q < fabBase + kNumFab * kFabSize) {
+            size_t rel = (size_t)(q - fabBase);
+            code = 0xFAB0000000000000ull |
+                   (uint64_t)(rel / kFabSize) << 20 |
+                   (uint64_t)(rel % kFabSize);
         }
         for (int i = 0; i < g_nGlob && !code; ++i) {
             const unsigned char* base = glob(g_side, i);
@@ -285,6 +299,11 @@ uint64_t hashNorm(const unsigned char* p, size_t n) {
             code = 0xD500000000000000ull;
         if (code) std::memcpy(buf.data() + off, &code, 8);
     }
+    return buf;
+}
+uint64_t hashNorm(const unsigned char* p, size_t n) {
+    FlagGuard fg_;
+    std::vector<unsigned char> buf = normBuf(p, n);
     uint64_t h = 1469598103934665603ull;
     for (unsigned char b : buf) {
         h ^= b;
@@ -299,21 +318,62 @@ std::string hashTag(const unsigned char* p, size_t n) {
                   (unsigned long long)hashNorm(p, n));
     return buf;
 }
+int g_snapSeq = 0;
+std::vector<std::vector<std::pair<std::string,
+                                  std::vector<unsigned char>>>>
+    g_origSnaps;
 std::string snap() {
     FlagGuard fg_;
+    std::vector<std::pair<std::string,
+                          std::vector<unsigned char>>>
+        segs;
     std::string s = "g[";
     for (int i = 0; i < g_nGlob; ++i) {
         size_t sn = g_gdesc[i].snapSize ? g_gdesc[i].snapSize
                                         : g_gdesc[i].size;
         if (i) s += ",";
-        s += hashTag(glob(g_side, i) + g_gdesc[i].snapOff, sn);
+        const unsigned char* gp =
+            glob(g_side, i) + g_gdesc[i].snapOff;
+        s += hashTag(gp, sn);
+        segs.push_back({"g" + num(i), normBuf(gp, sn)});
     }
     s += "]f[";
     for (int i = 0; i < kNumFab; ++i) {
         if (i) s += ",";
         s += hashTag(g_fab[g_side][i], kFabSize);
+        segs.push_back(
+            {"f" + num(i), normBuf(g_fab[g_side][i], kFabSize)});
     }
-    return s + "]";
+    s += "]";
+    int seq = g_snapSeq++;
+    if (g_side == 0) {
+        if (seq < 128) {
+            if ((int)g_origSnaps.size() <= seq)
+                g_origSnaps.resize(seq + 1);
+            g_origSnaps[seq] = segs;
+        }
+    } else if (seq < (int)g_origSnaps.size()) {
+        const auto& orig = g_origSnaps[seq];
+        for (size_t i = 0; i < segs.size() && i < orig.size();
+             ++i) {
+            const auto& a = orig[i].second;
+            const auto& b = segs[i].second;
+            size_t n = a.size() < b.size() ? a.size() : b.size();
+            size_t off = 0;
+            while (off < n && a[off] == b[off]) ++off;
+            if (off < n || a.size() != b.size()) {
+                char buf[96];
+                std::snprintf(
+                    buf, sizeof buf, " snapx=%s@%zu:%02x/%02x",
+                    segs[i].first.c_str(), off,
+                    off < a.size() ? a[off] : 0,
+                    off < b.size() ? b[off] : 0);
+                s += buf;
+                break;
+            }
+        }
+    }
+    return s;
 }
 
 // ------------------------------------------------------------ sinks
@@ -1007,6 +1067,20 @@ template <int S> void* recPP(void* p) {
     maybeMutate(S);
     return ret;
 }
+// Batch66: png_create_write/read_struct_2 arg pertama
+// const char* versi ("1.6.34"); recPU memotongnya ke
+// low32 pointer (image batch65 a=615981844/352266788).
+template <int S>
+void* rec_PngCreate(const char* ver, void*, void*, void*,
+                    void*, void*, void*) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
+    ++g_count[S];
+    void* ret = retPtr(S);
+    logSink(S, "ver=" + strTag(ver) +
+                   ",ret=" + ptrTag(ret));
+    maybeMutate(S);
+    return ret;
+}
 template <int S> void* recPU(uint32_t a) {
     bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
     ++g_count[S];
@@ -1287,6 +1361,30 @@ void rec_GlCompressedTex(uint32_t t, int lvl, uint32_t fmt,
                 ",size=" + num(size) + ",data=" + ptrTag(data));
     maybeMutate(kGlCompressedTex);
 }
+// Batch66: px hasil dekompresi DXT adalah heap malloc
+// di dalam claim (wrapped batch65 px=asing kedua sisi);
+// alamat heap tak bisa dibandingkan, isi piksel bisa.
+// Fab/global tetap ptrTag; heap di-hash sebesar
+// w*h*bpp (bpp dari type/format, cap 4096).
+std::string pxTag(const void* px, int w, int h,
+                  uint32_t format, uint32_t type) {
+    std::string t = ptrTag(px);
+    if (t != "asing" || w <= 0 || h <= 0 || w > 2048 ||
+        h > 2048)
+        return t;
+    int bpp = (type == 32820 || type == 32819 ||
+               type == 5123 || type == 5122)
+                  ? 2
+              : type == 5126 ? 16
+              : (type == 5121 || type == 5120)
+                  ? (format == 6408 ? 4 : format == 6407 ? 3 : 1)
+                  : 4;
+    size_t n = (size_t)w * (size_t)h * (size_t)bpp;
+    if (n > 4096) n = 4096;
+    return "HEAP:" +
+           hashTag(reinterpret_cast<const unsigned char*>(px),
+                   n);
+}
 void rec_GlTexImage(uint32_t t, int lvl, int fmt, int w, int h,
                     int border, uint32_t format, uint32_t type,
                     const void* px) {
@@ -1297,7 +1395,7 @@ void rec_GlTexImage(uint32_t t, int lvl, int fmt, int w, int h,
                 ",fmt=" + num(fmt) + ",w=" + num(w) +
                 ",h=" + num(h) + ",border=" + num(border) +
                 ",format=" + num(format) + ",type=" + num(type) +
-                ",px=" + ptrTag(px));
+                ",px=" + pxTag(px, w, h, format, type));
     maybeMutate(kGlTexImage);
 }
 int rec_RwError(int code, ...) {
@@ -1595,11 +1693,18 @@ void* rec_Virt(void* self, long a, long b) {
     } else {
         bs = ptrTag((void*)b);
     }
-    logSink(kVirt, "slot=" + num(Slot) +
-                       ",this=" + ptrTag(self) +
-                       ",a=" + ptrTag((void*)a) +
-                       ",b=" + bs +
-                       ",ret=" + ptrTag(ret));
+    // Batch66: slot6 = RQTexture::Select(uint32 stage);
+    // a stage int, b register sampah. Slot lain tetap.
+    if (Slot == 6)
+        logSink(kVirt, "slot=6,this=" + ptrTag(self) +
+                           ",stage=" + num((long long)a) +
+                           ",ret=" + ptrTag(ret));
+    else
+        logSink(kVirt, "slot=" + num(Slot) +
+                           ",this=" + ptrTag(self) +
+                           ",a=" + ptrTag((void*)a) +
+                           ",b=" + bs +
+                           ",ret=" + ptrTag(ret));
     maybeMutate(kVirt);
     return ret;
 }
@@ -2387,13 +2492,64 @@ std::string snapDiff(const std::string& x, const std::string& y) {
     return " snapdiff=none";
 }
 
+// Batch66 port fault guard tingkat script (batch65 file
+// utama): crash di seed/script/recorder-mutasi antar-claim
+// jadi baris FAULT script=... (script wajib fail), bukan
+// crash agregat tanpa nama. invokeClaim bersarang di
+// depth berikutnya.
+template <typename Fn>
+void runGuarded(const char* what, Fn&& fn) {
+    std::fprintf(stderr, "b66crumb script=%s side=%d\n", what,
+                 g_side);
+    std::fflush(stderr);
+    volatile int depth = (int)g_faultDepth;
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    volatile bool haveHandlers =
+        depth < 4 &&
+        sigaction(SIGSEGV, &sa, &oldSegv) == 0 &&
+        sigaction(SIGBUS, &sa, &oldBus) == 0;
+    volatile sig_atomic_t savedArmed = g_faultArmed;
+    if (haveHandlers &&
+        sigsetjmp(g_faultJmp[depth], 1) != 0) {
+        g_faultDepth = depth;
+        g_faultArmed = savedArmed;
+        g_inClaim = false;
+        g_inRecorder = false;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        out(std::string("FAULT script=") + what +
+            " side=" + num(g_side) +
+            " sig=" + num((int)g_faultSig) +
+            " addr=" + ptrTag(g_faultAddr));
+        return;
+    }
+    if (haveHandlers) {
+        g_faultDepth = depth + 1;
+        g_faultArmed = 1;
+    }
+    fn();
+    if (haveHandlers) {
+        g_faultArmed = savedArmed;
+        g_faultDepth = depth;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+    }
+}
+
+
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const char* what, Fn&& fn) {
     std::vector<std::string> logs[2];
+    g_origSnaps.clear();
     for (int side = 0; side < 2; ++side) {
         g_side = side;
+        g_snapSeq = 0;
         g_out.clear();
         g_pre = Preset{};
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
@@ -2406,8 +2562,10 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_mutFn = nullptr;
         g_seqLen = 0; g_seqPos = 0; g_findVer = 0x36003;
         g_virtFloat = false; g_nLines = 0; g_linePos = 0;
-        seedAll(side);
-        fn(side);
+        runGuarded(what, [&] {
+            seedAll(side);
+            fn(side);
+        });
         logs[side] = g_out;
     }
     if (logs[0] != logs[1]) {
@@ -2427,7 +2585,7 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         return;
     }
     for (const std::string& line : logs[0]) {
-        if (line.rfind("FAULT claim=", 0) == 0) {
+        if (line.rfind("FAULT ", 0) == 0) {
             c.check(false, (std::string(what) +
                             " fault: " + line)
                                .c_str());
@@ -3330,9 +3488,13 @@ void runBuildRq(dt::Ctx& c) {
          "rev__ZN10ES2Texture13boundTexturesE", false, 0, 0},
         {"_ZN15ES2RenderTarget10backBufferE", 0x85248C, 4,
          "rev__ZN15ES2RenderTarget10backBufferE", false, 0, 0}};
+    // Batch66: sink snprintf dilepas di case ini saja;
+    // format konstan APPEND_LINE di-inline compiler rev
+    // (orig PLT) sehingga log asimetris (buildrq @1
+    // batch65). Isi pixelSrc/vertexSrc tetap dibandingkan
+    // lewat snap global + snapx.
     static const SDesc sd[] = {
         {"_Z13OS_SystemChipv", (void*)&recI0<kSystemChip>, 0x32154C},
-        {"snprintf", (void*)&rec_Snprintf, 0},
         {"strcat", (void*)&rec_Strcat, 0},
         {"_Z22GetMobileEffectSettingv", (void*)&recI0<kMobileEffect>, 0x70AD80},
         {"_Z18ATCConvertFromDXT1iiPv", (void*)&recVIIII<kATC1>, 0x25FD80},
@@ -3714,8 +3876,8 @@ void runImage(dt::Ctx& c) {
         {"_Z13RwStreamWriteP8RwStreamPKvj", (void*)&rec_StreamWrite, 0x280A84},
         {"_Z18RwStreamWriteInt32P8RwStreamPKij", (void*)&rec_StreamWriteInt32, 0x27CBE4},
         {"png_create_info_struct", (void*)&recPP<kPngCreateInfo>, 0x28BB34},
-        {"png_create_write_struct_2", (void*)&recPU<kPngCreateWrite>, 0x2A61C4},
-        {"png_create_read_struct_2", (void*)&recPU<kPngCreateRead>, 0x294424},
+        {"png_create_write_struct_2", (void*)&rec_PngCreate<kPngCreateWrite>, 0x2A61C4},
+        {"png_create_read_struct_2", (void*)&rec_PngCreate<kPngCreateRead>, 0x294424},
         {"png_destroy_write_struct", (void*)&recVP<kPngDestroyWrite>, 0x2A66B4},
         {"png_destroy_read_struct", (void*)&recVP<kPngDestroyRead>, 0x2954EC},
         {"png_set_IHDR", (void*)&recVIIII<kPngSetIHDR>, 0x2A3600},

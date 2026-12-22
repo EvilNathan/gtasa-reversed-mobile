@@ -157,6 +157,23 @@ void fillGenericVtable() {
 bool g_variant = false;
 // Triage r19 save/platform: mode 0 base, 1 _v, 2 _w,
 // 3 _x (batch60), 4 _y (batch61), 5 _z (batch62), 6 _aa,
+// 9 _ad (batch66: rerun batch65 354 pass/1 fail/3 crash,
+// 358 case; e74/e75 hijau, sisa e62 crash dua sisi +
+// regresi e61 fail work@72. Akar e62 TERAMATI source+
+// seed: mi generik +0x54=5 = dword tinggi
+// pCustomPlateMaterial (mi+0x50) -> 0x500000000 non-null,
+// CustomCarPlate_TextureCreate deref-nya (orig crash);
+// rev crash lebih awal di CreateRwObject->AddRef->
+// CTxdStore::AddRef(0): ms_pTxdPool rev nullptr (BSS,
+// Initialise tak jalan) vs orig live. _ad: nol-kan
+// mi+0x50 + seed pool txd fixture dua sisi di runCase +
+// mask node moving-list orig-saja (CWorld::Add fake rev:
+// node double-link pool aux+0x9018 + flag pool 0x8811).
+// e61: work@72 = m_owner+pad CVehicleSaveStructure
+// (0x44-47) tak ditulis Construct/operator= dua sisi,
+// sisa stack rev 02 vs orig 00; mask pad work 72+4/81+1/
+// 85+3 (preseden e74), nama _x dipertahankan. Lihat
+// proposals/batch66/save.md)
 // 8 _ac (batch65: rerun batch64 353 pass/2 fail/3 crash,
 // 358 case; sisa e74/e75 fail + e62 crash dua sisi. Akar:
 // e75 self@92 orig=ff rev=00 = ZoneInfoForTraining .data
@@ -223,7 +240,7 @@ int g_probe = -1;
 // movingNode/scanCode/areaCode/colEntity veh + modelling/
 // dirty-link frame root). Diisi runEntry, dipakai compare.
 struct AuxMask { size_t off; size_t len; };
-AuxMask g_auxMasks[8];
+AuxMask g_auxMasks[12];
 int g_auxMaskCount = 0;
 // Batch65 _ac e74: mask pad work multi-rentang.
 AuxMask g_workMasks[4];
@@ -1521,6 +1538,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             if (g_diagSide >= 0 && side != g_diagSide) continue;
             const bool origSide = side == 0;
             Side& s = origSide ? g.o : g.r;
+            // Batch66: mask tak boleh bocor antar entry/
+            // iter (reset lama hanya di blok mode>=7/8).
+            g_auxMaskCount = 0;
+            g_workMaskCount = 0;
             g.resetSide(origSide, iter);
             put<void*>(s.selfBuf, 0,
                        static_cast<void*>(g_genericVtable));
@@ -1964,6 +1985,18 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     put<void*>(root, 0xB0, s.auxBuf + 0x1700);
                     put<void*>(mi, 0, miVtableAA());
                     put<void*>(mi, 0x40, clump);
+                    if (g_mode >= 9) {
+                        // Batch66 _ad: seed generik mi+0x54=5
+                        // = dword tinggi pCustomPlateMaterial
+                        // (mi+0x50, VehicleModelInfo.h
+                        // TERAMATI) -> 0x500000000;
+                        // CustomCarPlate_TextureCreate
+                        // (Vehicle.cpp TERAMATI) deref
+                        // material itu utk texture: crash
+                        // orig. Nol = tak ada plate material,
+                        // jalur false dua sisi.
+                        put<void*>(mi, 0x50, nullptr);
+                    }
                     put<float>(mi, 0x70, 0.7f);
                     put<float>(mi, 0x74, 0.7f);
                     put<int16_t>(mi, 0x7A, 0);
@@ -2042,7 +2075,6 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 auto hasAB = [&](const char* sub) {
                     return std::strstr(e.sym, sub) != nullptr;
                 };
-                g_auxMaskCount = 0;
                 if (hasAB("CRunningScript7Process")) {
                     // Bytecode WAIT 100 (opcode 1, operand
                     // type4 int8): ProcessCommands0To99
@@ -2103,10 +2135,24 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     g_auxMasks[g_auxMaskCount++] = {0x1500 + 0x03, 1};
                     g_auxMasks[g_auxMaskCount++] = {0x1500 + 0x10, 0x10};
                     g_auxMasks[g_auxMaskCount++] = {0x1500 + 0x20, 0x40};
+                    if (g_mode >= 9) {
+                        // Batch66 _ad: CWorld::Add orig live
+                        // (fake rev) -> AddToMovingList
+                        // alokasi node double-link dari pool
+                        // fixture: storage aux+0x9000 stride
+                        // 0x18 slot1 = aux+0x9018 (item veh/
+                        // prev/next live), flag pool1
+                        // aux+0x8811 generasi naik. Rev fake
+                        // tak menulis keduanya.
+                        g_auxMasks[g_auxMaskCount++] = {0x9018, 0x18};
+                        g_auxMasks[g_auxMaskCount++] = {0x8811, 1};
+                        // freeIndex pool double-link
+                        // (objek aux+0x8020+0x14) naik orig saja.
+                        g_auxMasks[g_auxMaskCount++] = {0x8034, 4};
+                    }
                 }
             }
             if (g_mode >= 8) {
-                g_workMaskCount = 0;
                 if (std::strstr(e.sym, "CGangWars4Save")) {
                     // Pad GangWarsSaveBlock tak ditulis Save
                     // (GangWars.cpp TERAMATI): work = size4 +
@@ -2117,6 +2163,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     g_workMasks[g_workMaskCount++] = {81, 3};
                     g_workMasks[g_workMaskCount++] = {94, 2};
                 }
+            }
+            if (std::strstr(e.sym, "CAutomobile4Save")) {
+                // Batch66 e61: work = size4 +
+                // CVehicleSaveStructure 0x80 + Damage.
+                // Pad struktur tak ditulis Construct:
+                // m_owner+pad 0x44-47 (operator=
+                // CMatrixSerialize hanya memcpy 0x40 +
+                // m_pRwMat=0, Maths.cpp TERAMATI), pad
+                // 0x4D, pad 0x51-53 (VehicleSaveStructure.h
+                // TERAMATI) = work 72/81/85. Sisa stack
+                // rev 02 vs orig 00 batch65 (sebelumnya
+                // near-miss float 4x batch60-64). Field
+                // nyata semua tetap dibandingkan.
+                g_workMasks[g_workMaskCount++] = {72, 4};
+                g_workMasks[g_workMaskCount++] = {81, 1};
+                g_workMasks[g_workMaskCount++] = {85, 3};
             }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
@@ -2914,6 +2976,14 @@ void runCase(dt::Ctx& c, int first, int count,
     void** audioVolumes[2] = {nullptr, nullptr};
     void* savedAudioVolumes[2] = {};
     static unsigned char audioVolumesBuf[0x100];
+    // Batch66 _ad e62: pool txd fixture (CreateRwObject
+    // -> AddRef -> CTxdStore::AddRef(mi txdIndex 0) deref
+    // ms_pTxdPool; rev nullptr BSS, orig live).
+    void** txdPool[2] = {nullptr, nullptr};
+    void* savedTxdPool[2] = {};
+    static unsigned char txdPoolBuf[2][0x20];
+    static unsigned char txdObjects[2][0x40];
+    static unsigned char txdFlags[2][0x10];
     if (mode >= 7) {
         const char* plugSyms[3] = {
             "_ZN18CVisibilityPlugins20ms_framePluginOffsetE",
@@ -3021,6 +3091,30 @@ void runCase(dt::Ctx& c, int first, int count,
                                 sizeof audioVolumesBuf);
                     *audioVolumes[side] = audioVolumesBuf;
                 }
+                if (mode >= 9) {
+                    // Layout CTxdPool/TxdDef (TxdStore.h
+                    // TERAMATI): objects+0, byteMap+8,
+                    // size+0x10, firstFree+0x14; refCount
+                    // TxdDef+8. Satu slot cukup (txdIndex
+                    // mi = 0 dua sisi).
+                    txdPool[side] = side
+                        ? c.rev<void**>(
+                              "_ZN9CTxdStore11ms_pTxdPoolE")
+                        : c.orig<void**>(
+                              "_ZN9CTxdStore11ms_pTxdPoolE");
+                    if (txdPool[side]) {
+                        savedTxdPool[side] = *txdPool[side];
+                        std::memset(txdPoolBuf[side], 0, 0x20);
+                        std::memset(txdObjects[side], 0, 0x40);
+                        std::memset(txdFlags[side], 0, 0x10);
+                        put<void*>(txdPoolBuf[side], 0,
+                                   txdObjects[side]);
+                        put<void*>(txdPoolBuf[side], 8,
+                                   txdFlags[side]);
+                        put<int32_t>(txdPoolBuf[side], 0x10, 1);
+                        *txdPool[side] = txdPoolBuf[side];
+                    }
+                }
             }
         }
     }
@@ -3046,6 +3140,8 @@ void runCase(dt::Ctx& c, int first, int count,
             if (audioVolumes[side])
                 *audioVolumes[side] =
                     savedAudioVolumes[side];
+            if (txdPool[side])
+                *txdPool[side] = savedTxdPool[side];
         }
     }
     if (mode >= 5) {
@@ -3613,10 +3709,10 @@ void runCaseDiagAA(dt::Ctx& c, int entryIdx, int side,
     g_probe = -1;
     g_diagSide = -1;
 }
-void runCaseDiagAC(dt::Ctx& c, int entryIdx, int side) {
+void runCaseDiagAD(dt::Ctx& c, int entryIdx, int side) {
     g_diagSide = side;
     g_probe = 0;
-    runCase(c, entryIdx, 1, 8);
+    runCase(c, entryIdx, 1, 9);
     g_probe = -1;
     g_diagSide = -1;
 }
@@ -5465,9 +5561,9 @@ DT_TEST(save_wave15, save_w15_y_e41,
 // fail e127/e129/e192/e202/e203; diag_y 42 survive +
 // 8 crash orig). _y pass dipertahankan, frontier _y ->
 // _z, diag_y dipensiunkan -> diagz probe 9 case.
-DT_TEST(save_wave15, save_w15_ac_e62,
+DT_TEST(save_wave15, save_w15_ad_e62,
     "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
-    runCase(c, 62, 1, 8);
+    runCase(c, 62, 1, 9);
 }
 
 DT_TEST(save_wave15, save_w15_aa_e69,
@@ -5610,12 +5706,12 @@ DT_TEST(save_wave15, save_w15_y_e167,
     runCase(c, 167, 1, 4);
 }
 
-// Batch65 diagac tanpa klaim: lokalisasi sisi e62 _ac
-// (diagab batch64 crash dua sisi). Label firstFail bila
+// Batch66 diagad tanpa klaim: lokalisasi sisi e62 _ad
+// (diagac batch65 crash dua sisi). Label firstFail bila
 // survive.
-DT_TEST(save_wave15, save_w15_diagac_e62_o) {
-    runCaseDiagAC(c, 62, 0);
+DT_TEST(save_wave15, save_w15_diagad_e62_o) {
+    runCaseDiagAD(c, 62, 0);
 }
-DT_TEST(save_wave15, save_w15_diagac_e62_r) {
-    runCaseDiagAC(c, 62, 1);
+DT_TEST(save_wave15, save_w15_diagad_e62_r) {
+    runCaseDiagAD(c, 62, 1);
 }

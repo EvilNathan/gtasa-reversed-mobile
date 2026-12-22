@@ -2801,6 +2801,20 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              "_ZN9CPedStats12LoadPedStatsEv",
              "_ZN29CDecisionMakerTypesFileLoader24LoadDefaultDecisionMakerEv",
              "_ZN10CPlaceName7ProcessEv",
+             // batch66: GetPositionRelativeToOutsideWorld
+             // tidak tercatat di orig (batch65 init
+             // userdisplay+hud #0 logdiff@1/7,8 orig
+             // FindSmallestZoneForPosition(pos=10,20,5)
+             // vs rev GetPositionRelativeToOutsideWorld
+             // lalu Find; wave74 w74_place_proc pola sama
+             // sejak 19 Des): orig meng-inline/tidak
+             // memanggilnya di PlaceName::Process, rev
+             // PLT sink. Exclude simetris: badan asli
+             // kedua sisi, stack entry-exit kosong ->
+             // pos utuh, Find arg sama. Offset outside-
+             // world tetap teruji wave74 (di luar slice).
+             "_ZN17CEntryExitManager33"
+             "GetPositionRelativeToOutsideWorldER7CVector",
              // batch49: ReInitialise ter-inline di rev
              // CHud::Initialise (TERAMATI disasm rev
              // 0xFA75A4 ukuran 0x334, tanpa call),

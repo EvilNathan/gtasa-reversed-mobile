@@ -146,16 +146,23 @@ Self::CTaskComplexPlayHandSignalAnim(AnimationId animId,
 }
 
 Self::~CTaskComplexPlayHandSignalAnim() {
-    const int32 leftModel = m_useFatHands ? 396 : 394;
-    const int32 rightModel = m_useFatHands ? 397 : 395;
-    if (m_referencedLeft)
-        ExtModelRemoveRef(modelInfoPtrs[leftModel]);
-    if (m_referencedRight)
-        ExtModelRemoveRef(modelInfoPtrs[rightModel]);
-    if (m_referencedAnims) {
+    // Orig membaca ulang flag byte +0x20 pada tiap cek
+    // (disasm 0x5D88B0/0x5D897C/0x5D89A8; batch65 A/B
+    // w111_task_dtor_handsignal mut4: bit fat yang diset
+    // perekam RemoveRef pertama membuat RemoveRef kanan
+    // orig ke model 397, rev lama yang meng-cache
+    // left/right sebelum panggilan tetap ke 395). Model
+    // kiri/kanan karena itu dihitung ulang sesudah tiap
+    // panggilan sink, bukan sekali di awal.
+    auto flags = [this]() { return At<uint8>(this, 0x20); };
+    if (flags() & 1)
+        ExtModelRemoveRef(modelInfoPtrs[(flags() & 8) ? 396 : 394]);
+    if (flags() & 2)
+        ExtModelRemoveRef(modelInfoPtrs[(flags() & 8) ? 397 : 395]);
+    if (flags() & 4) {
         ExtRemoveAnimBlockRef(ms_animBlock);
-    } else if (ModelRefCount(leftModel) == 0 ||
-               ModelRefCount(rightModel) == 0) {
+    } else if (ModelRefCount((flags() & 8) ? 396 : 394) == 0 ||
+               ModelRefCount((flags() & 8) ? 397 : 395) == 0) {
         // Ref counts are read after the RemoveRef calls above
         // (TERAMATI). The anim block's streaming model is
         // dropped only when nobody references the block.
