@@ -716,6 +716,14 @@ Sink g_sinks[] = {
     {"_Z12CheckForPumpv", "CheckForPump", "", 'I', ""},
     {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine",
      "ipi", 'I', "readline"},
+    // batch65: callee CPedStats::Initialise di-entry-hook
+    // kedua sisi (lihat setupCaseInner). Indeks 147/148.
+    {"_ZN9CPedStats12LoadPedStatsEv",
+     "CPedStats::LoadPedStats", "", 'I', ""},
+    {"_ZN29CDecisionMakerTypesFileLoader24"
+     "LoadDefaultDecisionMakerEv",
+     "CDecisionMakerTypesFileLoader::"
+     "LoadDefaultDecisionMaker", "", 'I', ""},
 };
 constexpr int kNumSinks = sizeof(g_sinks) / sizeof(g_sinks[0]);
 int sinkId(const char* label) {
@@ -1604,6 +1612,8 @@ B2_REC(143);
 B2_REC(144);
 B2_REC(145);
 B2_REC(146);
+B2_REC(147);
+B2_REC(148);
 void* g_recFn[kNumSinks] = {
     (void*)&b2cm_rec_0,
     (void*)&b2cm_rec_1,
@@ -1752,6 +1762,8 @@ void* g_recFn[kNumSinks] = {
     (void*)&b2cm_rec_144,
     (void*)&b2cm_rec_145,
     (void*)&b2cm_rec_146,
+    (void*)&b2cm_rec_147,
+    (void*)&b2cm_rec_148,
 };
 
 // ------------------------------------------------------------ virtual
@@ -1923,9 +1935,57 @@ struct GotPatch {
         ok = false;
     }
 };
+// batch65: entry-hook pola batch3 AddRemap/wave55 untuk
+// sink tanpa slot GOT rev yang badan aslinya tak bisa
+// jalan simetris (LoadPedStats se-TU PedStats.cpp rev
+// direct-bl; LoadDefaultDecisionMaker mengalokasi
+// CDecisionMakerTypes 0xF1C0 ke arena alloc fab15
+// 0x8000 -> overflow mengorupsi g_out rev, batch64
+// init log 502 vs 0 + fabdiff F15 -1). Hook kedua sisi
+// ke perekam sink yang sama; klaim Initialise tetap
+// teramati alloc+default+2 panggilan callee.
+struct EntryHook {
+    void* fn = nullptr;
+    unsigned char saved[16] = {};
+    bool ok = false;
+    bool writeBytes(const unsigned char* bytes) {
+        long ps = sysconf(_SC_PAGESIZE);
+        if (!fn || ps <= 0) return false;
+        uintptr_t page =
+            reinterpret_cast<uintptr_t>(fn) & ~(uintptr_t)(ps - 1);
+        size_t len = (size_t)ps + 16;
+        if (mprotect(reinterpret_cast<void*>(page), len,
+                     PROT_READ | PROT_WRITE) != 0)
+            return false;
+        std::memcpy(fn, bytes, 16);
+        __builtin___clear_cache(static_cast<char*>(fn),
+                                static_cast<char*>(fn) + 16);
+        return mprotect(reinterpret_cast<void*>(page), len,
+                        PROT_READ | PROT_EXEC) == 0;
+    }
+    bool apply(void* target, void* value) {
+        fn = target;
+        if (!fn) return false;
+        std::memcpy(saved, fn, 16);
+        unsigned char bytes[16];
+        uint32_t ldr = 0x58000050u; // ldr x16, #8
+        uint32_t br = 0xD61F0200u;  // br x16
+        std::memcpy(bytes, &ldr, 4);
+        std::memcpy(bytes + 4, &br, 4);
+        std::memcpy(bytes + 8, &value, 8);
+        ok = writeBytes(bytes);
+        return ok;
+    }
+    void restore() {
+        if (ok) writeBytes(saved);
+        ok = false;
+    }
+};
 struct PatchSet {
     std::vector<GotPatch> patches;
+    std::vector<EntryHook> hooks;
     void restore() {
+        for (auto& h : hooks) h.restore();
         for (auto& p : patches) p.restore();
     }
     ~PatchSet() { restore(); }
@@ -2068,6 +2128,37 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
         if (std::strcmp(g_sinks[s].mangled,
                         "_ZN11CFileLoader8LoadLineEy") == 0)
             excluded = true;
+        // batch65: LoadPedStats/LoadDefaultDecisionMaker
+        // selalu entry-hook kedua sisi (lihat EntryHook),
+        // apa pun exclude case. Nama exclude lama
+        // "_ZN29CDecisionMakerTypesFileLoader24LoadDefaultDecisionMakerEv"
+        // salah kelas (bukan simbol nyata) sehingga badan
+        // asli jalan asimetris batch64.
+        {
+            uintptr_t hookAddr = 0;
+            if (!std::strcmp(g_sinks[s].mangled,
+                             "_ZN9CPedStats12LoadPedStatsEv"))
+                hookAddr = 0x5605F8;
+            else if (!std::strcmp(
+                         g_sinks[s].mangled,
+                         "_ZN29CDecisionMakerTypesFileLoader24"
+                         "LoadDefaultDecisionMakerEv"))
+                hookAddr = 0x560780;
+            if (hookAddr) {
+                void* targets[2] = {
+                    reinterpret_cast<void*>(base + hookAddr),
+                    c.revNamedFn((std::string("rev_") +
+                                  g_sinks[s].mangled)
+                                     .c_str())};
+                for (int side = 0; side < 2; ++side) {
+                    patches.hooks.emplace_back();
+                    if (!patches.hooks.back().apply(
+                            targets[side], g_recFn[s]))
+                        ok = false;
+                }
+                continue;
+            }
+        }
         if (excluded) continue;
         int found[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
@@ -2708,7 +2799,7 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              "_ZN14SurfaceInfos_c16LoadSurfaceInfosEv",
              "_ZN14SurfaceInfos_c21LoadSurfaceAudioInfosEv",
              "_ZN9CPedStats12LoadPedStatsEv",
-             "_ZN9CPedStats25LoadDefaultDecisionMakerEv",
+             "_ZN29CDecisionMakerTypesFileLoader24LoadDefaultDecisionMakerEv",
              "_ZN10CPlaceName7ProcessEv",
              // batch49: ReInitialise ter-inline di rev
              // CHud::Initialise (TERAMATI disasm rev
@@ -2787,7 +2878,11 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                            });
              return std::string("ok");
          },
-         {"CALL CPedStats::Initialise"}, {"asing"}},
+         {"CALL CPedStats::Initialise",
+          "CPedStats::LoadPedStats[sink]",
+          "CDecisionMakerTypesFileLoader::"
+          "LoadDefaultDecisionMaker[sink]"},
+         {"asing"}},
         {"init userdisplay+hud #0 CUserDisplay::Process",
          [] {
              entitySeed(1, 3, 7, 0x81, 10, 20, 5, 9);
@@ -3937,7 +4032,7 @@ DT_TEST(batch2_coremath, batch2_coremath_diag_init_setup) {
              "_ZN14SurfaceInfos_c16LoadSurfaceInfosEv",
              "_ZN14SurfaceInfos_c21LoadSurfaceAudioInfosEv",
              "_ZN9CPedStats12LoadPedStatsEv",
-             "_ZN9CPedStats25LoadDefaultDecisionMakerEv",
+             "_ZN29CDecisionMakerTypesFileLoader24LoadDefaultDecisionMakerEv",
              "_ZN10CPlaceName7ProcessEv",
              "_ZN4CHud12ReInitialiseEv"},
             "diag-init"))

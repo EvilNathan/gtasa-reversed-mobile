@@ -157,6 +157,21 @@ void fillGenericVtable() {
 bool g_variant = false;
 // Triage r19 save/platform: mode 0 base, 1 _v, 2 _w,
 // 3 _x (batch60), 4 _y (batch61), 5 _z (batch62), 6 _aa,
+// 8 _ac (batch65: rerun batch64 353 pass/2 fail/3 crash,
+// 358 case; sisa e74/e75 fail + e62 crash dua sisi. Akar:
+// e75 self@92 orig=ff rev=00 = ZoneInfoForTraining .data
+// -1 vs rev init 0 (fix source GangWars.cpp); e74 work@5
+// pad GangWarsSaveBlock orig=7c rev=00, poison tak menutup
+// frame Save -> mask 3 rentang pad work mode8; e62 seed
+// dummy _ab memakai _ZN20CAEVehicleAudioEntity (kelas 21
+// char, tak pernah ter-resolve, pelajaran wave14 batch46)
+// + seed nol = jalur slot-bebas RequestBankSlot ->
+// CancelSounds/LoadSoundBank hardware nol, dan
+// m_pAudioEventVolumes BSS-null di-deref Initialise[0x4D]
+// dua sisi. _ac: nama _ZN21 + dummy all-in-use (BankId-1/
+// users1, RequestBankSlot=-1 tanpa hardware, pola wave14
+// seedVariant4) + volumes buffer nol dua sisi. Lihat
+// proposals/batch65/save.md)
 // 7 _ab (batch64: rerun batch63 345 pass/7 fail/5 crash;
 // _aa hijau 7/8, sisa e62 crash dua sisi + regresi
 // nondeterministik w15_9/11_5_v/18_3. Akar: padding stack
@@ -210,6 +225,9 @@ int g_probe = -1;
 struct AuxMask { size_t off; size_t len; };
 AuxMask g_auxMasks[8];
 int g_auxMaskCount = 0;
+// Batch65 _ac e74: mask pad work multi-rentang.
+AuxMask g_workMasks[4];
+int g_workMaskCount = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
     std::memset(const_cast<unsigned char*>(buf), 0xA5, sizeof buf);
@@ -2087,6 +2105,19 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     g_auxMasks[g_auxMaskCount++] = {0x1500 + 0x20, 0x40};
                 }
             }
+            if (g_mode >= 8) {
+                g_workMaskCount = 0;
+                if (std::strstr(e.sym, "CGangWars4Save")) {
+                    // Pad GangWarsSaveBlock tak ditulis Save
+                    // (GangWars.cpp TERAMATI): work = size4 +
+                    // block, pad block 0x01-03/0x4D-4F/0x5A-5B
+                    // = work 5/81/94. Byte stack orig 7c vs
+                    // rev 00 batch64, poison tak menutup.
+                    g_workMasks[g_workMaskCount++] = {5, 3};
+                    g_workMasks[g_workMaskCount++] = {81, 3};
+                    g_workMasks[g_workMaskCount++] = {94, 2};
+                }
+            }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
                 // empty bytecode; bActive +0x114 stays 0.
@@ -2404,14 +2435,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
         // (DeleteWorkBuffer nulls _ms_WorkBuffer -- the
         // bytes no longer exist to compare).
         if (g.workBufferAlive(true) && g.workBufferAlive(false)) {
-            if (g_workMaskOff >= 0) {
+            if (g_workMaskOff >= 0 || g_workMaskCount > 0) {
                 static unsigned char wo[0x20000], wr[0x20000];
                 std::memcpy(wo, g.o.workBuf, 0x20000);
                 std::memcpy(wr, g.r.workBuf, 0x20000);
-                std::memset(wo + g_workMaskOff, 0,
-                            static_cast<size_t>(g_workMaskLen));
-                std::memset(wr + g_workMaskOff, 0,
-                            static_cast<size_t>(g_workMaskLen));
+                if (g_workMaskOff >= 0) {
+                    std::memset(wo + g_workMaskOff, 0,
+                                static_cast<size_t>(g_workMaskLen));
+                    std::memset(wr + g_workMaskOff, 0,
+                                static_cast<size_t>(g_workMaskLen));
+                }
+                for (int wi = 0; wi < g_workMaskCount; ++wi) {
+                    std::memset(wo + g_workMasks[wi].off, 0,
+                                g_workMasks[wi].len);
+                    std::memset(wr + g_workMasks[wi].off, 0,
+                                g_workMasks[wi].len);
+                }
                 expectNorm(c, g, wo, wr, 0x20000,
                            (lbl + ":work").c_str());
             } else {
@@ -2870,6 +2909,11 @@ void runCase(dt::Ctx& c, int first, int count,
     int16_t savedDummyNext[2] = {};
     void** playerDriver[2] = {nullptr, nullptr};
     void* savedPlayerDriver[2] = {};
+    // Batch65 _ac: m_pAudioEventVolumes (Initialise deref
+    // [0x4D] tanpa cek null, BSS-null dua sisi).
+    void** audioVolumes[2] = {nullptr, nullptr};
+    void* savedAudioVolumes[2] = {};
+    static unsigned char audioVolumesBuf[0x100];
     if (mode >= 7) {
         const char* plugSyms[3] = {
             "_ZN18CVisibilityPlugins20ms_framePluginOffsetE",
@@ -2917,40 +2961,66 @@ void runCase(dt::Ctx& c, int first, int count,
                     *pluginOff[side][j] = plugVals[j];
                 }
             }
-            dummySlots[side] = side
-                ? c.rev<unsigned char*>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "18s_DummyEngineSlotsE")
-                : c.orig<unsigned char*>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "18s_DummyEngineSlotsE");
-            if (dummySlots[side]) {
-                std::memcpy(savedDummy[side],
-                            dummySlots[side], 0x28);
-                std::memset(dummySlots[side], 0, 0x28);
-            }
-            dummyNext[side] = side
-                ? c.rev<int16_t*>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "21s_NextDummyEngineSlotE")
-                : c.orig<int16_t*>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "21s_NextDummyEngineSlotE");
-            if (dummyNext[side]) {
-                savedDummyNext[side] = *dummyNext[side];
-                *dummyNext[side] = 0;
-            }
-            playerDriver[side] = side
-                ? c.rev<void**>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "15s_pPlayerDriverE")
-                : c.orig<void**>(
-                      "_ZN20CAEVehicleAudioEntity"
-                      "15s_pPlayerDriverE");
-            if (playerDriver[side]) {
-                savedPlayerDriver[side] =
-                    *playerDriver[side];
-                *playerDriver[side] = nullptr;
+            // Batch65 _ac: nama _ab _ZN20... tak pernah
+            // ter-resolve (kelas 21 char); seed hanya
+            // mode>=8 agar case _ab pass tak berubah.
+            // Dummy all-in-use: RequestBankSlot=-1 tanpa
+            // CancelSounds/LoadSoundBank (pola wave14).
+            if (mode >= 8) {
+                dummySlots[side] = side
+                    ? c.rev<unsigned char*>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "18s_DummyEngineSlotsE")
+                    : c.orig<unsigned char*>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "18s_DummyEngineSlotsE");
+                if (dummySlots[side]) {
+                    std::memcpy(savedDummy[side],
+                                dummySlots[side], 0x28);
+                    for (int i = 0; i < 10; ++i) {
+                        put<int16_t>(dummySlots[side],
+                                     i * 4, -1);
+                        put<int16_t>(dummySlots[side],
+                                     i * 4 + 2, 1);
+                    }
+                }
+                dummyNext[side] = side
+                    ? c.rev<int16_t*>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "21s_NextDummyEngineSlotE")
+                    : c.orig<int16_t*>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "21s_NextDummyEngineSlotE");
+                if (dummyNext[side]) {
+                    savedDummyNext[side] = *dummyNext[side];
+                    *dummyNext[side] = 0;
+                }
+                playerDriver[side] = side
+                    ? c.rev<void**>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "15s_pPlayerDriverE")
+                    : c.orig<void**>(
+                          "_ZN21CAEVehicleAudioEntity"
+                          "15s_pPlayerDriverE");
+                if (playerDriver[side]) {
+                    savedPlayerDriver[side] =
+                        *playerDriver[side];
+                    *playerDriver[side] = nullptr;
+                }
+                audioVolumes[side] = side
+                    ? c.rev<void**>(
+                          "_ZN14CAEAudioEntity"
+                          "20m_pAudioEventVolumesE")
+                    : c.orig<void**>(
+                          "_ZN14CAEAudioEntity"
+                          "20m_pAudioEventVolumesE");
+                if (audioVolumes[side]) {
+                    savedAudioVolumes[side] =
+                        *audioVolumes[side];
+                    std::memset(audioVolumesBuf, 0,
+                                sizeof audioVolumesBuf);
+                    *audioVolumes[side] = audioVolumesBuf;
+                }
             }
         }
     }
@@ -2973,6 +3043,9 @@ void runCase(dt::Ctx& c, int first, int count,
             if (playerDriver[side])
                 *playerDriver[side] =
                     savedPlayerDriver[side];
+            if (audioVolumes[side])
+                *audioVolumes[side] =
+                    savedAudioVolumes[side];
         }
     }
     if (mode >= 5) {
@@ -3540,10 +3613,10 @@ void runCaseDiagAA(dt::Ctx& c, int entryIdx, int side,
     g_probe = -1;
     g_diagSide = -1;
 }
-void runCaseDiagAB(dt::Ctx& c, int entryIdx, int side) {
+void runCaseDiagAC(dt::Ctx& c, int entryIdx, int side) {
     g_diagSide = side;
     g_probe = 0;
-    runCase(c, entryIdx, 1, 7);
+    runCase(c, entryIdx, 1, 8);
     g_probe = -1;
     g_diagSide = -1;
 }
@@ -3865,14 +3938,14 @@ DT_TEST(save_wave15, save_w15_ab_e73,
     runCase(c, 73, 1, 7);
 }
 
-DT_TEST(save_wave15, save_w15_ab_e74,
+DT_TEST(save_wave15, save_w15_ac_e74,
     "_ZN9CGangWars4SaveEv") {
-    runCase(c, 74, 1, 7);
+    runCase(c, 74, 1, 8);
 }
 
-DT_TEST(save_wave15, save_w15_ab_e75,
+DT_TEST(save_wave15, save_w15_ac_e75,
     "_ZN22CGangWarsSaveStructure9ConstructEv") {
-    runCase(c, 75, 1, 7);
+    runCase(c, 75, 1, 8);
 }
 
 DT_TEST(save_wave15, save_w15_ab_e76,
@@ -5392,9 +5465,9 @@ DT_TEST(save_wave15, save_w15_y_e41,
 // fail e127/e129/e192/e202/e203; diag_y 42 survive +
 // 8 crash orig). _y pass dipertahankan, frontier _y ->
 // _z, diag_y dipensiunkan -> diagz probe 9 case.
-DT_TEST(save_wave15, save_w15_ab_e62,
+DT_TEST(save_wave15, save_w15_ac_e62,
     "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
-    runCase(c, 62, 1, 7);
+    runCase(c, 62, 1, 8);
 }
 
 DT_TEST(save_wave15, save_w15_aa_e69,
@@ -5537,12 +5610,12 @@ DT_TEST(save_wave15, save_w15_y_e167,
     runCase(c, 167, 1, 4);
 }
 
-// Batch64 diagab tanpa klaim: lokalisasi sisi e62 _ab
-// (diagaa batch63 pensiun: e69/e217/cloud terjawab hijau
-// _aa, e62 crash dua sisi). Label firstFail bila survive.
-DT_TEST(save_wave15, save_w15_diagab_e62_o) {
-    runCaseDiagAB(c, 62, 0);
+// Batch65 diagac tanpa klaim: lokalisasi sisi e62 _ac
+// (diagab batch64 crash dua sisi). Label firstFail bila
+// survive.
+DT_TEST(save_wave15, save_w15_diagac_e62_o) {
+    runCaseDiagAC(c, 62, 0);
 }
-DT_TEST(save_wave15, save_w15_diagab_e62_r) {
-    runCaseDiagAB(c, 62, 1);
+DT_TEST(save_wave15, save_w15_diagac_e62_r) {
+    runCaseDiagAC(c, 62, 1);
 }

@@ -698,12 +698,15 @@ int check_header(GzStream* s) {
     // dinolkan di jalur sukses (tidak ada store orig).
     // Batch63/64 TERAMATI: fungsi orig efektif void; w0
     // sisa bukan z_err dan caller mengabaikannya.
-    // Mismatch: w0 = avail_in SEBELUM byte mismatch
-    // dikonsumsi (0x2b0c84 ldr w0,avail; get_byte inline
-    // menyimpan avail-1 tanpa mengubah w0; exit mismatch
-    // 0x2b0d24 tidak menyentuh w0) -- batch63 rerun kind2
-    // plain-data orig rc10 rev9 membuktikan model lama
-    // (avail sesudah konsumsi, sebelum rewind) salah.
+    // Mismatch: w0 = avail_in sesudah refill fread,
+    // sebelum byte mismatch dikonsumsi (0x2b0c84 ldr
+    // w0,avail; bila avail 0 fread mengembalikan jumlah
+    // byte ke w0 0x2b0ca8; get_byte inline menyimpan
+    // avail-1 tanpa mengubah w0; exit mismatch 0x2b0d24
+    // tidak menyentuh w0). Batch64 kind2 plain-data
+    // avail awal 0 -> fread 10 -> orig rc10, model
+    // availBefore pra-get_byte rev rc0 salah: yang benar
+    // avail sesudah konsumsi + 1 (sebelum rewind).
     // EOF mismatch: w0 = hasil ferror (0 di fixture).
     // FHCRC: byte kedua menyimpan
     // avail-1 tanpa mengurangi w0 (0x2b11ac), jadi return
@@ -711,12 +714,12 @@ int check_header(GzStream* s) {
     // ferror) BELUM TERBUKTI di fixture (ferror=0).
     static constexpr int kGzMagic[2] = {0x1f, 0x8b};
     for (int len = 0; len < 2; ++len) {
-        int availBefore = int(s->stream.avail_in);
         int c = gz_get_byte(s);
         if (c != kGzMagic[len]) {
-            // EOF: w0 orig = hasil ferror; fixture ferror=0
-            // dan availBefore=0 pada jalur EOF itu.
-            int avail = c == EOF ? 0 : availBefore;
+            // EOF: w0 orig = hasil ferror (0 di fixture).
+            int avail = c == EOF
+                            ? 0
+                            : int(s->stream.avail_in) + 1;
             if (len != 0) {
                 ++s->stream.avail_in;
                 --s->stream.next_in;

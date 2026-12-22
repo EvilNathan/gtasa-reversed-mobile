@@ -631,7 +631,7 @@ std::uint32_t TexelToColor8888(void* texel) {
         r = (v >> 8) & 0xf8; g = (v >> 3) & 0xfc; b = (v << 3) & 0xff; a = 0xff;
     } else if (s_srcType == 0x8034 && s_srcFormat == 0x1908) { // 5551
         std::uint16_t v; std::memcpy(&v, p, 2);
-        r = (v >> 8) & 0xf8; g = (v >> 3) & 0xf8; b = (v << 2) & 0xff; a = (v & 1) ? 0xff : 0;
+        r = (v >> 8) & 0xf8; g = (v >> 3) & 0xf8; b = (v << 2) & 0xf8; a = (v & 1) ? 0xff : 0; // batch65: mask pre-shift orig 0x3fff8, bit alpha tak masuk blue
     } else {
         NVLogError("TexelToColor8888", "Unsupported format/type pair [0x%x 0x%x]", s_srcFormat, s_srcType);
     }

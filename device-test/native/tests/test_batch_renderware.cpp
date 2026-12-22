@@ -281,7 +281,12 @@ std::string ptrTag(const void* p) {
     FlagGuard fg_;
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
-    if (v < 0x10000) return "int" + num((long long)v);
+    // Batch65: nilai 32-bit (sentinel/out int yang tidak
+    // ditulis state invalid, mis. renderstate state=0
+    // out=0xA5A5A5A5) bukan pointer; pointer A/B 64-bit
+    // kanonis selalu >4GB, jadi tag int, bukan asing.
+    if (v < 0x100000000ull)
+        return "int" + num((long long)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
     for (int i = 0; i < kNumFab; ++i) {
@@ -314,21 +319,38 @@ std::string floatsTag(const float* p, int n) {
     }
     return r + ")";
 }
-uint64_t hashNorm(const unsigned char* p, size_t n) {
+// Batch65 akar snapdiff: pointer fabrikasi/global sering
+// tak-sejajar (entry texturedb stride 31, instance @+0x17;
+// payload RQ, struct packed). Scan lama hanya offset
+// kelipatan 8, jadi kata pointer itu lolos normalisasi
+// dan hash beda antar sisi walau log arg sama
+// (snapdiff=f2 texturedb, g0 pipe, f0/f6/g7 di file
+// batch2-4 yang pola sama). Scan semua offset byte;
+// deteksi dari salinan asli, kode ditulis ke buf.
+// False-positive pola seed praktis nol: nilai harus
+// persis menunjuk fabrikasi/global/stack/DSO.
+std::vector<unsigned char> normBuf(const unsigned char* p,
+                                   size_t n) {
     FlagGuard fg_;
-    std::vector<unsigned char> buf(p, p + n);
-    for (size_t off = 0; off + 8 <= n; off += 8) {
+    std::vector<unsigned char> orig(p, p + n);
+    std::vector<unsigned char> buf = orig;
+    for (size_t off = 0; off + 8 <= n; ++off) {
         uintptr_t w;
-        std::memcpy(&w, buf.data() + off, 8);
-        if (!w) continue;
+        std::memcpy(&w, orig.data() + off, 8);
+        // Pointer kanonis A/B >4GB dan <2^48; saring
+        // cepat pola seed sebelum cek rentang.
+        if (w < 0x100000000ull || (w >> 48)) continue;
         uint64_t code = 0;
         const unsigned char* q =
             reinterpret_cast<const unsigned char*>(w);
-        for (int i = 0; i < kNumFab && !code; ++i) {
-            const unsigned char* base = g_fab[g_side][i];
-            if (q >= base && q < base + kFabSize)
-                code = 0xFAB0000000000000ull |
-                       (uint64_t)i << 20 | (uint64_t)(q - base);
+        // Fabrikasi satu array kontigu 32x0x800.
+        const unsigned char* fabBase = g_fab[g_side][0];
+        if (q >= fabBase &&
+            q < fabBase + kNumFab * kFabSize) {
+            size_t rel = (size_t)(q - fabBase);
+            code = 0xFAB0000000000000ull |
+                   (uint64_t)(rel / kFabSize) << 20 |
+                   (uint64_t)(rel % kFabSize);
         }
         for (int i = 0; i < g_nGlob && !code; ++i) {
             const unsigned char* base = glob(g_side, i);
@@ -342,6 +364,11 @@ uint64_t hashNorm(const unsigned char* p, size_t n) {
             code = 0xD500000000000000ull;
         if (code) std::memcpy(buf.data() + off, &code, 8);
     }
+    return buf;
+}
+uint64_t hashNorm(const unsigned char* p, size_t n) {
+    FlagGuard fg_;
+    std::vector<unsigned char> buf = normBuf(p, n);
     uint64_t h = 1469598103934665603ull;
     for (unsigned char b : buf) {
         h ^= b;
@@ -356,21 +383,69 @@ std::string hashTag(const unsigned char* p, size_t n) {
                   (unsigned long long)hashNorm(p, n));
     return buf;
 }
+// Batch65 diag snapdiff: hash saja tidak menamai byte
+// yang beda (pipe g0). Snap orig (ternormalisasi)
+// disimpan per urutan panggilan (cap 128); snap rev
+// yang beda menambah snapx=<seg>@<off>:<orig>/<rev>
+// (byte hex pertama beda) sesudah kurung snap, jadi
+// firstFail menamai akar, bukan cuma indeks segmen.
+// Snap sama tidak berubah formatnya.
+int g_snapSeq = 0;
+std::vector<std::vector<std::pair<std::string,
+                                  std::vector<unsigned char>>>>
+    g_origSnaps;
 std::string snap() {
     FlagGuard fg_;
+    std::vector<std::pair<std::string,
+                          std::vector<unsigned char>>>
+        segs;
     std::string s = "g[";
     for (int i = 0; i < g_nGlob; ++i) {
         size_t sn = g_gdesc[i].snapSize ? g_gdesc[i].snapSize
                                         : g_gdesc[i].size;
         if (i) s += ",";
-        s += hashTag(glob(g_side, i) + g_gdesc[i].snapOff, sn);
+        const unsigned char* gp =
+            glob(g_side, i) + g_gdesc[i].snapOff;
+        s += hashTag(gp, sn);
+        segs.push_back({"g" + num(i), normBuf(gp, sn)});
     }
     s += "]f[";
     for (int i = 0; i < kNumFab; ++i) {
         if (i) s += ",";
         s += hashTag(g_fab[g_side][i], kFabSize);
+        segs.push_back(
+            {"f" + num(i), normBuf(g_fab[g_side][i], kFabSize)});
     }
-    return s + "]";
+    s += "]";
+    int seq = g_snapSeq++;
+    if (g_side == 0) {
+        if (seq < 128) {
+            if ((int)g_origSnaps.size() <= seq)
+                g_origSnaps.resize(seq + 1);
+            g_origSnaps[seq] = segs;
+        }
+    } else if (seq < (int)g_origSnaps.size()) {
+        const auto& orig = g_origSnaps[seq];
+        for (size_t i = 0; i < segs.size() && i < orig.size();
+             ++i) {
+            const auto& a = orig[i].second;
+            const auto& b = segs[i].second;
+            size_t n = a.size() < b.size() ? a.size() : b.size();
+            size_t off = 0;
+            while (off < n && a[off] == b[off]) ++off;
+            if (off < n || a.size() != b.size()) {
+                char buf[96];
+                std::snprintf(
+                    buf, sizeof buf, " snapx=%s@%zu:%02x/%02x",
+                    segs[i].first.c_str(), off,
+                    off < a.size() ? a[off] : 0,
+                    off < b.size() ? b[off] : 0);
+                s += buf;
+                break;
+            }
+        }
+    }
+    return s;
 }
 
 enum Sink {
@@ -2037,13 +2112,66 @@ std::string snapDiff(const std::string& x, const std::string& y) {
     return " snapdiff=none";
 }
 
+// Batch65: fault guard invokeClaim saja tidak menangkap
+// crash di luar claim (seed/script/recorder mutasi/
+// teardown antar-claim; brw_es2shader/es2texture crash
+// agregat batch64 tanpa FAULT). Guard tingkat script
+// membungkus seluruh fn(side): fault di luar claim jadi
+// baris FAULT script=... (script wajib fail), sisi
+// berikutnya tetap jalan untuk diag. invokeClaim
+// bersarang di depth berikutnya seperti sebelumnya.
+template <typename Fn>
+void runGuarded(const char* what, Fn&& fn) {
+    std::fprintf(stderr, "b65crumb script=%s side=%d\n", what,
+                 g_side);
+    std::fflush(stderr);
+    volatile int depth = (int)g_faultDepth;
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    volatile bool haveHandlers =
+        depth < 4 &&
+        sigaction(SIGSEGV, &sa, &oldSegv) == 0 &&
+        sigaction(SIGBUS, &sa, &oldBus) == 0;
+    volatile sig_atomic_t savedArmed = g_faultArmed;
+    if (haveHandlers &&
+        sigsetjmp(g_faultJmp[depth], 1) != 0) {
+        g_faultDepth = depth;
+        g_faultArmed = savedArmed;
+        g_inClaim = false;
+        g_inRecorder = false;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        out(std::string("FAULT script=") + what +
+            " side=" + num(g_side) +
+            " sig=" + num((int)g_faultSig) +
+            " addr=" + ptrTag(g_faultAddr));
+        return;
+    }
+    if (haveHandlers) {
+        g_faultDepth = depth + 1;
+        g_faultArmed = 1;
+    }
+    fn();
+    if (haveHandlers) {
+        g_faultArmed = savedArmed;
+        g_faultDepth = depth;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+    }
+}
+
 template <typename Fn>
 void script(dt::Ctx& c, const std::vector<std::string>& want,
             const std::vector<std::string>& absent,
             const char* what, Fn&& fn) {
     std::vector<std::string> logs[2];
+    g_origSnaps.clear();
     for (int side = 0; side < 2; ++side) {
         g_side = side;
+        g_snapSeq = 0;
         g_out.clear();
         g_pre = Preset{};
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
@@ -2055,7 +2183,7 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_mutated = false;
         g_mutFn = nullptr;
         seedAll(side);
-        fn(side);
+        runGuarded(what, [&] { fn(side); });
         logs[side] = g_out;
     }
     if (logs[0] != logs[1]) {
@@ -2075,7 +2203,7 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         return;
     }
     for (const std::string& line : logs[0]) {
-        if (line.rfind("FAULT claim=", 0) == 0) {
+        if (line.rfind("FAULT ", 0) == 0) {
             c.check(false, (std::string(what) +
                             " fault: " + line)
                                .c_str());
@@ -2530,7 +2658,7 @@ void runMisc(dt::Ctx& c) {
            {"emu_ShutdownShaders[sink](",
             "emu_ShutdownAltRenderTarget[sink](",
             "emu_ShutdownImm[sink](",
-            "printf[sink](fmt=\"%s(%d): PERF WARNING: %s\\n\"",
+            "printf[sink](fmt=\"%s(%d): PERF WARNING: %s?\"",
             "opNew[sink](n=32,ret=F7+0x0,",
             "EmuShaderC1[sink](this=F7+0x0,",
             "EmuShaderD1[sink](p=F7+0x0,",
@@ -2804,7 +2932,11 @@ void runStalacPipe(dt::Ctx& c) {
                });
                out("call StalacMiteAlloc fail ret=" + ptrTag(ret) +
                    " " + snap());
-               g_pre.retInt[kPipelineOpenSink][0] = 1;
+               // Batch65: callIdx kumulatif; preset indeks 0
+               // saja membuat open kedua (fail) membaca
+               // default 7 (truthy) -> ret=F2, bukan NULL.
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kPipelineOpenSink][i] = 1;
                invokeClaim(2, [&](void* fn) {
                    ret = reinterpret_cast<void* (*)(void*, int,
                                                     int)>(
@@ -2812,7 +2944,8 @@ void runStalacPipe(dt::Ctx& c) {
                });
                out("call RenderPipelineOpen ret=" + ptrTag(ret) +
                    " " + snap());
-               g_pre.retInt[kPipelineOpenSink][0] = 0;
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kPipelineOpenSink][i] = 0;
                invokeClaim(2, [&](void* fn) {
                    ret = reinterpret_cast<void* (*)(void*, int,
                                                     int)>(
@@ -3058,7 +3191,8 @@ void runES2Texture(dt::Ctx& c) {
                });
                seed(side);
                putVal<void*>(side, 1, 0x28, nullptr);
-               g_pre.retInt[kGetTextureSize][0] = 8192;
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kGetTextureSize][i] = 8192;
                invokeClaim(1, [&](void* fn) {
                    reinterpret_cast<void (*)(void*)>(fn)(
                        fab(side, 1));
@@ -3322,9 +3456,14 @@ void runTextureDb(dt::Ctx& c) {
                    " " + snap());
                // LoadPNG create path.
                makeEntry(side, fab(side, 2), nullptr, 0, 0x3000);
-               g_pre.retTag[kPngRead][0] = 17;
-               g_pre.retInt[kImageFindFormat][0] = 64;
-               g_pre.retTag[kRasterCreate][0] = 11;
+               // Batch65: preset semua indeks; reuse path
+               // adalah panggilan kedua tiap sink.
+               for (int i = 0; i < 4; ++i) {
+                   g_pre.retTag[kPngRead][i] = 17;
+                   g_pre.retInt[kImageFindFormat][i] = 64;
+                   g_pre.retTag[kRasterCreate][i] = 11;
+                   g_pre.retTag[kTextureCreate][i] = 12;
+               }
                g_pre.retTag[kTextureCreate][0] = 12;
                void* pret = nullptr;
                invokeClaim(2, [&](void* fn) {
@@ -3339,9 +3478,14 @@ void runTextureDb(dt::Ctx& c) {
                makeTexture(side, 10, 13, 14, 1, 64, 32);
                makeEntry(side, fab(side, 2), fab(side, 10), 0,
                          0x3000);
-               g_pre.retTag[kPngRead][0] = 17;
-               g_pre.retInt[kImageFindFormat][0] = 64;
-               g_pre.retTag[kRasterCreate][0] = 11;
+               // Batch65: preset semua indeks; reuse path
+               // adalah panggilan kedua tiap sink.
+               for (int i = 0; i < 4; ++i) {
+                   g_pre.retTag[kPngRead][i] = 17;
+                   g_pre.retInt[kImageFindFormat][i] = 64;
+                   g_pre.retTag[kRasterCreate][i] = 11;
+                   g_pre.retTag[kTextureCreate][i] = 12;
+               }
                invokeClaim(2, [&](void* fn) {
                    pret = reinterpret_cast<void* (*)(void*,
                                                      const char*)>(
@@ -3945,8 +4089,12 @@ void runP2Core(dt::Ctx& c) {
                out("call RxHeapGetGlobalHeap ret=" + ptrTag(ret) +
                    " " + snap());
                int iret = 0;
-               g_pre.retTag[kHeapCreate][0] = 10;
-               g_pre.retTag[kFreeListCreate][0] = 11;
+               // Batch65: preset semua indeks (callIdx
+               // kumulatif lintas skenario dalam script).
+               for (int i = 0; i < 4; ++i) {
+                   g_pre.retTag[kHeapCreate][i] = 10;
+                   g_pre.retTag[kFreeListCreate][i] = 11;
+               }
                invokeClaim(1, [&](void* fn) {
                    iret = reinterpret_cast<int (*)()>(fn)();
                });
@@ -3958,15 +4106,18 @@ void runP2Core(dt::Ctx& c) {
                out("call PipelineOpen instanced ret=" + num(iret) +
                    " " + snap());
                seed(side);
-               g_pre.retTag[kHeapCreate][0] = -1;
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retTag[kHeapCreate][i] = -1;
                invokeClaim(1, [&](void* fn) {
                    iret = reinterpret_cast<int (*)()>(fn)();
                });
                out("call PipelineOpen heapfail ret=" + num(iret) +
                    " " + snap());
                seed(side);
-               g_pre.retTag[kHeapCreate][0] = 10;
-               g_pre.retTag[kFreeListCreate][0] = -1;
+               for (int i = 0; i < 4; ++i) {
+                   g_pre.retTag[kHeapCreate][i] = 10;
+                   g_pre.retTag[kFreeListCreate][i] = -1;
+               }
                invokeClaim(1, [&](void* fn) {
                    iret = reinterpret_cast<int (*)()>(fn)();
                });
@@ -4228,9 +4379,9 @@ void runRQDraw(dt::Ctx& c) {
             "glDrawArrays[sink](mode=6,first=10,count=4,",
             "glDrawArrays[sink](mode=6,first=14,count=4,",
             "call DrawNonIndexed mode=6",
-            "glDrawElements[sink](mode=5,count=9,type=5123,indices=F10+0x0",
-            "glVertexAttribPointer[sink](index=1,size=3,type=5126,norm=0,stride=32,ptr=F11+0x0,",
-            "glDrawElements[sink](mode=6,count=4,type=5123,indices=F10+0x0",
+            "glDrawElements[sink](mode=5,count=9,type=5123,indices=F10+0x16",
+            "glVertexAttribPointer[sink](index=1,size=3,type=5126,norm=0,stride=32,ptr=F11+0x4,",
+            "glDrawElements[sink](mode=6,count=4,type=5123,indices=F10+0x25",
             "glEnableVertexAttribArray[sink](a=0,",
             "glVertexAttribPointer[sink](index=0,"},
            {"asing"}, "brw rq draw dasar", [&](int side) {
@@ -4389,15 +4540,19 @@ void runRQShaderTexture(dt::Ctx& c) {
             }
         };
         // type 0..5 dengan index, type7, type6, akhir 8.
+        // Batch65 akar timeout: payload type0 lama 12
+        // byte (8 float + pad 4) padahal claim maju 8,
+        // stream desync -> subcommand sampah/loop.
+        // Indeks matrix 4/5 lama di luar mBindings[4]
+        // (loc bones/sampah); pakai indeks 0/1.
         for (int type = 0; type <= 5; ++type) {
             put32(type);
-            put32(type == 3 ? 3 : type);
+            put32(type == 4 ? 0 : type == 5 ? 1 : type);
             align();
             int bytes = type == 0 ? 8
                         : type <= 3 ? 16
                                     : 64;
             putFloats(bytes / 4, type * 10.0f);
-            if (type == 0) p += 4; // payload 8 byte
         }
         put32(7);
         put32(0); // field index dibaca, binding tidak
@@ -4405,9 +4560,12 @@ void runRQShaderTexture(dt::Ctx& c) {
         putFloats(4, 70);
         put32(6);
         put32(2); // count
-        // Orig align8(p+11) sesudah count; p kini
-        // sesudah count, data = align8(p+7).
+        // Claim: data = Align8(countPtr+11); countPtr
+        // sejajar+4, jadi data di type6+16, bukan +8
+        // (builder lama 8 byte lebih awal -> terminator
+        // 8 terlewat, loop sub=0 sampai timeout).
         align();
+        p += 8;
         putFloats(8, 80);
         put32(8);
         return (size_t)(p - base);
@@ -4417,8 +4575,8 @@ void runRQShaderTexture(dt::Ctx& c) {
             "glUniform1fv[sink](loc=100,count=1,",
             "glUniform2fv[sink](loc=101,count=1,",
             "glUniform3fv[sink](loc=102,count=1,",
-            "glUniformMatrix3fv[sink](loc=204,count=1,transpose=0,",
-            "glUniformMatrix4fv[sink](loc=205,count=1,transpose=0,",
+            "glUniformMatrix3fv[sink](loc=200,count=1,transpose=0,",
+            "glUniformMatrix4fv[sink](loc=201,count=1,transpose=0,",
             "glVertexAttrib4fv[sink](index=3,",
             "glUniform4fv[sink](loc=300,count=2,",
             "RQTextureGetTextureSize[sink](w=64,h=32,fmt=3,ret=8192,",
@@ -4464,7 +4622,8 @@ void runRQShaderTexture(dt::Ctx& c) {
                zeroGlob(side, 3);
                zeroGlob(side, 4);
                glob(side, 4)[7] = 1;
-               g_pre.retInt[kGetTextureSize][0] = 8192;
+               for (int i = 0; i < 4; ++i)
+                   g_pre.retInt[kGetTextureSize][i] = 8192;
                zeroFab(side, 6, 0x40);
                void* tex = fab(side, 3);
                std::memcpy(fab(side, 6), &tex, 8);
@@ -4512,7 +4671,8 @@ void runRQShaderTexture(dt::Ctx& c) {
                    putGlobVal<uint32_t>(side, 2, 0, 5);
                    zeroGlob(side, 3);
                    zeroGlob(side, 4);
-                   g_pre.retInt[kGetTextureSize][0] = 8192;
+                   for (int i = 0; i < 4; ++i)
+                       g_pre.retInt[kGetTextureSize][i] = 8192;
                    g_pre.retInt[kGlGenTextures][0] = 88;
                    zeroFab(side, 6, 0x40);
                    void* tex = fab(side, 3);

@@ -1,3 +1,34 @@
+// Batch65 hud frontier (HEAD 5343bed, verified
+// 15,979; batch64 hud_wave15: 1,636 case = 1,198
+// pass / 11 fail / 427 crash, 656 simbol = 655
+// verified + 1 reversed e401). TERAMATI batch64:
+// e401 _ar/_as/_at/_au SEMUA pass (checks
+// 27/28/29/30, failures 0) -- fix fallback nama
+// polos EnterSocialCLub batch64 terbukti, badan
+// OnSocialClub cocok utuh di mode 23-26.
+// Pensiun veto e401 (pola batch sebelumnya,
+// pensiun sesudah pass mode tertinggi terbukti):
+// 23 varian crash lama dihapus (50_1/50_1_v/
+// 50_0_v_w + e401_x.._aq, mode <=22 tanpa patch
+// sink yang benar); tersisa _ar/_as/_at/_au.
+// Case 1,636 -> 1,613 (-23). Plafon klaim +1
+// (e401, simbol reversed terakhir HUD -> 656/656
+// verified bila rerun pass), bukan klaim di sini.
+// Sisa crash 404 + fail 10 lain: semua simbol
+// sudah verified + punya case pass (656/656 has
+// pass batch64), bukan veto klaim baru.
+// Fix fail hudui01 VectorInBox edge (1 failure
+// dari 6,282 cek, orig=1 rev=0): satu-satunya
+// tuple yang beda deduksi = max.x NaN
+// {{5,5},{0,0},{kNaN,10}} -- orig lolos, rev
+// menolak via !(pos.x<=max.x). Akar INFERENSI
+// kuat: cek ketiga orig bentuk tolak pos.x>max.x
+// (b.gt, NaN tidak >), bukan negasi <=. Source
+// MobileMenuFree.cpp diubah ke bentuk itu;
+// tuple max.y NaN ditambah ke kBox mengunci
+// guard isnan(max.y) (cset le batch36).
+// Rincian: proposals/batch65/hud.md.
+//
 // Batch64 hud frontier (HEAD acce3f9, verified
 // 15,890; batch63 hud_wave15: 1,635 case = 1,194
 // pass / 12 fail / 429 crash, 656 simbol; e596
@@ -11417,15 +11448,7 @@ DT_TEST(hud_wave15, hud_w15_49_3_v,
 }
 
 
-DT_TEST(hud_wave15, hud_w15_50_1,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1);
-}
 
-DT_TEST(hud_wave15, hud_w15_50_1_v,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 1);
-}
 
 DT_TEST(hud_wave15, hud_w15_50_2,
         "_ZN12SelectScreen6UpdateEf") {
@@ -12894,6 +12917,7 @@ DT_TEST(hud_wave15, hudui01_menu_geometry_consts,
         {{kNaN, 5}, {0, 0}, {10, 10}}, {{5, kNaN}, {0, 0}, {10, 10}},
         {{5, 5}, {kNaN, 0}, {10, 10}}, {{5, 5}, {0, 0}, {kNaN, 10}},
         {{kInf, 5}, {0, 0}, {kInf, 10}},
+        {{5, 5}, {0, 0}, {10, kNaN}},
     };
     for (auto& t : kBox)
         c.expectEq<int>(oBox(t[0], t[1], t[2]), rBox(t[0], t[1], t[2]),
@@ -15543,10 +15567,6 @@ DT_TEST(hud_wave15, hud_w15_47_6_v_w,
 }
 
 
-DT_TEST(hud_wave15, hud_w15_50_0_v_w,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 2);
-}
 
 
 DT_TEST(hud_wave15, hud_w15_51_7_v_w,
@@ -16122,10 +16142,6 @@ DT_TEST(hud_wave15, hud_w15_e352_x,
 
 
 
-DT_TEST(hud_wave15, hud_w15_e401_x,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 3);
-}
 
 
 
@@ -16500,10 +16516,6 @@ DT_TEST(hud_wave15, hud_w15_e352_y,
 
 
 
-DT_TEST(hud_wave15, hud_w15_e401_y,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 4);
-}
 
 
 
@@ -16767,10 +16779,6 @@ DT_TEST(hud_wave15, hud_w15_e397_z,
     runCase(c, 397, 1, 5);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_z,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 5);
-}
 
 DT_TEST(hud_wave15, hud_w15_e403_z,
         "_ZN14SettingsScreen16OnAdjustControlsEv") {
@@ -17059,10 +17067,6 @@ DT_TEST(hud_wave15, hud_w15_e397_aa,
     runCase(c, 397, 1, 6);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_aa,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 6);
-}
 
 DT_TEST(hud_wave15, hud_w15_e412_aa,
         "_Z14AllowNagScreenv") {
@@ -17261,10 +17265,6 @@ DT_TEST(hud_wave15, hud_w15_e397_ab,
     runCase(c, 397, 1, 7);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ab,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 7);
-}
 
 DT_TEST(hud_wave15, hud_w15_e419_ab,
         "_Z16IsFileDownloadedi") {
@@ -17525,10 +17525,6 @@ DT_TEST(hud_wave15, hud_w15_e397_ac,
     runCase(c, 397, 1, 8);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ac,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 8);
-}
 
 DT_TEST(hud_wave15, hud_w15_e411_ac,
         "_Z15AddSCCloudWatchv") {
@@ -17635,10 +17631,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ad,
     runCase(c, 352, 1, 9);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ad,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 9);
-}
 
 DT_TEST(hud_wave15, hud_w15_e493_ad,
         "_ZN12CMenuManager17DisplayHelperTextEPc") {
@@ -17693,10 +17685,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ae,
     runCase(c, 352, 1, 10);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ae,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 10);
-}
 
 DT_TEST(hud_wave15, hud_w15_e493_ae,
         "_ZN12CMenuManager17DisplayHelperTextEPc") {
@@ -17741,10 +17729,6 @@ DT_TEST(hud_wave15, hud_w15_e352_af,
     runCase(c, 352, 1, 11);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_af,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 11);
-}
 
 DT_TEST(hud_wave15, hud_w15_e493_af,
         "_ZN12CMenuManager17DisplayHelperTextEPc") {
@@ -17793,10 +17777,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ag,
     runCase(c, 352, 1, 12);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ag,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 12);
-}
 
 DT_TEST(hud_wave15, hud_w15_e493_ag,
         "_ZN12CMenuManager17DisplayHelperTextEPc") {
@@ -17853,10 +17833,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ah,
     runCase(c, 352, 1, 13);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ah,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 13);
-}
 
 DT_TEST(hud_wave15, hud_w15_e432_ah,
         "_Z14Menu_MapRenderv") {
@@ -18013,10 +17989,6 @@ DT_TEST(hud_wave15, hud_w15_e393_ai,
     runCase(c, 393, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ai,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 14);
-}
 
 DT_TEST(hud_wave15, hud_w15_e408_ai,
         "_ZN15StartGameScreen12OnDeleteGameEv") {
@@ -18152,10 +18124,6 @@ DT_TEST(hud_wave15, hud_w15_e391_aj,
     runCase(c, 391, 1, 15);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_aj,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 15);
-}
 
 DT_TEST(hud_wave15, hud_w15_e497_aj,
         "_ZN12CMenuManager19DrawControllerBoundEtb") {
@@ -18242,10 +18210,6 @@ DT_TEST(hud_wave15, hud_w15_e372_ak,
     runCase(c, 372, 1, 16);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ak,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 16);
-}
 
 DT_TEST(hud_wave15, hud_w15_e502_ak,
         "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
@@ -18340,10 +18304,6 @@ DT_TEST(hud_wave15, hud_w15_e399_al,
     runCase(c, 399, 1, 17);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_al,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 17);
-}
 
 DT_TEST(hud_wave15, hud_w15_e409_al,
         "_ZN15StartGameScreen14OnNewGameCheckEv") {
@@ -18535,10 +18495,6 @@ DT_TEST(hud_wave15, hud_w15_e355_am,
     runCase(c, 355, 1, 18);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_am,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 18);
-}
 
 DT_TEST(hud_wave15, hud_w15_e431_am,
         "_Z17Menu_MapInitPausev") {
@@ -18623,10 +18579,6 @@ DT_TEST(hud_wave15, hud_w15_e400_an,
     runCase(c, 400, 1, 19);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_an,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 19);
-}
 
 DT_TEST(hud_wave15, hud_w15_e431_an,
         "_Z17Menu_MapInitPausev") {
@@ -18718,10 +18670,6 @@ DT_TEST(hud_wave15, hud_w15_e298_ao,
     runCase(c, 298, 1, 20);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ao,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 20);
-}
 
 DT_TEST(hud_wave15, hud_w15_e431_ao,
         "_Z17Menu_MapInitPausev") {
@@ -18763,10 +18711,6 @@ DT_TEST(hud_wave15, hud_w15_e298_ap,
     runCase(c, 298, 1, 21);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_ap,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 21);
-}
 
 DT_TEST(hud_wave15, hud_w15_e431_ap,
         "_Z17Menu_MapInitPausev") {
@@ -18778,10 +18722,6 @@ DT_TEST(hud_wave15, hud_w15_e626_ap,
     runCase(c, 626, 1, 21);
 }
 
-DT_TEST(hud_wave15, hud_w15_e401_aq,
-        "_ZN12SelectScreen12OnSocialClubEPS_i") {
-    runCase(c, 401, 1, 22);
-}
 
 DT_TEST(hud_wave15, hud_w15_e626_aq,
         "_ZN10MobileMenu12InitForPauseEv") {

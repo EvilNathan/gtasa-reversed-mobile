@@ -96,7 +96,7 @@ long frame_samples(Mpg123Handle *mh, long frames, int err_line) {
     const long spf = spf_raw(mh);
     for (long i = 0; i < frames; ++i) {
         val += spf * mh->ntom_step;
-        long rounded = (val < 0 ? val : val + 32767) & ~32767L;
+        long rounded = (val < 0 ? val + 32767 : val) & ~32767L; // batch65 csel lt TERAMATI 0x2dd970
         total += rounded >> 15;
         val -= rounded;
     }
@@ -110,7 +110,7 @@ void ntom_recompute(Mpg123Handle *mh, long count) {
     const long spf = spf_raw(mh);
     for (long i = 0; i < count; ++i) {
         val += spf * mh->ntom_step;
-        long rounded = (val < 0 ? val : val + 32767) & ~32767L;
+        long rounded = (val < 0 ? val + 32767 : val) & ~32767L; // batch65 csel lt TERAMATI 0x2dd970
         val -= rounded;
     }
     mh->ntom_val[0] = val;
@@ -502,7 +502,7 @@ int decode_the_frame(Mpg123Handle *mh) {
         samples = spf_raw(mh) >> mh->down_sample;
     } else if (mh->down_sample == 3) {
         long val = mh->ntom_val[0] + spf_raw(mh) * mh->ntom_step;
-        samples = (val < 0 ? val : val + 32767) >> 15; // sbfx TERAMATI
+        samples = ((val < 0 ? val + 32767 : val) & ~32767L) >> 15; // batch65 csel lt TERAMATI
     } else {
         bad_down_sample(mh, 766);
         samples = 0;
@@ -1018,7 +1018,7 @@ long mpg123_length(Mpg123Handle *mh) {
     while (remaining > 0) {
         long chunk = remaining > spf ? spf : remaining;
         val += chunk * mh->ntom_step;
-        long rounded = (val < 0 ? val : val + 32767) & ~32767L;
+        long rounded = (val < 0 ? val + 32767 : val) & ~32767L; // batch65 csel lt TERAMATI 0x2dd970
         total += rounded >> 15;
         val -= rounded;
         remaining -= chunk;

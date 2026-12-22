@@ -221,7 +221,11 @@ namespace b4cm {
 
 // ------------------------------------------------------------ fabrikasi
 constexpr int kFabCount = 24;
-constexpr size_t kFabSize = 0x8000;
+// batch65: arena alloc fab23 harus muat alloc besar
+// Init2 CLink[1498] ~0x8C40 (batch64 loaders #4 crash
+// kedua sisi; overflow arena 0x8000 mengorupsi fab/
+// global tetangga). Ukuran sama batch3.
+constexpr size_t kFabSize = 0x10000;
 alignas(16) unsigned char g_fab[kFabCount][kFabSize];
 std::vector<std::string> g_out;
 bool g_inClaim = false;
@@ -5014,11 +5018,21 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // vs rev Normalise; intel valid -> badan asli null
     // kedua sisi, bukan preset fab22 non-null palsu).
     // vecPedPosEst/Trend kini ter-seed nol (tabel global).
-    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,584,585,586,587,592,593,594,597,598,600,602,607};
+    // batch65: sink 40 FindPlayerVehicle + 585
+    // GetUsingParachute dilepas: batch64 cam #0
+    // logdiff@9/39,22 orig FindPlayerVehicle(-1,0,
+    // ret=F16 preset) vs rev GetUsingParachute(F21,
+    // ret=F22 preset); rev inline FindPlayerVehicle
+    // (m_pVehicle nol -> null, cabang beda dari preset
+    // fab16) dan orig tak tercatat parachute di titik
+    // itu. Badan asli: vehicle null + intel fab21 nol
+    // -> parachute null, sama kedua sisi (pola
+    // GetTask* batch63/64).
+    static const int sinkIds[] = {3,4,5,7,19,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,582,584,586,587,592,593,594,597,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 106, "cam")) return;
+                   sinkIds, 104, "cam")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5411,11 +5425,15 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     // batch63: sink 580/581 dilepas + intel valid,
     // pola cam. batch64: 583 GetTaskJetPack dilepas
     // (logdiff@1 batch63, alasan sama case cam).
-    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,585,586,587,592,593,594,598,600,602,607};
+    // batch65: sink 40+585 dilepas, pola cam (batch64
+    // camdw #0 logdiff@1/29,13 orig FindPlayerVehicle
+    // ret=F16 preset vs rev Normalise; rev inline
+    // vehicle null).
+    static const int sinkIds[] = {5,7,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,582,586,587,592,593,594,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 69, "camdw")) return;
+                   sinkIds, 67, "camdw")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -5797,10 +5815,18 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
     // untuk masing-masing. Badan asli: Players pPed
     // fab15 m_pVehicle nol -> null (bukan preset fab16),
     // coop global nol -> false, sama kedua sisi.
-    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,333,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
+    // batch65: sink 14 FindPlayerPed + 444
+    // RegisterReference dilepas: batch64 camera #3
+    // logdiff@6/8,7 orig RegisterReference(F15,
+    // F0+880) vs rev FindPlayerPed(-1,ret=F15); satu
+    // sisi inline/absen untuk masing-masing. Badan
+    // asli: Players pPed fab15; RegisterReference
+    // pReferences/pEmptyList nol -> tanpa tulis, sama
+    // kedua sisi (pola cam FindPlayerPed batch55).
+    static const int sinkIds[] = {3,4,5,7,19,26,27,28,30,39,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,333,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 149, "camera")) return;
+                   sinkIds, 147, "camera")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.
@@ -6174,10 +6200,16 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     // GetIsTouching(F2,vec,2.0,ret=0) vs rev
     // ApplyTurnSpeed (rev inline GetIsTouching).
     // Badan asli menghitung dari seed sama kedua sisi.
-    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,459,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,593,607};
+    // batch65: sink 459 CMatrix::operator= dilepas:
+    // batch64 worldphys #0 logdiff@3/36,6 orig
+    // operator=(F9,stack) vs rev ApplyTurnSpeed (rev
+    // inline copy 0x40). Badan asli menyalin 0x40 +
+    // RwMat null ter-seed; perekam lama menyalin 0x50
+    // termasuk m_pRwMat/owner stack, asimetris sendiri.
+    static const int sinkIds[] = {14,40,49,90,122,123,155,162,163,177,180,186,187,207,208,219,220,221,235,242,249,250,257,261,262,277,278,290,345,348,352,354,387,388,393,405,438,439,442,444,445,446,447,448,452,454,457,458,460,462,465,474,475,499,534,538,542,543,544,545,546,581,586,587,589,593,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 7, patches, grestore,
-                   sinkIds, 68, "worldphys")) return;
+                   sinkIds, 67, "worldphys")) return;
     g_dropVirt80Log = true; // batch59, lihat virtRectStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
@@ -6730,6 +6762,12 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 10, patches, grestore,
                    sinkIds, 137, "loaders")) return;
+    // batch65: Init2 (batch64 crash kedua sisi last=
+    // CALL Init2) membaca CTxdStore::ms_pTxdPool yang
+    // ter-seed nol -> deref pool null di loop 5000
+    // entri TXD. Script #4 (utama/varian/mutasi)
+    // men-seed pool fab11/storage fab12/flags fab13
+    // semua 0x80 (slot kosong), pola poolSeed.
     // batch55: Load2dEffect menerima BARIS 2dfx, bukan
     // nama file (FileLoader.cpp sscanf "%d %f %f %f %d"):
     // arg filename lama membuat id/type tak
@@ -6773,7 +6811,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"loaders utama #4 CStreaming::Init2", [] { commonSeed(); },
+        {"loaders utama #4 CStreaming::Init2", [] { commonSeed(); poolSeed("_ZN9CTxdStore11ms_pTxdPoolE", 11, 12, 13, 5000); std::memset(fab(13), 0x80, 5000); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
@@ -6859,7 +6897,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("401 -1.0 0.5 2.0 1 smoke"); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"loaders varian #4 CStreaming::Init2", [] { commonSeed(); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
+        {"loaders varian #4 CStreaming::Init2", [] { commonSeed(); poolSeed("_ZN9CTxdStore11ms_pTxdPoolE", 11, 12, 13, 5000); std::memset(fab(13), 0x80, 5000); camSeed(0, 7); at<uint8_t>(fab(0), 0x07) = 1; at<float>(fab(1), 0xB0) = 500.0f; g_waterPreset = 5.0f; g_colPresetCount = 0; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;
@@ -6945,7 +6983,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
              return rets + fbits(fOut) + "," + ptrTag(vOut) + "," + vecTag((const float*)&outVec);},
          {"CALL CFileLoader::Load2dEffect"}, {"Render2dStuff[sink]", "PluginAttach[sink]", "FrontendIdle[sink]"}},
-        {"loaders mutasi+reentransi #4 CStreaming::Init2", [] { commonSeed(); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
+        {"loaders mutasi+reentransi #4 CStreaming::Init2", [] { commonSeed(); poolSeed("_ZN9CTxdStore11ms_pTxdPoolE", 11, 12, 13, 5000); std::memset(fab(13), 0x80, 5000); g_hookLabel = "_ZN8CFileMgr8OpenFileEPKcS1_"; g_hookAt = 1; g_hook = [] { at<uint8_t>(fab(0), 0x100) = 0x5A; at<float>(fab(1), 0xC0) = 0.75f; if ((int)g_curFns.size() > 4) callClaimVoid("reentransi", g_curFns[4], [](void* fn){ reinterpret_cast<void (*)(void*, bool)>(fn)((void*)(fab(22)), true); }); }; },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
              float fOut = 9.0f; void* vOut = nullptr;

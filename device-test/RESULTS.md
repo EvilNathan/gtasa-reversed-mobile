@@ -1083,3 +1083,35 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch64/.
 Frontier batch65: hud crash 427 (pensiun veto e401 +1), vehicle
 crash 74, platform crash 58, animation crash 11, renderware
 fail 22/crash 9, save crash 3/fail 2, library 390.
+
+## 2026-12-22 batch65 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud pensiun veto e401 23 + VectorInBox NaN max.x
+(1189/1613, crash 414), vehicle pensiun veto e127/e209 36 +
+CrossProduct Heli dikembalikan a×b + mode22 pool storage
+(527/571, crash 40), platform mode-8 _ac seed orig by-address +
+pensiun veto Phone 4 (317/377, crash 60; PhonePickUpCB naik),
+save mode-8 _ac + GangWars ZoneInfoForTraining init -1
+(354/358, crash 3 fail 1), animation stub GetAnimFileIndex
+int64 -1 + cutscene live-state seed (629/639, crash 4 fail 6),
+renderware normBuf semua offset + fault guard script + payload
+rq_shader (21/51, fail 20 crash 9), library jpeg/zlib/mpg123/
+AND/Texel disasm + split mcu/echo4 (batch5 15/28), coremath
+sink/seed/arena (batch2_coremath 9/10, wave55 10/14), audio
+10 case b65 satu-simbol (311/311 tuntas), dorman EventHandler
+urutan sink + 5 case b65 events/models + wave92/93/111
+(events 80/81, models 24/24, wave92 7/8, wave93 4/7, wave111 1/2).
+Ped 493/493, wave15 503/503 tetap tuntas. APK cases=14603
+signer 4027eaca, install terverifikasi lastUpdateTime
+2026-12-22 08:27:23, rerun SM-A5560 34 grup (31 + wave92/93/111;
+hud jsonl disanitasi utf-8; rerun pertama hang karena activity
+sudah jalan + tunnel ADB mati, diulang dengan force-stop).
+Apply veto 34 file: raised=50, verified 15.979 -> 16.029/18.265
+(87,76%); game 14.303, library 1.726. Vetoed 1.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch65/.
+Frontier batch66: hud crash 414, vehicle crash 40, platform
+crash 60, animation crash 4/fail 6, renderware fail 20/crash 9,
+save crash 3/fail 1, library 382.

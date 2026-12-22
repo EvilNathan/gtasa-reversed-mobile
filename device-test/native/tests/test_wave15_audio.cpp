@@ -527,6 +527,31 @@ void seedThis(unsigned char* obj, const Entry& e) {
             // garbage on the early-return/already-playing
             // paths. Fixed in the CAESound headers.
         }
+        // Batch65: m_thread/m_Thread sit at +0x00, where
+        // the variant seed puts the recording vtable --
+        // WaitForExit/Stop would join/close that as a
+        // thread handle. Fabricate a finished-thread
+        // handle per object (batch62 pattern; real
+        // OS_ThreadLaunch crashes in the forked child).
+        // Stop also seeds m_bActive=1 so its clearing is
+        // observable; m_bInitialised stays 0, so no
+        // track-loader delete.
+        if (symHas("15CAEStreamThread11WaitForExitEv") ||
+            symHas("15CAEStreamThread4StopEv") ||
+            symHas("19CAESmoothFadeThread11WaitForExitEv")) {
+            put<void*>(obj, 0x00, makeLoaderThreadHandle());
+            if (symHas("15CAEStreamThread4StopEv"))
+                obj[0x31] = 1; // m_bActive
+        }
+        // Batch65: CAEDataStream::Close reads m_File at
+        // +0x08, where the variant seed puts the fake
+        // entity. Null handle (OS_FileClose null-checks,
+        // TERAMATI batch62) + m_bInitialised=1 so the
+        // flag clearing is observable.
+        if (symHas("13CAEDataStream5CloseEv")) {
+            put<void*>(obj, 0x08, nullptr); // m_File
+            obj[0x18] = 1;                  // m_bInitialised
+        }
     }
     switch (e.preset) {
     case 1: // CAEAudioEntity-derived: vtable +0x00 (recording;
@@ -1723,6 +1748,32 @@ const Entry kTable_channel_5[] = {
     {"_ZN15CAEStreamThread6ResumeEv", "", 0, 0, 0x98, 10}, // CAEStreamThread::Resume()
     {"_ZN11CAudioZones4InitEv", "", 0, 1, 0x100, 0}, // CAudioZones::Init()
     {"_ZN11CAudioZones15SwitchAudioZoneEPcb", "TI", 0, 1, 0x100, 0}, // CAudioZones::SwitchAudioZone(char*, bool)
+};
+// Batch65: 10 `reversed` Audio symbols re-homed from
+// dormant multi-symbol cases in other groups (wave20/
+// wave23/batch_audio/batch3-4 audioweap/wave68, none of
+// which ran in batch64) into single-symbol audio15 cases
+// on the mode-2 seeded domain. All were already claimed
+// elsewhere; this adds no new claim, only a runnable
+// A/B. Domains: engine delegations against the inactive
+// cutscene (status 8, so RetuneRadio proceeds to the
+// radio write -- wave20's status-3 fixture early-
+// returned), fabricated finished-thread handles for
+// WaitForExit/Stop, streaming-channel Initialise (new
+// OALSource, no al* call) and Pause (not-playing gate),
+// DataStream Close on a null handle, WaveDecoder
+// FillBuffer zero-count tail-call (fake stream size 0).
+const Entry kTable_batch65[] = {
+    {"_ZN12CAudioEngine26PlayPreloadedCutsceneTrackEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::PlayPreloadedCutsceneTrack()
+    {"_ZN12CAudioEngine22PlayPreloadedBeatTrackEh", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::PlayPreloadedBeatTrack(unsigned char)
+    {"_ZN12CAudioEngine11RetuneRadioEa", "I", 0, 2, 0x2F90, 2}, // CAudioEngine::RetuneRadio(signed char)
+    {"_ZN15CAEStreamThread11WaitForExitEv", "", 0, 0, 0x98, 10}, // CAEStreamThread::WaitForExit()
+    {"_ZN15CAEStreamThread4StopEv", "", 0, 0, 0x98, 10}, // CAEStreamThread::Stop()
+    {"_ZN19CAESmoothFadeThread11WaitForExitEv", "", 0, 0, 0xA20, 0}, // CAESmoothFadeThread::WaitForExit()
+    {"_ZN19CAEStreamingChannel10InitialiseEv", "", 1, 0, 0x240D0, 12}, // CAEStreamingChannel::Initialise()
+    {"_ZN19CAEStreamingChannel5PauseEv", "", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::Pause()
+    {"_ZN13CAEDataStream5CloseEv", "", 4, 0, 0x38, 0}, // CAEDataStream::Close()
+    {"_ZN14CAEWaveDecoder10FillBufferEPvmPi", "OIO", 8, 0, 0x90, 7}, // CAEWaveDecoder::FillBuffer(void*, unsigned long, int*)
 };
 
 } // namespace
@@ -3561,3 +3612,54 @@ DT_TEST(audio15, wave15_audio_weapon_1_4_w,
     runEntry(c, kTable_weapon_1[4], 2);
 }
 
+
+// ---- Batch65 re-homed reversed symbols (mode 2) ----
+DT_TEST(audio15, wave15_audio_b65_engine_play_cutscene_w,
+    "_ZN12CAudioEngine26PlayPreloadedCutsceneTrackEv") {
+    runEntry(c, kTable_batch65[0], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_engine_play_beat_w,
+    "_ZN12CAudioEngine22PlayPreloadedBeatTrackEh") {
+    runEntry(c, kTable_batch65[1], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_engine_retune_w,
+    "_ZN12CAudioEngine11RetuneRadioEa") {
+    runEntry(c, kTable_batch65[2], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_stream_wait_w,
+    "_ZN15CAEStreamThread11WaitForExitEv") {
+    runEntry(c, kTable_batch65[3], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_stream_stop_w,
+    "_ZN15CAEStreamThread4StopEv") {
+    runEntry(c, kTable_batch65[4], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_fade_wait_w,
+    "_ZN19CAESmoothFadeThread11WaitForExitEv") {
+    runEntry(c, kTable_batch65[5], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_channel_init_w,
+    "_ZN19CAEStreamingChannel10InitialiseEv") {
+    runEntry(c, kTable_batch65[6], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_channel_pause_w,
+    "_ZN19CAEStreamingChannel5PauseEv") {
+    runEntry(c, kTable_batch65[7], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_datastream_close_w,
+    "_ZN13CAEDataStream5CloseEv") {
+    runEntry(c, kTable_batch65[8], 2);
+}
+
+DT_TEST(audio15, wave15_audio_b65_wave_fill_w,
+    "_ZN14CAEWaveDecoder10FillBufferEPvmPi") {
+    runEntry(c, kTable_batch65[9], 2);
+}

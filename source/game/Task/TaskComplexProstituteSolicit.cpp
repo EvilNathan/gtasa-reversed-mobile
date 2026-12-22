@@ -235,8 +235,11 @@ Self::~CTaskComplexProstituteSolicit() {
             ExtCleanUpOldReference(*slot, slot);
             *slot = nullptr;
         }
+        // Orig membersihkan sex-cam hanya bila player ada
+        // (wave111 A/B 2026-12-19: player null flags16 tetap
+        // ffff, rev lama feff).
+        m_bSexCamModeEnabled = 0;
     }
-    m_bSexCamModeEnabled = 0;
 }
 
 CTask* Self::Clone() const {

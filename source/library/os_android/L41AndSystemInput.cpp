@@ -322,12 +322,13 @@ namespace {
 void FetchBuildinfo(int i) {
     _JNIEnv* env = Env();
     L41CallArgs a{}; a.i[0] = i;
+    // Batch65 TERAMATI disasm: CallObjectMethod PLT
+    // tanpa cek env null (env dari NVThreadGetCurrentJNIEnv
+    // bisa NULL bila JavaVM belum ada; orig tetap panggil).
     _jstring* js = L41Host().callObject
         ? (_jstring*)CallObj(s_GetAndroidBuildinfo, a)
-        : (_jstring*)(env ? env->CallObjectMethod(
-                                L41_s_event_globalThiz,
-                                s_GetAndroidBuildinfo, i)
-                          : nullptr);
+        : (_jstring*)env->CallObjectMethod(
+              L41_s_event_globalThiz, s_GetAndroidBuildinfo, i);
     unsigned char isCopy = 0;
     const char* chars = GetStringUTFChars(env, js, &isCopy);
     if (chars) std::strcpy(staticBuildinfo[i], chars); // null: shortcut host
@@ -362,10 +363,12 @@ void AND_SystemInitialize() {
     if (L41Host().callInt) {
         deviceForm = CallInt(s_GetDeviceType) & 1;
     } else {
+        // Batch65 TERAMATI 0x31f680: CallIntMethod PLT
+        // tanpa syarat sesudah NVThreadGetCurrentJNIEnv,
+        // env NULL pun tetap dipanggil (hasil &1).
         _JNIEnv* env = Env();
-        deviceForm = env ? (env->CallIntMethod(L41_s_event_globalThiz,
-                                               s_GetDeviceType) & 1)
-                         : 0;
+        deviceForm = env->CallIntMethod(L41_s_event_globalThiz,
+                                        s_GetDeviceType) & 1;
     }
     FetchBuildinfo(0); FetchBuildinfo(1); FetchBuildinfo(2);
     // Klasifikasi perangkat (TERAMATI string/konstanta).

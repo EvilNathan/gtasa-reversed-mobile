@@ -38,10 +38,11 @@ int64_t spf(L23MpgHandle* fr) { // samples per frame, inlined everywhere
     return Fv<int32_t>(fr, 0x9428) != 0 ? 0x240 : 0x480;
 }
 // down_sample==3 fixed-point ratio walk (accumulator seed 0x4000, ratio
-// int64 at 91d0, rounding (acc+0x7fff)>>15 for acc>=0 else acc>>15).
+// int64 at 91d0, rounding floor: ((acc<0?acc+0x7fff:acc)&~0x7fff)>>15,
+// batch65 csel lt TERAMATI 0x2d1c50/0x2d1d7c).
 int64_t ratio_step(int64_t& acc, int64_t ratio, int64_t chunk) {
     acc += chunk * ratio;
-    int64_t out = (acc >= 0 ? acc + 0x7fff : acc) >> 15;
+    int64_t out = ((acc < 0 ? acc + 0x7fff : acc) & ~int64_t(0x7fff)) >> 15;
     acc -= out << 15;
     return out;
 }
@@ -393,7 +394,7 @@ extern "C" int64_t INT123_frame_expect_outsamples(L23MpgHandle* fr) {
     if (ds != 3) return 0;
     int32_t acc = Fv<int32_t>(fr, 0x91c0);
     acc += Fv<int32_t>(fr, 0x91d0) * int32_t(spf(fr));
-    int32_t out = acc >= 0 ? acc + 0x7fff : acc;
+    int32_t out = (acc < 0 ? acc + 0x7fff : acc) & ~0x7fff;
     return out >> 15;
 }
 
@@ -405,7 +406,7 @@ extern "C" int64_t INT123_frame_offset(L23MpgHandle* fr, int64_t outsamples) {
     int64_t acc = 0x4000, ratio = Fv<int64_t>(fr, 0x91d0), frames = 0;
     for (;;) {
         acc += spf(fr) * ratio;
-        int64_t out = (acc >= 0 ? acc + 0x7fff : acc) >> 15;
+        int64_t out = ((acc < 0 ? acc + 0x7fff : acc) & ~int64_t(0x7fff)) >> 15;
         outsamples -= out;
         if (outsamples < 0) return frames;
         acc -= out << 15;
@@ -442,7 +443,7 @@ extern "C" void INT123_frame_set_seek(L23MpgHandle* fr, int64_t sample) {
             int64_t ratio = Fv<int64_t>(fr, 0x91d0), left = sample;
             for (;;) { // frame_offset walk
                 acc += spf(fr) * ratio;
-                int64_t out = (acc >= 0 ? acc + 0x7fff : acc) >> 15;
+                int64_t out = ((acc < 0 ? acc + 0x7fff : acc) & ~int64_t(0x7fff)) >> 15;
                 left -= out;
                 if (left < 0) break;
                 acc -= out << 15;

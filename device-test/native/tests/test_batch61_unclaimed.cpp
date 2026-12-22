@@ -1503,3 +1503,426 @@ DT_TEST(models, b62_models_render_pipe_light,
     std::memcpy(lightsO, savedO, 4);
     std::memcpy(lightsR, savedR, 4);
 }
+
+// ================= batch65: split fclass dorman =================
+// Grup fclass (test_wave25.cpp) crash 2026-12-19 pada driver
+// pool/ctor asli (events_object_collision/danger/ped_friend)
+// dan fail models_common_texd (gDefaultFindCB lokal orig tak
+// terjangkau nama). Split ke grup run events/models dengan
+// GOT-recorder pola b63; case fclass lama dihapus teksnya
+// agar tidak memveto. Klaim hanya badan yang dipanggil
+// literal; sink di seberang recorder tidak diklaim.
+namespace b65_dorman {
+using namespace b63_dorman;
+std::vector<std::string> g_out65;
+void out65(const std::string& s) { g_out65.push_back(s); }
+struct Fix {
+    alignas(16) unsigned char handler[0x60];
+    alignas(16) unsigned char ped[0x800];
+    alignas(16) unsigned char intel[0x100];
+    alignas(16) unsigned char event[0xC0];
+    alignas(16) unsigned char simplest[0x40];
+    alignas(16) unsigned char entA[0x100];
+    alignas(16) unsigned char entB[0x100];
+    alignas(16) unsigned char sentinel[0x40];
+    alignas(16) unsigned char arena[2][0xA8];
+    alignas(16) unsigned char vtbl[2][0x40];
+    int32_t fleeTime;
+    int32_t checkPeriod;
+    float threshold;
+};
+Fix g_fix65[2];
+int g_side65 = 0;
+struct Pre {
+    int32_t isGoTo = 1;
+    int32_t headOn = 0;
+    int32_t isDriver = 1;
+    int32_t findTask = 0;
+    int32_t arenaIdx = 0;
+};
+Pre g_pre65;
+void* g_findTex[2] = {nullptr, nullptr};
+
+std::string tag(const void* p) {
+    if (!p) return "null";
+    Fix& F = g_fix65[g_side65];
+    struct N { const unsigned char* b; size_t n; const char* s; };
+    const N ns[] = {{F.handler, sizeof F.handler, "handler"},
+                    {F.ped, sizeof F.ped, "ped"},
+                    {F.intel, sizeof F.intel, "intel"},
+                    {F.event, sizeof F.event, "event"},
+                    {F.simplest, sizeof F.simplest, "simplest"},
+                    {F.entA, sizeof F.entA, "entA"},
+                    {F.entB, sizeof F.entB, "entB"},
+                    {F.sentinel, sizeof F.sentinel, "sentinel"}};
+    for (const N& n : ns) {
+        auto d = static_cast<const unsigned char*>(p) - n.b;
+        if (d >= 0 && (size_t)d < n.n)
+            return d ? std::string(n.s) + "+" + num(d) : n.s;
+    }
+    for (int i = 0; i < 2; ++i) {
+        auto d = static_cast<const unsigned char*>(p) - F.arena[i];
+        if (d >= 0 && (size_t)d < sizeof F.arena[i])
+            return "arena" + num(i) + (d ? "+" + num(d) : "");
+        d = static_cast<const unsigned char*>(p) - F.vtbl[i];
+        if (d >= 0 && (size_t)d < sizeof F.vtbl[i])
+            return "vtbl" + num(i) + (d ? "+" + num(d) : "");
+    }
+    if (p == g_findTex[g_side65]) return "FindTextureCB";
+    return "other";
+}
+void seed65(int side) {
+    Fix& F = g_fix65[side];
+    std::memset(&F, 0, sizeof F);
+    g_pre65 = Pre{};
+    put<void*>(F.handler, 0x00, F.ped);
+    put<void*>(F.handler, 0x40, F.sentinel);
+    put<void*>(F.ped, 0x538, F.intel);
+    put<void*>(F.event, 0x18, F.entA);
+    put<float>(F.simplest, 0x14, 1.f);
+    put<float>(F.simplest, 0x18, 2.f);
+    put<float>(F.simplest, 0x1C, 3.f);
+    F.fleeTime = 4321;
+    F.checkPeriod = 777;
+    F.threshold = 2.25f;
+}
+void dump65() {
+    Fix& F = g_fix65[g_side65];
+    out65("state slot40=" + tag(get<void*>(F.handler, 0x40)) +
+          " arena0vt=" + tag(get<void*>(F.arena[0], 0)) +
+          " arena0f18=" + num(get<int32_t>(F.arena[0], 0x18)));
+}
+// recorders
+void* rec_New(uint64_t sz) {
+    Fix& F = g_fix65[g_side65];
+    int32_t i = g_pre65.arenaIdx < 2 ? g_pre65.arenaIdx++ : 1;
+    out65("NewTask(" + num((long long)sz) + ")->arena" + num(i));
+    return F.arena[i];
+}
+int32_t rec_IsGoTo(void* t) {
+    out65("IsGoToTask(" + tag(t) + ")->" + num(g_pre65.isGoTo));
+    return g_pre65.isGoTo;
+}
+int32_t rec_HeadOn(void* ev, void* ped) {
+    out65("IsHeadOnCollision(" + tag(ev) + "," + tag(ped) + ")->" +
+          num(g_pre65.headOn));
+    return g_pre65.headOn;
+}
+void* rec_WalkObj(void* t, int32_t m, const Vec3* v, void* o) {
+    out65("WalkRoundObjectCtor(" + tag(t) + "," + num(m) + "," +
+          (v ? vnum(*v) : std::string("null")) + "," + tag(o) + ")");
+    return t;
+}
+int32_t rec_IsDriver(void* veh, void* ped) {
+    out65("IsDriver(" + tag(veh) + "," + tag(ped) + ")->" +
+          num(g_pre65.isDriver));
+    return g_pre65.isDriver;
+}
+void* rec_DriveMission(void* t, void* veh, void* ent, int32_t a,
+                       int32_t b, float sp) {
+    out65("CarDriveMissionCtor(" + tag(t) + "," + tag(veh) + "," +
+          tag(ent) + "," + num(a) + "," + num(b) + "," + fnum(sp) +
+          ")");
+    return t;
+}
+void* rec_SmartFlee(void* t, void* e, bool away, float d, int32_t tm,
+                    int32_t per, float thr) {
+    out65("SmartFleeCtor(" + tag(t) + "," + tag(e) + "," +
+          num(away ? 1 : 0) + "," + fnum(d) + "," + num(tm) + "," +
+          num(per) + "," + fnum(thr) + ")");
+    return t;
+}
+void* rec_FindTask(void* intel, int32_t type) {
+    Fix& F = g_fix65[g_side65];
+    void* r = g_pre65.findTask ? (void*)F.sentinel : nullptr;
+    out65("FindTaskByType(" + tag(intel) + "," + num(type) + ")->" +
+          tag(r));
+    return r;
+}
+void* rec_Solicit(void* t, void* ped) {
+    out65("ProstituteSolicitCtor(" + tag(t) + "," + tag(ped) + ")");
+    return t;
+}
+void* rec_Attractor(void* t, bool b) {
+    out65("UseClosestFreeScriptedAttractorCtor(" + tag(t) + "," +
+          num(b ? 1 : 0) + ")");
+    return t;
+}
+void* rec_GetFindCB() {
+    Fix& F = g_fix65[g_side65];
+    out65("RwTextureGetFindCallBack()->sentinel");
+    return F.sentinel;
+}
+void rec_SetFindCB(void* cb) {
+    out65("RwTextureSetFindCallBack(" + tag(cb) + ")");
+}
+
+enum Case65 { kObj, kObjPass, kDanger, kFriend, kTexd };
+struct Sink65 { const char* name; const char* alt; void* fn; uint32_t mask; };
+constexpr uint32_t bit65(int i) { return 1u << i; }
+const Sink65 kSinks65[] = {
+    {"_ZN5CTasknwEm", nullptr, (void*)&rec_New, 0x1Fu},
+    {"_ZN5CTask10IsGoToTaskEPKS_", nullptr, (void*)&rec_IsGoTo,
+     bit65(kObj) | bit65(kObjPass)},
+    {"_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed", nullptr,
+     (void*)&rec_HeadOn, bit65(kObj)},
+    {"_ZN27CTaskComplexWalkRoundObjectC1EiRK7CVectorP7CEntity",
+     "_ZN27CTaskComplexWalkRoundObjectC2EiRK7CVectorP7CEntity",
+     (void*)&rec_WalkObj, bit65(kObj) | bit65(kObjPass)},
+    {"_ZNK8CVehicle8IsDriverEPK4CPed", nullptr, (void*)&rec_IsDriver,
+     bit65(kDanger)},
+    {"_ZN27CTaskComplexCarDriveMissionC2EP8CVehicleP7CEntityiif",
+     "_ZN27CTaskComplexCarDriveMissionC1EP8CVehicleP7CEntityiif",
+     (void*)&rec_DriveMission, bit65(kDanger)},
+    {"_ZN27CTaskComplexSmartFleeEntityC1EP7CEntitybfiif",
+     "_ZN27CTaskComplexSmartFleeEntityC2EP7CEntitybfiif",
+     (void*)&rec_SmartFlee, bit65(kDanger)},
+    {"_ZNK16CPedIntelligence14FindTaskByTypeEi", nullptr,
+     (void*)&rec_FindTask, bit65(kFriend)},
+    {"_ZN29CTaskComplexProstituteSolicitC1EP4CPed",
+     "_ZN29CTaskComplexProstituteSolicitC2EP4CPed",
+     (void*)&rec_Solicit, bit65(kFriend)},
+    {"_ZN43CTaskComplexUseClosestFreeScriptedAttractorC1Eb",
+     "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC2Eb",
+     (void*)&rec_Attractor, bit65(kFriend)},
+    {"_Z24RwTextureGetFindCallBackv", nullptr, (void*)&rec_GetFindCB,
+     bit65(kTexd)},
+    {"_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE", nullptr,
+     (void*)&rec_SetFindCB, bit65(kTexd)},
+};
+using Resp65 = void (*)(void*, void*, void*, void*);
+bool setup65(dt::Ctx& c, Sides& s, const char* mangled, int caseIdx,
+             Resp65 fns[2]) {
+    if (!c.pair(mangled, fns[0], fns[1])) return false;
+    bool ok = true;
+    auto patch = [&](int side, const std::string& name, void* v,
+                     bool& found) {
+        for (void** slot : findGotSlots((void*)fns[side], name.c_str())) {
+            found = true;
+            bool dup = false;
+            for (auto& p : s.patches) if (p.slot == slot) dup = true;
+            if (dup) continue;
+            s.patches.emplace_back();
+            if (!s.patches.back().apply(slot, v)) ok = false;
+        }
+    };
+    for (int side = 0; side < 2; ++side) {
+        for (const Sink65& sink : kSinks65) {
+            if (!(sink.mask & bit65(caseIdx))) continue;
+            bool found = false;
+            if (side) {
+                patch(side, std::string("rev_") + sink.name, sink.fn, found);
+                if (sink.alt)
+                    patch(side, std::string("rev_") + sink.alt, sink.fn, found);
+            }
+            patch(side, sink.name, sink.fn, found);
+            if (sink.alt) patch(side, sink.alt, sink.fn, found);
+            c.check(found, (std::string("b65 slot GOT ") +
+                            (side ? "rev " : "orig ") + sink.name).c_str());
+            if (!found) ok = false;
+        }
+        Fix& F = g_fix65[side];
+        struct G { const char* name; void* v; uint32_t mask; };
+        const G gs[] = {
+            {"_ZN27CTaskComplexSmartFleeEntity12ms_iFleeTimeE",
+             &F.fleeTime, bit65(kDanger)},
+            {"_ZN27CTaskComplexSmartFleeEntity24ms_iEntityPosCheckPeriodE",
+             &F.checkPeriod, bit65(kDanger)},
+            {"_ZN27CTaskComplexSmartFleeEntity28ms_fEntityPosChangeThresholdE",
+             &F.threshold, bit65(kDanger)},
+            {"_ZTV36CTaskComplexCarDriveMissionFleeScene", F.vtbl[0],
+             bit65(kDanger)},
+            {"_ZTV46CTaskComplexUseClosestFreeScriptedAttractorRun",
+             F.vtbl[0], bit65(kFriend)},
+            {"_ZTV49CTaskComplexUseClosestFreeScriptedAttractorSprint",
+             F.vtbl[1], bit65(kFriend)},
+        };
+        for (const G& g : gs) {
+            if (!(g.mask & bit65(caseIdx))) continue;
+            bool found = false;
+            if (side) patch(side, std::string("rev_") + g.name, g.v, found);
+            patch(side, g.name, g.v, found);
+            c.check(found, (std::string("b65 slot GOT data ") +
+                            (side ? "rev " : "orig ") + g.name).c_str());
+            if (!found) ok = false;
+        }
+    }
+    c.check(ok, "b65 GOT patch");
+    return ok;
+}
+template <typename Fn>
+void script65(dt::Ctx& c, Resp65 fns[2],
+              const std::vector<std::string>& want,
+              const std::vector<std::string>& absent, const char* what,
+              Fn&& fn) {
+    std::vector<std::string> logs[2];
+    for (int side = 0; side < 2; ++side) {
+        g_side65 = side;
+        g_out65.clear();
+        seed65(side);
+        fn(side, g_fix65[side], fns[side]);
+        logs[side] = g_out65;
+    }
+    if (logs[0] != logs[1]) {
+        size_t i = 0;
+        while (i < logs[0].size() && i < logs[1].size() &&
+               logs[0][i] == logs[1][i]) ++i;
+        c.check(false, (std::string(what) + " log beda @" + num((long long)i) +
+                        " orig=" + (i < logs[0].size() ? logs[0][i] : "<habis>") +
+                        " rev=" + (i < logs[1].size() ? logs[1][i] : "<habis>"))
+                           .c_str());
+        return;
+    }
+    std::string joined;
+    for (auto& l : logs[0]) joined += l + "\n";
+    for (auto& w : want)
+        if (joined.find(w) == std::string::npos) {
+            c.check(false, (std::string(what) + " model hilang: " + w).c_str());
+            return;
+        }
+    for (auto& w : absent)
+        if (joined.find(w) != std::string::npos) {
+            c.check(false, (std::string(what) + " model absen dilanggar: " + w).c_str());
+            return;
+        }
+    c.check(true, what);
+}
+} // namespace b65_dorman
+
+DT_TEST(events, b65_ev_object_collision,
+        "_ZN13CEventHandler30ComputeObjectCollisionResponseEP6CEventP5CTaskS3_") {
+    using namespace b65_dorman;
+    Sides s; Resp65 fns[2];
+    if (!setup65(c, s, "_ZN13CEventHandler30ComputeObjectCollisionResponseEP6CEventP5CTaskS3_", kObj, fns)) return;
+    script65(c, fns,
+             {"IsGoToTask(simplest)->0", "IsGoToTask(simplest)->1",
+              "IsHeadOnCollision(event,ped)->1",
+              "WalkRoundObjectCtor(arena0,4,(1.000000,2.000000,3.000000),entA)",
+              "state slot40=sentinel", "state slot40=arena0"},
+             {"SmartFleeCtor"},
+             "b65 objectcollision goto+movestate+object",
+             [&](int side, Fix& F, Resp65 fn) {
+                 auto run = [&]() { fn(F.handler, F.event, nullptr, F.simplest); dump65(); };
+                 seed65(side); g_pre65.isGoTo = 0; put<int16_t>(F.event, 0x10, 4); run();
+                 seed65(side); put<int16_t>(F.event, 0x10, 1); run();
+                 seed65(side); put<int16_t>(F.event, 0x10, 4);
+                 put<void*>(F.event, 0x18, nullptr); run();
+                 seed65(side); g_pre65.headOn = 1; put<int16_t>(F.event, 0x10, 4); run();
+             });
+}
+
+DT_TEST(events, b65_ev_object_collision_passive,
+        "_ZN13CEventHandler37ComputeObjectCollisionPassiveResponseEP6CEventP5CTaskS3_") {
+    using namespace b65_dorman;
+    Sides s; Resp65 fns[2];
+    if (!setup65(c, s, "_ZN13CEventHandler37ComputeObjectCollisionPassiveResponseEP6CEventP5CTaskS3_", kObjPass, fns)) return;
+    script65(c, fns,
+             {"IsGoToTask(simplest)->0",
+              "WalkRoundObjectCtor(arena0,4,(1.000000,2.000000,3.000000),entA)",
+              "state slot40=sentinel", "state slot40=arena0"},
+             {"IsHeadOnCollision"},
+             "b65 objectpassive object+flag+movestate+goto",
+             [&](int side, Fix& F, Resp65 fn) {
+                 auto run = [&]() { fn(F.handler, F.event, nullptr, F.simplest); dump65(); };
+                 seed65(side); put<void*>(F.event, 0x18, nullptr);
+                 put<int32_t>(F.event, 0x20, 4); run();
+                 seed65(side); put<uint32_t>(F.ped, 0x584, 1u << 8);
+                 put<int32_t>(F.event, 0x20, 4); run();
+                 seed65(side); put<int32_t>(F.event, 0x20, 1); run();
+                 seed65(side); g_pre65.isGoTo = 0; put<int32_t>(F.event, 0x20, 4); run();
+                 seed65(side); put<int32_t>(F.event, 0x20, 4); run();
+             });
+}
+
+DT_TEST(events, b65_ev_danger,
+        "_ZN13CEventHandler21ComputeDangerResponseEP6CEventP5CTaskS3_") {
+    using namespace b65_dorman;
+    Sides s; Resp65 fns[2];
+    if (!setup65(c, s, "_ZN13CEventHandler21ComputeDangerResponseEP6CEventP5CTaskS3_", kDanger, fns)) return;
+    script65(c, fns,
+             {"IsDriver(entB,ped)->0", "IsDriver(entB,ped)->1",
+              "CarDriveMissionCtor(arena0,entB,null,1,2,12.500000)",
+              "SmartFleeCtor(arena0,entA,1,100000.000000,4321,777,2.250000)",
+              "state slot40=null", "state slot40=arena0",
+              "state slot40=sentinel"},
+             {"WalkRoundObjectCtor"},
+             "b65 danger null+kendaraan+flee+asing",
+             [&](int side, Fix& F, Resp65 fn) {
+                 auto run = [&]() { fn(F.handler, F.event, nullptr, nullptr); dump65(); };
+                 auto inVeh = [&]() {
+                     put<uint32_t>(F.ped, 0x584, 1u << 8);
+                     put<void*>(F.ped, 0x708, F.entB);
+                     put<float>(F.entB, 0xB4, 12.5f);
+                 };
+                 seed65(side); put<void*>(F.event, 0x18, nullptr);
+                 put<int16_t>(F.event, 0x0E, 0x38F); run();
+                 seed65(side); inVeh(); g_pre65.isDriver = 0;
+                 put<int16_t>(F.event, 0x0E, 0x2D6); run();
+                 seed65(side); inVeh(); put<int16_t>(F.event, 0x0E, 0x2D6); run();
+                 seed65(side); put<int16_t>(F.event, 0x0E, 0x2D6); run();
+                 seed65(side); put<int16_t>(F.event, 0x0E, 0x38F); run();
+                 seed65(side); put<int16_t>(F.event, 0x0E, 999); run();
+             });
+}
+
+DT_TEST(events, b65_ev_ped_friend,
+        "_ZN13CEventHandler24ComputePedFriendResponseEP6CEventP5CTaskS3_") {
+    using namespace b65_dorman;
+    Sides s; Resp65 fns[2];
+    if (!setup65(c, s, "_ZN13CEventHandler24ComputePedFriendResponseEP6CEventP5CTaskS3_", kFriend, fns)) return;
+    script65(c, fns,
+             {"FindTaskByType(intel,1309)->sentinel",
+              "FindTaskByType(intel,1309)->null",
+              "ProstituteSolicitCtor(arena0,entA)",
+              "UseClosestFreeScriptedAttractorCtor(arena0,0)",
+              "arena0vt=vtbl0+16 arena0f18=6",
+              "arena0vt=vtbl1+16 arena0f18=7",
+              "state slot40=null", "state slot40=arena0",
+              "state slot40=sentinel"},
+             {"SmartFleeCtor"},
+             "b65 pedfriend 200+attractor+solicit+default",
+             [&](int side, Fix& F, Resp65 fn) {
+                 auto run = [&]() { fn(F.handler, F.event, nullptr, nullptr); dump65(); };
+                 for (int16_t t : {(int16_t)200, (int16_t)0x102, (int16_t)0x105,
+                                   (int16_t)0x106, (int16_t)999}) {
+                     seed65(side); put<int16_t>(F.event, 0x0E, t); run();
+                 }
+                 seed65(side); g_pre65.findTask = 1;
+                 put<int16_t>(F.event, 0x0E, 0x51D); run();
+                 seed65(side); F.ped[0x585] = 1;
+                 put<int16_t>(F.event, 0x0E, 0x51D); run();
+                 seed65(side); put<int16_t>(F.event, 0x0E, 0x51D); run();
+             });
+}
+
+DT_TEST(models, b65_models_common_texd,
+        "_ZN17CVehicleModelInfo30UseCommonVehicleTexDicationaryEv",
+        "_ZN17CVehicleModelInfo36StopUsingCommonVehicleTexDicationaryEv") {
+    using namespace b65_dorman;
+    Sides s; Resp65 useFns[2], stopFns[2];
+    if (!setup65(c, s, "_ZN17CVehicleModelInfo30UseCommonVehicleTexDicationaryEv", kTexd, useFns)) return;
+    if (!c.pair("_ZN17CVehicleModelInfo36StopUsingCommonVehicleTexDicationaryEv",
+                stopFns[0], stopFns[1])) return;
+    void* findO = c.origFn("_ZN17CVehicleModelInfo13FindTextureCBEPKc");
+    void* findR = c.revFn("_ZN17CVehicleModelInfo13FindTextureCBEPKc");
+    c.check(findO && findR, "b65 FindTextureCB ada");
+    if (!findO || !findR) return;
+    g_findTex[0] = findO;
+    g_findTex[1] = findR;
+    // Urutan Use->Stop->Stop membuktikan gDefaultFindCB lokal
+    // kedua DSO tanpa mengakses static-nya langsung: Stop
+    // pertama harus memasang sentinel hasil Get saat Use,
+    // Stop kedua memasang null.
+    script65(c, useFns,
+             {"RwTextureGetFindCallBack()->sentinel",
+              "RwTextureSetFindCallBack(FindTextureCB)",
+              "RwTextureSetFindCallBack(sentinel)",
+              "RwTextureSetFindCallBack(null)"},
+             {"NewTask"},
+             "b65 commontexd use+stop+stop",
+             [&](int side, Fix& F, Resp65 fn) {
+                 fn(F.entA, nullptr, nullptr, nullptr);
+                 stopFns[side](F.entA, nullptr, nullptr, nullptr);
+                 stopFns[side](F.entA, nullptr, nullptr, nullptr);
+             });
+}

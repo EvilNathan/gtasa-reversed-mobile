@@ -164,6 +164,7 @@ size_t g_heapCur[2] = {0, 0};
 int g_side = 0;
 bool g_inClaim = false;
 bool g_inRecorder = false;
+bool g_skipMemcpy256 = false; // batch65 read_markers saja
 
 // Passthrough cluster A (batch36, pola batch35
 // test_batch_library.cpp): sink libc di-patch di kedua DSO,
@@ -798,6 +799,12 @@ void* rec_memcpy(void* dst, const void* src, size_t n) {
             return reinterpret_cast<
                 decltype(&rec_memcpy)>(real)(dst, src, n);
     RecGuard recGuard;
+    // Batch65: orig get_dht memanggil memcpy PLT n=256
+    // untuk huffval (0x56f62c); rev memcpy yang sama
+    // di-inline compiler sehingga tak tercatat. Isi
+    // huffval tetap tercakup snapshot cinfo sesudahnya.
+    // Normalisasi sempit: hanya read_markers, hanya n=256.
+    if (!(g_skipMemcpy256 && n == 256))
     recOut("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
            ",n=" + num((long long)n) + ",srcHash=" +
            hashBytes(static_cast<const unsigned char*>(src), n) +
@@ -2133,6 +2140,10 @@ void case_batch5_alc(dt::Ctx& c, int family) {
             at<void*>(node, 0x20) = fab.bytes(8);
             at<void*>(node, 0x28) = fab.bytes(8);
             at<void*>(node, 0x30) = nullptr;
+            // Batch65: thunkArray juga dialokasi sebelum
+            // fabrikasi backend rev (batch64 hanya node);
+            // orig free(A+408), rev A+576 = +0xa0 backend.
+            unsigned char* thunk = fab.bytes(64);
             if (side == 0) {
                 std::memcpy((unsigned char*)g_origBase + 0x8B4030,
                             capB, 0x90);
@@ -2169,7 +2180,7 @@ void case_batch5_alc(dt::Ctx& c, int family) {
                 capB = capR; playB = playR;
             }
             g.loadedHrtfs.v<void*>(side) = kind ? node : nullptr;
-            g.thunkArray.v<void*>(side) = fab.bytes(64);
+            g.thunkArray.v<void*>(side) = thunk;
             g.thunkSize.v<unsigned>(side) = 7;
             g_pre.mutateMode = 1040;
             g_mutateHook = [&](int) { g.logLevel.v<int>(side) = 0; };
@@ -2269,14 +2280,15 @@ void case_batch5_echo(dt::Ctx& c, int onlyKind) {
             at<int>(dev, 0x120) = 1;
             at<float>(dev, 0x140) = kind == 3 ? 0.0f : -0.5f;
             at<float>(dev, 0x144) = 0.5f;
-            at<unsigned>(dev, 0x164) = kind == 3 ? 1 : 2;
+            at<unsigned>(dev, 0x164) = kind == 4 ? 0 : kind == 3 ? 1 : 2; // batch65 kind4 numChan=0 diagnostik crash
             unsigned char* props = (unsigned char*)fab.zeroObj(0xe4);
             at<float>(props, 0x70) = 0.1f;
             at<float>(props, 0x74) = 0.05f;
             at<float>(props, 0x78) = kind == 1 ? 0.0f : 0.5f;
             at<float>(props, 0x7c) = 0.7f;
             at<float>(props, 0x80) =
-                kind == 2 ? -1.0f : kind == 3 ? 0.0f : 0.25f;
+                kind == 2 ? -1.0f
+                          : (kind == 3 || kind == 4) ? 0.0f : 0.25f;
             at<float>(props, 0xe0) = 0.8f;
             g_pre.mutateMode = 984;
             g_mutateHook = [&](int) { at<float>(props, 0xe0) = 0.4f; };
@@ -3588,6 +3600,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 (unsigned char*)fab.zeroObj(0x60 * 4);
             at<void*>(j.cinfo, 0x120) = comps;
             g_jpegArmed = 1;
+            g_skipMemcpy256 = true;
             int r = -99, err = 0;
             if (sigsetjmp(g_jpegJmp, 1) == 0) {
                 g_pre.mutateMode = 1083;
@@ -3597,6 +3610,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                 err = 1;
             }
             g_jpegArmed = 0;
+            g_skipMemcpy256 = false;
             out("readm kind=" + num(kind) + " rc=" + num(r) +
                 " err=" + num(err) + " " + jpegSnap(j));
         };
@@ -3852,6 +3866,9 @@ DT_TEST(batch5, case_batch5_echo2, "EchoUpdate") {
 }
 DT_TEST(batch5, case_batch5_echo3, "EchoUpdate") {
     batch5lib::case_batch5_echo(c, 3);
+}
+DT_TEST(batch5, case_batch5_echo4, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 4);
 }
 DT_TEST(batch5, case_batch5_backend, "alc_audiotrack_deinit",
         "SetRTPriority", "MOB_ConfigValueStr_KeyStr",

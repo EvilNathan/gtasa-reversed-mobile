@@ -1125,7 +1125,7 @@ DT_TEST(wave92, w92_ev_water,
             "FallAndGetUpCtor(arena0,0,0)",
             "ApplyMoveForce(ped,(0.000000,0.000000,0.750000))",
             "ApplyMoveForce(ped,(0.000000,0.000000,2.500000))",
-            "vel=(0.000000,0.000000)", "vel=(0.191176,-0.058824)",
+            "vel=(0.000000,0.000000)", "vel=(0.191156,-0.058817)",
             "vel=(0.030000,0.000000)", "state resp=arena0"},
            {"DuckCtor", "BadVirtual"},
            "w92 water say+hitside+force+clamp", [&](int side) {

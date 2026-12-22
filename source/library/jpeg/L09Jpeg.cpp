@@ -829,7 +829,10 @@ static void start_pass_huff_decoder(jpeg_decompress_struct* cinfo) {
         reinterpret_cast<my_huff_decoder*>(cinfo->entropy);
     if (cinfo->Ss != 0 || cinfo->Se != DCTSIZE2 - 1 || cinfo->Ah != 0 ||
         cinfo->Al != 0)
-        ErrExit1(reinterpret_cast<j_common_ptr>(cinfo), 122, 0);
+        // Batch65 TERAMATI disasm 0x56d2d8: code 122 =
+        // JWRN_NOT_SEQUENTIAL, emit_message(-1) lalu LANJUT
+        // ke loop derived table, bukan error_exit.
+        TraceMs1(reinterpret_cast<j_common_ptr>(cinfo), -1, 122, 0);
     for (int ci = 0; ci < cinfo->comps_in_scan; ++ci) {
         jpeg_component_info* comp = cinfo->cur_comp_info[ci];
         jpeg_make_d_derived_tbl(cinfo, TRUE, comp->dc_tbl_no,
@@ -1300,8 +1303,11 @@ void jinit_c_coef_controller(jpeg_compress_struct* cinfo,
                     static_cast<JDIMENSION>(comp->v_samp_factor));
         }
     } else {
+        // Batch65 TERAMATI disasm 0x563168: vtable mem+0x8 =
+        // alloc_large (bukan alloc_small +0x0), ukuran
+        // 10*sizeof(JBLOCK)=1280 -> malloc 1304 di orig.
         coef->buffer[0] = static_cast<JBLOCKROW>(
-            (*cinfo->mem->alloc_small)(
+            (*cinfo->mem->alloc_large)(
                 reinterpret_cast<j_common_ptr>(cinfo), JPOOL_IMAGE,
                 C_MAX_BLOCKS_IN_MCU * sizeof(JBLOCK)));
         for (int i = 1; i < C_MAX_BLOCKS_IN_MCU; ++i)

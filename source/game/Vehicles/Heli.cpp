@@ -1230,18 +1230,21 @@ void CHeli::SearchLightCone(int32 uniqueId, CVector source,
 
     TempBufferIndicesStored = 0;
     TempBufferVerticesStored = 0;
-    // TERAMATI (batch64, orig disasm): the original
-    // CrossProduct (0x538EC4, fnmsub form) returns
-    // b x a, not a x b, and SearchLightCone
-    // (0x695E04) calls CrossProduct(dir, z) then
-    // CrossProduct(axisA, dir). With this tree's
-    // standard a x b CrossProduct the argument order
-    // is swapped at both calls so axisA/axisB match
-    // the original exactly (axisA = z x dir,
-    // axisB = dir x axisA).
-    CVector axisA = CrossProduct(CVector(0.0f, 0.0f, 1.0f), dir);
+    // TERAMATI (batch64 run, _ap fail): the batch64
+    // argument swap here was wrong. With the swap
+    // (axisA = z x dir) ellipseSide.x came out
+    // +0.7466 (aux byte 0x3f) against orig -0.7466
+    // (0xbf), ellipseForward identical -- exactly
+    // the axisA sign flip with axisB unchanged that
+    // host geometry predicts for axisA = dir x z,
+    // axisB = axisA x dir. So the original
+    // CrossProduct (0x538EC4) is the standard a x b
+    // (fnmsub = product - stored product, as
+    // Maths.cpp notes) and both calls keep the
+    // original argument order.
+    CVector axisA = CrossProduct(dir, CVector(0.0f, 0.0f, 1.0f));
     axisA.Normalise();
-    CVector axisB = CrossProduct(dir, axisA);
+    CVector axisB = CrossProduct(axisA, dir);
     axisB.Normalise();
     CVector farCentre(source.x + dir.x * 100.0f,
                       source.y + dir.y * 100.0f,

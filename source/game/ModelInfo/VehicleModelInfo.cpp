@@ -1629,7 +1629,14 @@ int32 CVehicleModelInfo::GetNumRemaps() {
 }
 
 // 0x4606D0: a fifth remap overwrites m_animFileIndex (quirk).
-void CVehicleModelInfo::AddRemap(const char* name) {
+// noinline (batch65): SetupCommonData in the original calls
+// AddRemap out-of-line (TERAMATI A/B batch64 log orig
+// AddRemap[sink] x36); the rev compiler inlined it into
+// SetupCommonData (same TU), so the call structure -- and
+// the device-test entry-hook on AddRemap -- never fired
+// on the rev side. Behaviour is unchanged.
+__attribute__((noinline)) void
+CVehicleModelInfo::AddRemap(const char* name) {
     int32 index = 0;
     while (index < 4 && m_remaps[index])
         ++index;

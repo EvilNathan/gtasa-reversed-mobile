@@ -773,9 +773,12 @@ static uint8 get_dht(jpeg_decompress_struct* cinfo) {
         JHUFF_TBL** htblptr = is_ac
             ? &cinfo->ac_huff_tbl_ptrs[index]
             : &cinfo->dc_huff_tbl_ptrs[index];
-        // TERAMATI quirk: always allocate fresh, leak previous.
-        *htblptr = jpeg_alloc_huff_table(
-            reinterpret_cast<jpeg_common_struct*>(cinfo));
+        // Batch65 TERAMATI disasm 0x56f5f4: cbnz melewati
+        // alloc bila slot sudah terisi; tabel lama dipakai
+        // ulang (bits/huffval ditimpa), bukan alloc baru.
+        if (*htblptr == nullptr)
+            *htblptr = jpeg_alloc_huff_table(
+                reinterpret_cast<jpeg_common_struct*>(cinfo));
         std::memcpy((*htblptr)->bits, bits, sizeof(bits));
         std::memcpy((*htblptr)->huffval, huffval, 256);
         length -= count;
@@ -1784,11 +1787,17 @@ int32 JPegDecompressToVramFromBuffer(RwRaster* raster,
     jpegBufferOffset = 0;
     jpeg_source_mgr src;
     src.next_input_byte = jpegBuffer;
-    // src.bytes_in_buffer deliberately not set (original stack
-    // garbage); zeroed here only to keep host tests defined.
-    // shortcut: bytes_in_buffer=0 instead of uninitialized,
-    // upgrade if a caller depends on the garbage value.
-    src.bytes_in_buffer = 0;
+    // src.bytes_in_buffer tidak diinisialisasi orig (stack
+    // garbage, TERAMATI). Batch65: nilai 0 membuat
+    // jpeg_read_header memanggil BufferFillInputBuffer
+    // (memcpy 0x32000 ekstra yang tak ada di orig, yang
+    // garbage-nya cukup besar). Seluruh jpegBuffer baru
+    // saja di-memcpy, jadi ukuran penuh adalah model
+    // deterministik yang setia ke jalur teramati orig.
+    // shortcut: bytes_in_buffer=sizeof(jpegBuffer) ganti
+    // uninitialized, upgrade bila pemanggil bergantung
+    // nilai garbage persis.
+    src.bytes_in_buffer = sizeof(jpegBuffer);
     src.init_source = InitSource;
     src.fill_input_buffer = BufferFillInputBuffer;
     src.skip_input_data = BufferSkipInputData;

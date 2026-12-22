@@ -390,13 +390,17 @@ CVector2D ScreenToMenu(const CVector2D& pos) {
 }
 
 bool VectorInBox(CVector2D pos, CVector2D min, CVector2D max) {
-    // batch36 TERAMATI disasm orig 0x3531CC: tiga fcmp
-    // pertama b.lt (NaN -> false), terakhir cset le
+    // batch36 TERAMATI disasm orig 0x3531CC: fcmp
+    // b.lt untuk min (NaN -> false), terakhir cset le
     // (NaN max.y -> true). Bentuk C++ polos terkompilasi
-    // b.mi/cset ls di rev: NaN lolos tiga pertama dan
+    // b.mi/cset ls di rev: NaN lolos cek min dan
     // gagal di terakhir, kebalikan orig. Tulis eksplisit.
+    // batch65: cek max.x orig bentuk tolak pos.x > max.x
+    // (b.gt; NaN max.x lolos, TERAMATI deduksi fail
+    // hudui01 batch64 orig=1 rev=0 satu-satunya tuple
+    // beda), BUKAN negasi pos.x <= max.x (menolak NaN).
     if (!(pos.y >= min.y) || !(pos.x >= min.x) ||
-        !(pos.x <= max.x))
+        pos.x > max.x)
         return false;
     return pos.y <= max.y || std::isnan(max.y);
 }

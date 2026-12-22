@@ -788,7 +788,24 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             // slot GOT rev CalculateFrustumPlanes yang
             // hilang (self-call satu TU di rev juga).
             // Fallback entry-hook simetris kedua sisi.
-            if (!found &&
+            // batch65: Copy/Frustum SELALU entry-hook kedua
+            // sisi, bukan hanya bila slot GOT hilang.
+            // Batch64 diag rev mirror tetap crash sesudah
+            // syncMirror global rev: slot GOT rev yang
+            // ketemu bisa milik TU lain sedangkan panggilan
+            // se-TU Camera rev direct-bl ke badan asli
+            // (deref RwCamera fixture), pola AddRemap
+            // batch3/64. Hook paksa menutup jalur direct;
+            // jalur GOT tetap ke perekam yang sama.
+            bool forceHook =
+                (want & kM_mirror) &&
+                (!std::strcmp(
+                     sink.mangled,
+                     "_ZN7CCamera23CopyCameraMatrixToRWCamEb") ||
+                 !std::strcmp(
+                     sink.mangled,
+                     "_ZN7CCamera22CalculateFrustumPlanesEb"));
+            if ((forceHook || !found) &&
                 (!std::strcmp(sink.mangled,
                               "_ZN7CCamera15StartTransitionEs") ||
                  !std::strcmp(sink.mangled,
@@ -803,13 +820,21 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
                      sink.mangled,
                      "_ZN7CCamera22CalculateFrustumPlanesEb"))) {
                 // Batch60 entry-hook fallback (see EntryHook).
-                s.hooks.emplace_back();
-                found = s.hooks.back().apply(
+                void* target =
                     side ? c.revNamed<void*>(
                                (std::string("rev_") +
                                 sink.mangled).c_str())
-                         : c.origFn(sink.mangled),
-                    sink.fn);
+                         : c.origFn(sink.mangled);
+                bool dup = false;
+                for (auto& h : s.hooks)
+                    if (h.fn == target) dup = true;
+                if (!dup) {
+                    s.hooks.emplace_back();
+                    if (!s.hooks.back().apply(target, sink.fn))
+                        found = false;
+                    else
+                        found = true;
+                }
             }
             c.check(found, (std::string("w55 slot GOT ") +
                             (side ? "rev " : "orig ") + sink.mangled).c_str());
@@ -1411,6 +1436,19 @@ DT_TEST(wave55, w55_diag_setup_orig) {
     f.setupMirror[0](g_fix[0].cam);
     out(stateLine(0));
     c.check(true, "w55 diag setup orig selesai");
+}
+// Diag batch65 (0 klaim): sync global rev saja tanpa
+// panggilan mirror. Lulus + diag rev crash = badan/
+// hook rev; crash di sini = resolusi/tulis global rev.
+DT_TEST(wave55, w55_diag_mirror_sync_rev) {
+    using namespace wave55;
+    Sides s; Fns f;
+    if (!setup(c, s, f, kM_mirror)) return;
+    g_side = 1; resetRun(); seedBase(1);
+    syncMirrorIn(1);
+    syncMirrorOut(1);
+    out(stateLine(1));
+    c.check(true, "w55 diag mirror sync rev selesai");
 }
 DT_TEST(wave55, w55_diag_setup_rev) {
     using namespace wave55;

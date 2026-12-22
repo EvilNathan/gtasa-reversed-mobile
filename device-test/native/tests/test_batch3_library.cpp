@@ -2204,7 +2204,13 @@ void case_batch3_png(dt::Ctx& c, int family) {
         return x;
     };
     auto snap = [&](Ctx3& x, const char* tag) {
-        out(std::string(tag) + " buffer=" +
+        // Batch65 diagnostik: 16 byte pertama buffer agar
+        // hash beda colormapped/andmap bisa dilokalisasi
+        // (piksel tertulis vs pola/mutasi).
+        std::string buf16;
+        for (int i = 0; i < 16; ++i)
+            buf16 += num(x.buffer[i]) + ",";
+        out(std::string(tag) + " buf16=" + buf16 + " buffer=" +
             hashBytes(x.buffer, 1024) +
             " colormap=" + hashBytes(x.colormap, 1024) +
             " processing=" + num(atc<int>(x.display, 0x48)) +
@@ -4192,16 +4198,20 @@ const unsigned char kJpeg16x8[] = {255,216,255,224,0,16,74,70,73,70,0,1,1,0,0,1,
 // scanbytes beda 1-2, akar BELUM TERBUKTI).
 const unsigned char kJpegGray16x8[] = {255,216,255,224,0,16,74,70,73,70,0,1,1,0,0,1,0,1,0,0,255,219,0,67,0,3,2,2,3,2,2,3,3,3,3,4,3,3,4,5,8,5,5,4,4,5,10,7,7,6,8,12,10,12,12,11,10,11,11,13,14,18,16,13,14,17,14,11,11,16,22,16,17,19,20,21,21,21,12,15,23,24,22,20,24,18,20,21,20,255,192,0,11,8,0,8,0,16,1,1,17,0,255,196,0,31,0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8,9,10,11,255,196,0,181,16,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125,1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250,255,218,0,8,1,1,0,0,63,0,240,175,217,183,225,183,252,122,254,235,211,181,125,171,241,99,226,31,252,51,23,236,225,172,120,170,204,249,94,36,188,219,164,104,63,38,113,127,50,182,201,57,141,211,247,72,146,207,182,65,181,252,157,132,130,226,191,255,217};
 
-void case_batch3_jpeg(dt::Ctx& c) {
+void case_batch3_jpeg(dt::Ctx& c, int family) { // batch65 split: 0=raster 1=decode_mcu
     void *oRaster, *rRaster, *oMcu, *rMcu;
     bool ok = true;
-    ok &= claimFn(c,
-                  "_Z22JPegDecompressToRasterP8RwRaster"
-                  "R15jpeg_source_mgr",
-                  0x573BCC, oRaster, rRaster);
-    ok &= claimFn(c, "_ZL10decode_mcuP22jpeg_decompress_struct"
-                     "PPA64_s",
-                  0x56D418, oMcu, rMcu);
+    // Batch65 split per-simbol: raster gagal IDCT tidak
+    // lagi memveto decode_mcu dan sebaliknya.
+    if (family == 0)
+        ok &= claimFn(c,
+                      "_Z22JPegDecompressToRasterP8RwRaster"
+                      "R15jpeg_source_mgr",
+                      0x573BCC, oRaster, rRaster);
+    else
+        ok &= claimFn(c, "_ZL10decode_mcuP22jpeg_decompress_struct"
+                         "PPA64_s",
+                      0x56D418, oMcu, rMcu);
     if (!ok) return;
     void *oStdErr, *rStdErr, *oCreate, *rCreate, *oReadHdr,
         *rReadHdr, *oStart, *rStart, *oDestroy, *rDestroy;
@@ -4238,7 +4248,8 @@ void case_batch3_jpeg(dt::Ctx& c) {
     Sides sides;
     auto patch = [&](std::initializer_list<const char*> names,
                      void* v, bool ro, bool rr, const char* what) {
-        ok &= patchSink(c, sides, oRaster, rRaster, names, v, ro,
+        ok &= patchSink(c, sides, family == 0 ? oRaster : oMcu,
+                        family == 0 ? rRaster : rMcu, names, v, ro,
                         rr, what);
     };
     patch({"_Z12RwRasterLockP8RwRasterhi"}, (void*)rec_rasterLock,
@@ -4347,6 +4358,7 @@ void case_batch3_jpeg(dt::Ctx& c) {
                 " pDstNull=" + num(pDst.v<void*>(side) == nullptr));
         };
     };
+    if (family == 0)
     for (int k = 0; k < 4; ++k)
         script(c, {"raster kind=" + num(k)}, {},
                "JPegDecompressToRaster " + num(k), rasterScript(k));
@@ -4425,6 +4437,7 @@ void case_batch3_jpeg(dt::Ctx& c) {
             destroy[side](cinfo);
         };
     };
+    if (family == 1)
     for (int k = 0; k < 2; ++k)
         script(c, {"mcu kind=" + num(k)}, {},
                "decode_mcu " + num(k), mcuScript(k));
@@ -4630,7 +4643,8 @@ DT_TEST(batch3, case_batch3_nvos,
         "_Z11OS_FileOpen14OSFileDataAreaPPvPKc16OSFileAccessType",
         "_Z15nv_load_programPKcS0_") { batch3lib::case_batch3_nvos(c); }
 DT_TEST(batch3, case_batch3_jpeg,
-        "_Z22JPegDecompressToRasterP8RwRasterR15jpeg_source_mgr",
-        "_ZL10decode_mcuP22jpeg_decompress_structPPA64_s") { batch3lib::case_batch3_jpeg(c); }
+        "_Z22JPegDecompressToRasterP8RwRasterR15jpeg_source_mgr") { batch3lib::case_batch3_jpeg(c, 0); }
+DT_TEST(batch3, case_batch3_jpeg_mcu,
+        "_ZL10decode_mcuP22jpeg_decompress_structPPA64_s") { batch3lib::case_batch3_jpeg(c, 1); }
 DT_TEST(batch3, case_batch3_android,
         "thread_function", "android_open_playback") { batch3lib::case_batch3_android(c); }

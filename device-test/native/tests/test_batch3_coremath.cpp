@@ -242,7 +242,10 @@ namespace b3cm {
 
 // ------------------------------------------------------------ fabrikasi
 constexpr int kFabCount = 24;
-constexpr size_t kFabSize = 0x8000;
+// batch65: arena alloc fab23 harus muat storage pool
+// SetupCommonData 0xA8C0 (batch64 loaders fabdiff
+// F22/F23 overflow arena 0x8000 ke fab tetangga).
+constexpr size_t kFabSize = 0x10000;
 alignas(16) unsigned char g_fab[kFabCount][kFabSize];
 std::vector<std::string> g_out;
 bool g_inClaim = false;
@@ -501,8 +504,12 @@ Global g_globals[] = {
     {"TheCamera", 0xBBA8D0, 3504, false},
     {"WindTabel", 0x885CD8, 64, true},
     {"_ZGVZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation", 0xBBB948, 8, false, "_ZGVZN7CCamera21CalculateGroundHeightEjE7lastPos"},
-    {"_ZGVZN9CRenderer9ScanWorldEvE13oldCameraPosn", 0xBD3E20, 8, false},
-    {"_ZGVZN9CRenderer9ScanWorldEvE13oldCameraView", 0xBD3E38, 8, false},
+    // batch65: oldCameraPosn/View write-only (header file:
+    // rev dioptimasi hilang); snapshot pair/shared
+    // selalu beda (orig menulis, rev tidak) tanpa
+    // perilaku teramati. keep = tak di-seed/snapshot.
+    {"_ZGVZN9CRenderer9ScanWorldEvE13oldCameraPosn", 0xBD3E20, 8, true},
+    {"_ZGVZN9CRenderer9ScanWorldEvE13oldCameraView", 0xBD3E38, 8, true},
     {"_ZL12gpEntityList", 0xBD3E48, 8, false},
     {"_ZL15gStreamingFlags", 0xBD3E40, 4, false},
     {"_ZN10CMemoryMgr13m_pBlockArrayE", 0xD28540, 8, false},
@@ -662,8 +669,8 @@ Global g_globals[] = {
     {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation", 0xBBB93C, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.0"},
     {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation+4", 0xBBB940, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.1"},
     {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation+8", 0xBBB944, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.2"},
-    {"_ZZN9CRenderer9ScanWorldEvE13oldCameraPosn", 0xBD3E14, 12, false},
-    {"_ZZN9CRenderer9ScanWorldEvE13oldCameraView", 0xBD3E28, 12, false},
+    {"_ZZN9CRenderer9ScanWorldEvE13oldCameraPosn", 0xBD3E14, 12, true},
+    {"_ZZN9CRenderer9ScanWorldEvE13oldCameraView", 0xBD3E28, 12, true},
     {"bDontBuildPaths", 0x98B668, 1, false},
     {"bLoadingScene", 0x972DE0, 1, false},
     {"curNumShaders", 0x892C9C, 4, false},
@@ -717,8 +724,8 @@ Sink g_sinks[] = {
     {"_Z13RwTextureReadPKcS0_", "RwTextureRead", "sp", 'P', "", "", ""},
     {"_Z14GetFirstAtomicP7RpClump", "GetFirstAtomic", "p", 'P', "", "", ""},
     {"_Z14RwFrameDestroyP7RwFrame", "RwFrameDestroy", "p", 'P', "", "", ""},
-    {"_Z14RwMatrixRotateP11RwMatrixTagPK5RwV3df15RwOpCombineType", "RwMatrixRotate", "mVfp", 'P', "", "", ""},
-    {"_Z14RwMatrixUpdateP11RwMatrixTag", "RwMatrixUpdate", "m", 'P', "", "", ""},
+    {"_Z14RwMatrixRotateP11RwMatrixTagPK5RwV3df15RwOpCombineType", "RwMatrixRotate", "nVfp", 'P', "", "", ""},
+    {"_Z14RwMatrixUpdateP11RwMatrixTag", "RwMatrixUpdate", "n", 'P', "", "", ""},
     {"_Z14TransformPointR5RwV3dRK16CSimpleTransformRKS_", "TransformPoint", "VpV", 'I', "transformpoint", "", ""},
     {"_Z15RpAtomicDestroyP8RpAtomic", "RpAtomicDestroy", "p", 'P', "", "", ""},
     {"_Z16GetFrameNodeNameP7RwFrame", "GetFrameNodeName", "p", 'S', "", "", ""},
@@ -731,7 +738,7 @@ Sink g_sinks[] = {
     {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "pimV", 'I', "transformvectorsm", "", ""},
     {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', "", "", ""},
     {"_Z17RwCameraEndUpdateP8RwCamera", "RwCameraEndUpdate", "p", 'I', "", "", ""},
-    {"_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType", "RwMatrixTranslate", "mVp", 'P', "", "", ""},
+    {"_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType", "RwMatrixTranslate", "nVp", 'P', "", "", ""},
     {"_Z17SetAmbientColoursv", "SetAmbientColours", "", 'P', "", "", ""},
     {"_Z18RwFrameSetIdentityP7RwFrame", "RwFrameSetIdentity", "p", 'P', "", "", ""},
     {"_Z19IsPlayerRemotePlanev", "IsPlayerRemotePlane", "", 'I', "", "", ""},
@@ -1213,6 +1220,20 @@ std::string matTag(const void* m) {
                           0x50)) +
            ",t=" + vecTag(f + 12) + ")";
 }
+// batch65: RwMatrixTag hanya 0x40; matTag 0x50 meng-hash
+// 16 byte stack sesudah struct (batch64 renderer
+// logdiff@78 RwMatrixRotate mat hash beda, t/axis/angle
+// sama). Spec 'n' = RwMatrixTag persis 0x40 + field
+// float, agar beda isi asli terlihat di firstFail.
+std::string rwMatTag(const void* m) {
+    if (!m) return "null";
+    const float* f = static_cast<const float*>(m);
+    std::string r = "rwmat(" +
+        hex64(hashNorm(static_cast<const unsigned char*>(m),
+                       0x40));
+    for (int i = 0; i < 16; ++i) r += "," + fbits(f[i]);
+    return r + ")";
+}
 
 // ------------------------------------------------------------ handler
 struct Capture {
@@ -1427,6 +1448,12 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += matTag((const void*)(uintptr_t)v);
+            break;
+        }
+        case 'n': { // RwMatrixTag 0x40 (batch65)
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += rwMatTag((const void*)(uintptr_t)v);
             break;
         }
         case 'r': {

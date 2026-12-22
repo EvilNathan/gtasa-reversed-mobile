@@ -153,7 +153,15 @@ void initVtable() {
 // Building.cpp, no null check either side).
 void* g_miVtable[40];
 void* g_createInstanceClump = nullptr;
-int32_t minusOneStub(void*, void*, void*, void*) { return -1; }
+// batch65: GetAnimFileIndex returns u_native (uint64,
+// TERAMATI BaseModelInfo.h). The int32 stub left x0 =
+// 0xFFFFFFFF, so rev RequestModel read animFile != -1 and
+// recursed into IFP model 25574 (0x63E6) before every
+// request -- TERAMATI root of cutscene_36 globals diff
+// @33048 (m7.next orig=0x66CB requested-end sentinel,
+// rev low byte 0xE6 = 25574) and a spurious requested
+// entry on every other RequestModel path in this slice.
+int64_t minusOneStub(void*, void*, void*, void*) { return -1; }
 void* createInstanceStub(void*, void*, void*, void*) {
     return g_createInstanceClump;
 }
@@ -298,6 +306,35 @@ bool resolveGlobals(dt::Ctx& c) {
     addClassGlobal("CGame", "currArea", 4);
     addGlobal("gGenerateCopsOnBikes", 1);
     addGlobal("gTimeBeforeChangeVehicles", 4);
+    // batch65 cutscene live-state roots (TERAMATI source
+    // walks): DrasticTidyUpMemory -> TidyUpPool derefs
+    // the building/dummy pool pointers unchecked;
+    // RemoveAllCollision derefs ms_pColPool in GetAt;
+    // MakePlayerSafe(true) -> ClearTasks allocates from
+    // the task/event pools; LoadAllRequestedModels ->
+    // FlushChannels derefs renderQueue; preload copies
+    // extra-colour/density globals into registered
+    // m_Prev* slots (orig .data vs rev BSS could diff);
+    // RemoveCurrentZonesModels walks ms_pedsLoaded and
+    // the population translation/ped-group tables.
+    // Registered so seedGlobals/runOne seed them
+    // identically per side (empty pools, fake queue).
+    addClassGlobal("CPools", "ms_pBuildingPool", 8);
+    addClassGlobal("CPools", "ms_pDummyPool", 8);
+    addClassGlobal("CPools", "ms_pTaskPool", 8);
+    addClassGlobal("CPools", "ms_pEventPool", 8);
+    addClassGlobal("CColStore", "ms_pColPool", 8);
+    addGlobal("renderQueue", 8);
+    addClassGlobal("CStreaming", "ms_pedsLoaded", 8 * 4);
+    addClassGlobal("CStreaming", "ms_numPedsLoaded", 4);
+    addClassGlobal("CStreaming", "ms_currentZoneType", 4);
+    addClassGlobal("CPopulation", "m_TranslationArray",
+                   33 * 3 * 4);
+    addClassGlobal("CPopulation", "m_PedGroups", 57 * 21 * 2);
+    addClassGlobal("CTimeCycle", "m_ExtraColour", 4);
+    addClassGlobal("CTimeCycle", "m_bExtraColourOn", 4);
+    addClassGlobal("CPopulation", "PedDensityMultiplier", 4);
+    addClassGlobal("CCarCtrl", "CarDensityMultiplier", 4);
     addClassGlobal("CStreamingInfo", "ms_pArrayBase", 8);
     addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
     addClassGlobal("CPools", "ms_pObjectPool", 8);
@@ -1018,8 +1055,16 @@ bool writeFab(const char* rel, const void* data, size_t n) {
 // batch63 diagnostic modes for manager_57 (all three load
 // entries crash both lanes on the full payload, root BELUM
 // TERBUKTI): 1 = numAnims 0 (block header only),
-// 2 = 1 anim / 0 sequences, 3 = 1 sequence type 0 (no
-// keyframe alloc/read; hierarchy marked compressed).
+// 2 = 1 anim / 0 sequences, 3 = 1 sequence type 3
+// (compressed/noTrans). batch65: mode 3 was type 0,
+// which LoadAnpSequence skips (no SetNumFrames) while
+// hierarchyCompressed stays false, so CalcTotalTime
+// read delta(-1) through the null keyframe pointer --
+// TERAMATI root of the lone manager_57_y crash in
+// batch64 (base/_v/_w/_x all pass). Type 3 is the
+// intended compressed lane: 10-byte keyframe read from
+// the payload head, RemoveQuaternionFlips/CalcTotalTime
+// skipped.
 size_t buildAnp2Mode(unsigned char* buf, int mode) {
     unsigned char* q = buf;
     auto put = [&](const void* d, size_t n) {
@@ -1035,7 +1080,7 @@ size_t buildAnp2Mode(unsigned char* buf, int mode) {
     if (mode == 1) return static_cast<size_t>(q - buf);
     putName("test"); put32(mode == 2 ? 0 : 1);
     if (mode == 2) return static_cast<size_t>(q - buf);
-    putName("test"); put32(mode == 3 ? 0 : 2); put32(1); put32(1);
+    putName("test"); put32(mode == 3 ? 3 : 2); put32(1); put32(1);
     float kf[8] = {0, 0, 0, 1, 0.5f, 0, 0, 0};
     put(kf, sizeof kf);
     return static_cast<size_t>(q - buf);
@@ -1407,6 +1452,20 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
     }
     if (auto* q = globalPtr(s, "CWorld", "ms_nCurrentScanCode"))
         poke<uint16_t>(q, 0, 1);
+    // batch65: streaming/population init state (Init2
+    // TERAMATI: pedsLoaded -1, currentZoneType -1) and
+    // unit densities, identical per side.
+    if (auto* q = globalPtr(s, "CStreaming", "ms_pedsLoaded"))
+        for (int i = 0; i < 8; ++i) poke<int32_t>(q, i * 4, -1);
+    if (auto* q = globalPtr(s, "CStreaming",
+                            "ms_currentZoneType"))
+        poke<int32_t>(q, 0, -1);
+    if (auto* q = globalPtr(s, "CPopulation",
+                            "PedDensityMultiplier"))
+        poke<float>(q, 0, 1.0f);
+    if (auto* q = globalPtr(s, "CCarCtrl",
+                            "CarDensityMultiplier"))
+        poke<float>(q, 0, 1.0f);
     seedEngine(s, fx);
 }
 
@@ -1922,6 +1981,261 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             }
         }
     }
+    // batch65 cutscene live-state seeding for the five
+    // remaining crash entries (Build/Load/preload/
+    // overlay/RemoveEverything, 10 crash batch64).
+    // Definite null derefs in the seeded state, TERAMATI
+    // source walks (see resolveGlobals note): building/
+    // dummy pools (DrasticTidyUpMemory), col pool
+    // (RemoveAllCollision), object pool
+    // (DeleteAllTempObjectsInArea), task/event pools +
+    // intelligence m_pPed chain (MakePlayerSafe(true) ->
+    // ClearTasks; intelligence at entity+0x600 was zeroed
+    // so m_pPed/taskManager.m_pPed/handler.m_pPed/
+    // group.m_pPed were all null), renderQueue
+    // (FlushChannels inside LoadAllRequestedModels),
+    // modelInfoPtrs[384..393] + mi m_pRwObject
+    // (ConstructGeometryArray RequestGeometry /
+    // BlendGeometry on the clothes clump).
+    // LoadAllRequestedModels is kept out of the CD
+    // channel path (gpReadInfo null until CdStreamInit,
+    // CdStreamRead derefs it unchecked) by seeding
+    // ms_bLoadingBigModel: with both channels idle the
+    // loop breaks before RequestModelStream (TERAMATI
+    // Streaming.cpp), requested models stay queued --
+    // the already-loaded clothes clump below is what
+    // BlendGeometry reads. Pool structs/objects live in
+    // fx.self (cutscene entries seed id 0, self zeroed).
+    {
+        const bool cutBuild =
+            contains(e.sym, "BuildCutscenePlayer") ||
+            contains(e.sym, "16LoadCutsceneDataEPKc");
+        const bool cutPreload =
+            contains(e.sym, "LoadCutsceneData_preload") ||
+            contains(e.sym, "LoadCutsceneData_overlay") ||
+            contains(e.sym, "16LoadCutsceneDataEPKc");
+        const bool cutDrastic =
+            contains(e.sym, "LoadCutsceneData_overlay") ||
+            contains(e.sym, "RemoveEverythingBecause") ||
+            contains(e.sym, "16LoadCutsceneDataEPKc");
+        const bool cutRemove =
+            contains(e.sym, "RemoveEverythingBecause");
+        if (cutBuild || cutPreload || cutDrastic) {
+            auto seedPoolAt = [&](const char* cls,
+                                  const char* nm, int poolOff,
+                                  unsigned char* objects,
+                                  int mapOff, int size) {
+                unsigned char* pool = fx.self + poolOff;
+                std::memset(pool, 0, 0x20);
+                poke<void*>(pool, 0x00, objects);
+                poke<void*>(pool, 0x08, fx.self + mapOff);
+                poke<int32_t>(pool, 0x10, size);
+                poke<int32_t>(pool, 0x14, 0);
+                std::memset(fx.self + mapOff, 0x80, 256);
+                if (auto* q = globalPtr(s, cls, nm))
+                    poke<void*>(q, 0, pool);
+            };
+            if (cutBuild || cutDrastic) {
+                if (auto* q = globalPtr(s, "CStreaming",
+                                        "ms_bLoadingBigModel"))
+                    q[0] = 1;
+                // Fake RenderQueue: multiThread=1/useMutex=0
+                // so FlushChannels only writes the 0x31
+                // opcode and commits mainPointer (offsets
+                // TERAMATI RenderQueue.h/Streaming.cpp).
+                unsigned char* queue = fx.self + 0x4000;
+                unsigned char* qbuf = fx.self + 0x5000;
+                std::memset(queue, 0, 0x430);
+                std::memset(qbuf, 0, 0x1000);
+                queue[0x3E8] = 1; // multiThread
+                queue[0x3E9] = 0; // useMutex
+                poke<void*>(queue, 0x3F8, qbuf);        // start
+                poke<void*>(queue, 0x400, qbuf + 0x1000); // end
+                poke<void*>(queue, 0x408, qbuf);        // render
+                poke<void*>(queue, 0x418, qbuf);        // main
+                poke<void*>(queue, 0x420, qbuf);        // work
+                if (auto* q = globalPtr(s, nullptr,
+                                        "renderQueue"))
+                    poke<void*>(q, 0, queue);
+            }
+            if (cutDrastic) {
+                seedPoolAt("CPools", "ms_pBuildingPool", 0x2000,
+                           fx.self + 0x2100, 0x2200, 0);
+                seedPoolAt("CPools", "ms_pDummyPool", 0x2020,
+                           fx.self + 0x2100, 0x2200, 0);
+            }
+            if (cutRemove) {
+                // GetAt(1..254) reads byteMap[slot] (<0 =
+                // free -> null), so size 255 all-free.
+                seedPoolAt("CColStore", "ms_pColPool", 0x2040,
+                           fx.self + 0x2100, 0x2300, 255);
+                seedPoolAt("CPools", "ms_pObjectPool", 0x2060,
+                           fx.self + 0x2100, 0x2200, 0);
+            }
+            if (cutPreload) {
+                // Task pool stride 0xA8, event pool 0x58
+                // (TERAMATI Pools.cpp specs); 16 free slots.
+                seedPoolAt("CPools", "ms_pTaskPool", 0x2080,
+                           fx.self + 0x1000, 0x2400, 16);
+                seedPoolAt("CPools", "ms_pEventPool", 0x20A0,
+                           fx.self + 0x3000, 0x2480, 16);
+                // CPedIntelligence at entity+0x600: m_pPed
+                // +0, taskManager +8 (m_pPed +0x58),
+                // eventHandler +0x68 (m_pPed +0),
+                // eventGroup +0xC8 (m_pPed +8) -- offsets
+                // TERAMATI PedIntelligence.h/TaskManager.h/
+                // EventHandler.h/EventGroup.h.
+                poke<void*>(fx.entity, 0x600, fx.entity);
+                poke<void*>(fx.entity, 0x660, fx.entity);
+                poke<void*>(fx.entity, 0x668, fx.entity);
+                poke<void*>(fx.entity, 0x6D0, fx.entity);
+            }
+            if (cutBuild) {
+                unsigned char* mi =
+                    fx.aux + kAuxScratch + 0x300;
+                if (auto* ptrs = globalPtr(
+                        s, "CModelInfo", "ms_modelInfoPtrs"))
+                    for (int i = 384; i < 394; ++i)
+                        poke<void*>(ptrs, i * 8, mi);
+                // Model 1 already loaded, not in any list:
+                // RequestModel(1,28) returns early
+                // (status +0x10 = LOADED, next -1).
+                if (auto* infos = globalPtr(
+                        s, "CStreaming", "ms_aInfoForModel")) {
+                    poke<int16_t>(infos, 1 * 0x14, -1);
+                    poke<int16_t>(infos, 1 * 0x14 + 2, -1);
+                    infos[1 * 0x14 + 0x10] = 1;
+                }
+                // Clothes skin clump on the shared mi view:
+                // 3 atomics named normal/fat/ripped sharing
+                // one 1-vertex skin geometry + hierarchy,
+                // so BlendGeometry/StoreBoneArray/
+                // ConstructGeometryAndSkinArrays and
+                // GetFirstAtomic all have real objects.
+                poke<void*>(mi, 0x40, fx.clump); // m_pRwObject
+                fx.clump[0] = 2;                 // rwCLUMP
+                unsigned char* hier = fx.aux + kAuxRwHier;
+                unsigned char* nodes =
+                    fx.aux + kAuxScratch + 0x100;
+                std::memset(nodes, 0, 2 * 0x18);
+                poke<int32_t>(nodes, 0x00, 1);
+                poke<int32_t>(nodes, 0x04, 0);
+                poke<void*>(nodes, 0x10, fx.frame);
+                poke<int32_t>(nodes, 0x18, 2);
+                poke<int32_t>(nodes, 0x1C, 1);
+                poke<void*>(nodes, 0x28, fx.frame);
+                poke<int32_t>(hier, 0x00, 0); // flags
+                poke<int32_t>(hier, 0x04, 2); // numNodes
+                poke<void*>(hier, 0x08, fx.aux + kAuxMat);
+                poke<void*>(hier, 0x18, nodes);
+                identityMat(fx.aux + kAuxMat + 0x40);
+                unsigned char* curAnim = fx.self + 0x6000;
+                std::memset(curAnim, 0, 0x80);
+                poke<int32_t>(curAnim, 0x40, 0x20);
+                poke<void*>(hier, 0x38, curAnim);
+                if (auto f = s.fnOpt<int32_t (*)()>(
+                        "RpSkinPluginAttach"))
+                    f();
+                if (auto f = s.fnOpt<int32_t (*)()>(
+                        "_Z20NodeNamePluginAttachv"))
+                    f();
+                void* geo = nullptr;
+                if (auto f = s.fnOpt<void* (*)(int32_t, int32_t,
+                                               uint32_t)>(
+                        "_Z16RpGeometryCreateiij"))
+                    geo = f(1, 0, 0x16); // pos+tex+normals
+                if (geo) {
+                    unsigned char* g =
+                        static_cast<unsigned char*>(geo);
+                    if (auto* mt = at<unsigned char*>(g, 0xA0)) {
+                        if (auto* verts =
+                                at<float*>(mt, 0x18)) {
+                            verts[0] = 1.0f;
+                            verts[1] = 0.0f;
+                            verts[2] = 0.0f;
+                        }
+                        if (auto* normals =
+                                at<float*>(mt, 0x20)) {
+                            normals[0] = 0.0f;
+                            normals[1] = 0.0f;
+                            normals[2] = 1.0f;
+                        }
+                    }
+                    if (auto* tc = at<float*>(g, 0x48)) {
+                        tc[0] = 0.5f;
+                        tc[1] = 0.5f;
+                    }
+                    float weights[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+                    uint32_t indices = 0;
+                    void* skin = nullptr;
+                    if (auto f = s.fnOpt<void* (*)(int32_t,
+                                                   int32_t,
+                                                   float*,
+                                                   uint32_t*,
+                                                   void*)>(
+                            "RpSkinCreate"))
+                        skin = f(1, 2, weights, &indices,
+                                 fx.aux + kAuxMat);
+                    if (skin) {
+                        if (auto f = s.fnOpt<void* (*)(void*,
+                                                       void*)>(
+                                "RpSkinGeometrySetSkin"))
+                            f(geo, skin);
+                    }
+                    const char* names[3] = {"normal", "fat",
+                                            "ripped"};
+                    for (const char* nm : names) {
+                        void* frame = nullptr;
+                        void* atomic = nullptr;
+                        if (auto f = s.fnOpt<void* (*)()>(
+                                "_Z13RwFrameCreatev"))
+                            frame = f();
+                        if (frame) {
+                            if (auto f = s.fnOpt<void (*)(
+                                    void*, const char*)>(
+                                    "_Z16SetFrameNodeNameP7RwFramePKc"))
+                                f(frame, nm);
+                        }
+                        if (auto f = s.fnOpt<void* (*)()>(
+                                "_Z14RpAtomicCreatev"))
+                            atomic = f();
+                        if (!atomic) continue;
+                        if (auto f = s.fnOpt<void* (*)(void*,
+                                                       void*,
+                                                       uint32_t)>(
+                                "_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj"))
+                            f(atomic, geo, 0);
+                        if (frame) {
+                            if (auto f = s.fnOpt<void* (*)(void*,
+                                                           void*)>(
+                                    "_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame"))
+                                f(atomic, frame);
+                        }
+                        if (auto f = s.fnOpt<void* (*)(void*,
+                                                       void*)>(
+                                "RpSkinAtomicSetHAnimHierarchy"))
+                            f(atomic, hier);
+                        if (auto f = s.fnOpt<void* (*)(void*,
+                                                       int32_t)>(
+                                "RpSkinAtomicSetType"))
+                            f(atomic, 1);
+                        if (auto f = s.fnOpt<void* (*)(void*,
+                                                       void*)>(
+                                "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic"))
+                            f(fx.clump, atomic);
+                    }
+                }
+            }
+            std::fprintf(
+                stderr,
+                "wave15 anim %s cut65 build=%d preload=%d "
+                "drastic=%d remove=%d\n",
+                s.rev ? "rev" : "orig", (int)cutBuild,
+                (int)cutPreload, (int)cutDrastic,
+                (int)cutRemove);
+            std::fflush(stderr);
+        }
+    }
     // batch61 object pool for CCutsceneObject dtor
     // (poolIndex(this) wild on fixture self) and
     // CreateCutsceneObject (operator new from pool).
@@ -2066,6 +2380,16 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             // conditioned geometry (INFERENSI numeric root,
             // not logic: Move standalone and Blend
             // standalone both pass).
+            // batch65: batch64 still failed @896
+            // (orig=6e rev=0f). The rotation step is the
+            // node speed alone (TERAMATI IKChain.cpp), so
+            // speed 0 keeps Update on the exact identity
+            // quat through Move/Limit/Blend while still
+            // running CalcWldMat + the full Move axis/
+            // parent-quat path (dot < 0.997, no early
+            // continue); nonzero rotation stays covered
+            // by Move standalone, slerp by Blend
+            // standalone. Limits/target unchanged.
             for (int i = 0; i < 2; ++i) {
                 unsigned char* nd = fx.aux + kAuxBoneNodes +
                                     i * 0xC0;
@@ -2073,7 +2397,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                     poke<float>(nd, 0xA0 + a * 4, -90.0f);
                     poke<float>(nd, 0xAC + a * 4, 90.0f);
                 }
-                poke<float>(nd, 0xB8, 30.0f); // m_speed
+                poke<float>(nd, 0xB8, 0.0f); // m_speed (batch65)
             }
             poke<float>(fx.self, 0x64, 0.0f); // target x
         }

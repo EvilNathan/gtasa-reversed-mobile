@@ -3898,10 +3898,13 @@ void case_batch2_dsp(dt::Ctx& c, int family) {
             at<float>(state, 0x284) = 0.1f;
             at<float>(state, 0x288) = 3.0f;
             at<unsigned>(state, 0x290) = 500;
-            unsigned samples = kind == 0 ? 0 : kind == 1 ? 1 : 64;
+            unsigned samples = kind == 0 ? 0 : (kind == 1 || kind == 4) ? 1 : 64;
             float in[64];
             for (int i = 0; i < 64; ++i)
-                in[i] = kind == 3 && i == 0
+                // Batch65 kind4: 1 sampel input nol,
+                // isolasi state-driven vs input-driven.
+                in[i] = kind == 4 ? 0.0f
+                        : kind == 3 && i == 0
                             ? 1.0f
                             : ((i % 9) - 4) * 0.05f;
             float* outBuf = fab.obj<float>(9 * 2048);
@@ -3934,6 +3937,8 @@ void case_batch2_dsp(dt::Ctx& c, int family) {
            eaxScript(2));
     script(c, {"offset=564"}, {}, "EAXVerbProcess impulse",
            eaxScript(3));
+    script(c, {"cosf(x=", "offset=501"}, {},
+           "EAXVerbProcess one-zero", eaxScript(4));
     }
 }
 

@@ -437,7 +437,9 @@ void SetZoneRadarRed(CZoneInfo* info) {
 // ---- CGangWars statics (addresses in GangWars.h) ----
 bool CGangWars::bGangWarsActive = false;
 bool CGangWars::bTrainingMission = false;
-int32 CGangWars::ZoneInfoForTraining = 0;
+// .data init -1 (TERAMATI batch64 A/B: Construct self+0x5C
+// orig=ff rev=00; sentinel indeks zona training).
+int32 CGangWars::ZoneInfoForTraining = -1;
 int32 CGangWars::State = 0;
 uint32 CGangWars::TimeStarted = 0;
 float CGangWars::Provocation = 0.0f;

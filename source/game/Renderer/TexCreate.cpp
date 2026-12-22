@@ -283,12 +283,16 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void* streamIn,
     const bool hasAlpha =
         d3dhasAlpha(nativeRaster.d3dFormat, nativeRaster.flags);
     // (numMipLevels > 1 ? MIPMAP : 0) | TEXTURE, plus
-    // hasAlpha ? rwRASTERFORMAT888 : rwRASTERFORMAT8888
-    // (inverted vs ReadTextureDataRaster, TERAMATI).
+    // hasAlpha ? rwRASTERFORMAT8888 (0x500) :
+    // rwRASTERFORMAT888 (0x600), sama seperti
+    // ReadTextureDataRaster. Batch64 brw3_native
+    // TERAMATI: d3dFormat=0/flags=0 (tanpa alpha) orig
+    // RwRasterCreate f=1540 (0x604), rev lama 1284
+    // (0x504) karena mapping ini terbalik.
     RwRaster* raster = RwRasterCreate(
         nativeRaster.width, nativeRaster.height, 0x20,
         (nativeRaster.numMipLevels > 1 ? 0x8004 : 0x4) |
-            (hasAlpha ? 0x600 : 0x500));
+            (hasAlpha ? 0x500 : 0x600));
     if (!raster)
         return 0;
 

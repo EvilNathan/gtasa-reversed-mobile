@@ -1104,7 +1104,7 @@ DT_TEST(wave93, w93_ev_revive,
             "GetWanderTaskByPedType(ped)->entB",
             "SetTask(taskMgr,entB,4,0)",
             "state resp=arena0 say=arena1 health=100.000000",
-            "sayfields vtbl=sayVtbl+16 id=-65357 dur=-1 t0=0 "
+            "sayfields vtbl=sayVtbl+16 id=179 dur=-1 t0=0 "
             "t1=0 act=0",
             "pedflags w28=0xa1 w584=0x7ffeffffffffffff "
             "w58c=0xfffffffffffffeff w64=0xdfffffff"},

@@ -766,7 +766,7 @@ void CEventHandler::ComputeReviveResponse(CEvent*, CTask*, CTask*) {
     CTaskComplexGetUpAndStandStill__CTaskComplexGetUpAndStandStill(t);
     m_pTaskEventResponse = static_cast<CTask*>(t);
     m_pTaskSecondarySay = reinterpret_cast<CTaskSimple*>(
-        MakeSay(static_cast<int32>(0xFFFF00B3u), -1));
+        MakeSay(0xB3, -1)); // id say 179 (wave93 A/B: orig id=179)
     void* intel = PedIntel(m_pPed);
     if (!At<void*>(intel, 0x20) && !At<void*>(intel, 0x28)) {
         void* wander = CTaskComplexWander__GetWanderTaskByPedType(m_pPed);
@@ -851,7 +851,10 @@ void CEventHandler::ComputeAttractorResponse(CEvent* event, CTask*,
                                              CTask*) {
     void* entity = At<void*>(event, 0x20);
     void* effect = At<void*>(event, 0x18);
-    if (!entity && EventType(*event) == 27) // EVENT_ATTRACTOR
+    // Orig memanggil GetEventType tanpa syarat (wave92 A/B
+    // 2026-12-19: entity ada pun EventType tercatat); guard
+    // entity-null sesudahnya.
+    if (EventType(*event) == 27 && !entity) // EVENT_ATTRACTOR
         return;
     int32 taskType = At<int16>(event, 0xE);
     if (taskType == 200) {
@@ -1021,9 +1024,20 @@ void CEventHandler::ComputeLowAngerAtPlayerResponse(CEvent* event, CTask*,
         CTaskSimpleDuck__CTaskSimpleDuck(t, 0, 0xFFFF, -1);
         m_pTaskEventResponse = static_cast<CTask*>(t);
     } else if (taskType == 0x3E8) {
-        m_pTaskEventResponse = MakeKillPedOnFoot(FindPlayerPed(-1));
+        // Orig alokasi task dulu, baru FindPlayerPed (wave92
+        // A/B 2026-12-19 @4 NewTask(80) sebelum FindPlayerPed);
+        // MakeKillPedOnFoot(FindPlayerPed) membalik urutan sink.
+        void* t = NewTask(0x50);
+        CTaskComplexKillPedOnFoot__CTaskComplexKillPedOnFoot(
+            t, FindPlayerPed(-1), -1, 0, 0, 0, 1);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
     } else if (taskType == 0x38F) {
-        m_pTaskEventResponse = MakeSmartFlee(FindPlayerPed(-1));
+        void* t = NewTask(0x50);
+        CTaskComplexSmartFleeEntity__CTaskComplexSmartFleeEntity(
+            t, FindPlayerPed(-1), false, g_SmartFleeSafeDist,
+            g_SmartFleeTime, g_SmartFleeCheckPeriod,
+            g_SmartFleeThreshold);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
     }
 }
 
@@ -1313,9 +1327,13 @@ void CEventHandler::ComputeShotFiredWhizzedByResponse(CEvent* event, CTask*,
     if (simplest && VCall<int32>(simplest, 0x28) == 0x19F &&
         At<int16>(simplest, 0x16) >= 0) {
         duck = simplest;
-    } else if (void* d = CPedIntelligence__GetTaskDuck(PedIntel(m_pPed),
-                                                       true)) {
-        if (At<int16>(d, 0x16) >= 0)
+    } else if (CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true)) {
+        // Orig memanggil GetTaskDuck tiga kali pada jalur valid
+        // (cek ada, cek field +0x16, argumen RestartTask;
+        // wave93 A/B 2026-12-19 @8 panggilan ketiga).
+        if (At<int16>(CPedIntelligence__GetTaskDuck(PedIntel(m_pPed),
+                                                    true),
+                      0x16) >= 0)
             duck = CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true);
     }
     if (duck) {
@@ -1471,11 +1489,13 @@ void CEventHandler::ComputeDeadPedResponse(CEvent* event, CTask*, CTask*) {
     if (!dead)
         return;
     if (IsPlayer(m_pPed)) {
+        // Orig memanggil GetTaskFighting sebelum guard jarak
+        // (wave93 A/B 2026-12-19: jarak >=0.75 tetap tercatat).
+        if (CPedIntelligence__GetTaskFighting(PedIntel(m_pPed)))
+            return;
         Vec3 a = PosOf(m_pPed), b = PosOf(dead);
         float dx = a.x - b.x, dy = a.y - b.y;
         if (dx * dx + dy * dy >= 0.5625f) // 0.75^2, TERAMATI constant
-            return;
-        if (CPedIntelligence__GetTaskFighting(PedIntel(m_pPed)))
             return;
         if (reinterpret_cast<uintptr_t>(
                 IKChainManager_c__IsLooking(g_ikChainMan, m_pPed)) & 0xFF)
@@ -1680,12 +1700,14 @@ void CEventHandler::ComputeVehiclePotentialPassiveCollisionResponse(
     void* vehicle = At<void*>(event, 0x18);
     if (!vehicle || !IsGoTo(simplest))
         return;
-    // Original checks ped in vehicle flag + go-to move state != still.
-    if (At<int32>(simplest, 0x10) == 0 && !PedFlag(m_pPed, 8))
-        return;
     int32 moveState = At<int32>(event, 0x20);
+    // Orig memanggil GetPedsGroup SEBELUM guard still/inVehicle
+    // (wave92 A/B 2026-12-19 @5: moveState 0 + flag mati tetap
+    // tercatat GetPedsGroup, lalu return tanpa task).
     if (CPedGroups__GetPedsGroup(m_pPed))
         moveState = 4; // PEDMOVE_RUN
+    if (At<int32>(simplest, 0x10) == 0 && !PedFlag(m_pPed, 8))
+        return;
     bool goingForDoor = reinterpret_cast<uintptr_t>(
                             CPedIntelligence__IsPedGoingForCarDoor(
                                 PedIntel(m_pPed))) != 0;
@@ -1700,6 +1722,9 @@ void CEventHandler::ComputePotentialPedCollideResponse(CEvent* event, CTask*,
     void* other = At<void*>(event, 0x20);
     if (!other)
         return;
+    // Orig memanggil IsGoToTask sebelum dispatch taskType
+    // (wave93 A/B 2026-12-19 @1: taskType 200 pun tercatat).
+    bool goTo = IsGoTo(simplest);
     int32 tt = TaskTypeOf(event);
     if (tt == 200) {
         m_pTaskEventResponse = nullptr;
@@ -1711,7 +1736,7 @@ void CEventHandler::ComputePotentialPedCollideResponse(CEvent* event, CTask*,
             zero);
         m_pTaskEventResponse = static_cast<CTask*>(t);
     } else {
-        int32 moveState = IsGoTo(simplest) ? At<int32>(event, 0x28) : 2;
+        int32 moveState = goTo ? At<int32>(event, 0x28) : 2;
         void* gang = CTaskManager__FindActiveTaskByType(TaskMgr(m_pPed),
                                                         0x3E9);
         if (gang && moveState > 2) {

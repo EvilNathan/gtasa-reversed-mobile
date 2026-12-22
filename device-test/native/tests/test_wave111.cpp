@@ -391,6 +391,11 @@ void seedBase(int side) {
 void setHand(int side, unsigned flags, int r0, int r1, int r2,
              int r3, int32_t animBlock, int blockRef) {
     Fixture& F = g_fix[side];
+    // animId +0x18 nilai int tetap: seedBase mengisi pointer
+    // punter di offset sama, dumpHand membacanya sebagai
+    // int32 (low32 alamat fixture beda per sisi -> fail
+    // wave111 2026-12-19 animId orig != rev).
+    wr<int32_t>(F.self, 0x18, 321);
     F.self[0x20] = (unsigned char)flags;
     const int refs[4] = {r0, r1, r2, r3};
     for (int i = 0; i < 4; ++i)
