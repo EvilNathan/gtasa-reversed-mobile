@@ -1800,6 +1800,46 @@ uintptr_t dsoExtent(uintptr_t base) {
     }
     return ext;
 }
+// Batch67: guard teardown/setup per item. Crash agregat
+// batch66 (texdb/misc/matfx/emu) tidak tertangkap guard
+// script, jadi fault save/restore global atau GOT harus
+// tidak membunuh case: item lain tetap direstore dan
+// fault dicatat ke stderr (bukan log A/B, agar tidak
+// mengasimetriskan log; case tetap fail lewat hasil
+// script/snap yang tidak utuh bila restore gagal).
+template <typename Fn>
+bool guardedVoid(const char* what, Fn&& fn) {
+    if (g_faultDepth > 0) { fn(); return true; }
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    if (sigaction(SIGSEGV, &sa, &oldSegv) != 0 ||
+        sigaction(SIGBUS, &sa, &oldBus) != 0) {
+        fn();
+        return true;
+    }
+    if (sigsetjmp(g_faultJmp[0], 1) != 0) {
+        g_faultDepth = 0;
+        g_faultArmed = 0;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        std::fprintf(stderr,
+                     "b67crumb teardown fault %s sig=%d\n",
+                     what, (int)g_faultSig);
+        std::fflush(stderr);
+        return false;
+    }
+    g_faultDepth = 1;
+    g_faultArmed = 1;
+    fn();
+    g_faultArmed = 0;
+    g_faultDepth = 0;
+    sigaction(SIGSEGV, &oldSegv, nullptr);
+    sigaction(SIGBUS, &oldBus, nullptr);
+    return true;
+}
 struct GotPatch {
     void** slot = nullptr;
     void* old = nullptr;
@@ -1821,7 +1861,9 @@ struct GotPatch {
         return true;
     }
     void restore() {
-        if (ok && slot) *slot = old;
+        guardedVoid("got-restore", [&] {
+            if (ok && slot) *slot = old;
+        });
         ok = false;
     }
 };
@@ -1847,8 +1889,11 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                bytes[side][i].assign(
-                    glob(side, i), glob(side, i) + g_gdesc[i].size);
+                guardedVoid("glob-save", [&] {
+                    bytes[side][i].assign(
+                        glob(side, i),
+                        glob(side, i) + g_gdesc[i].size);
+                });
             }
         active = true;
     }
@@ -1857,8 +1902,13 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                std::memcpy(glob(side, i), bytes[side][i].data(),
-                            g_gdesc[i].size);
+                if (bytes[side][i].size() != g_gdesc[i].size)
+                    continue;
+                guardedVoid("glob-restore", [&] {
+                    std::memcpy(glob(side, i),
+                                bytes[side][i].data(),
+                                g_gdesc[i].size);
+                });
             }
         active = false;
     }
@@ -2043,6 +2093,27 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
             }
         }
     }
+    // Batch67: operator delete oportunistik. Dtor claim
+    // (mis. TextureDatabaseRuntime D0) memanggil _ZdlPv
+    // pada objek fabrikasi; tanpa recorder itu free nyata
+    // pada BSS fabrikasi = korupsi heap/crash agregat.
+    // Patch bila slot ada di sisi mana pun, tanpa syarat
+    // found (case yang tidak delete tidak gagal setup).
+    // Delete heap nyata tetap tanpa log (rec_OpDelete).
+    for (int side = 0; side < 2; ++side) {
+        for (const char* n : {"_ZdlPv", "rev__ZdlPv"}) {
+            for (void** slot : findGotSlots(
+                     g_claimFn[side][0], n)) {
+                bool dup = false;
+                for (auto& patch : s.patches)
+                    if (patch.slot == slot) dup = true;
+                if (dup) continue;
+                s.patches.emplace_back();
+                s.patches.back().apply(
+                    slot, (void*)&rec_OpDelete);
+            }
+        }
+    }
     c.check(ok, stage(5));
     return ok;
 }
@@ -2145,7 +2216,6 @@ void runGuarded(const char* what, Fn&& fn) {
         sigaction(SIGSEGV, &oldSegv, nullptr);
         sigaction(SIGBUS, &oldBus, nullptr);
         out(std::string("FAULT script=") + what +
-            " side=" + num(g_side) +
             " sig=" + num((int)g_faultSig) +
             " addr=" + ptrTag(g_faultAddr));
         return;
@@ -2177,6 +2247,11 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
         g_inClaim = false;
         g_inRecorder = false;
+        // Batch67: depth/armed bocor dari sisi/case
+        // sebelumnya membuat guard claim tidak terpasang
+        // (depth>=4) atau handler menembak tanpa guard.
+        g_faultDepth = 0;
+        g_faultArmed = 0;
         g_mutSink = -1;
         g_mutAt = 1;
         g_mutMode = 0;
@@ -3000,11 +3075,13 @@ void runES2Shader(dt::Ctx& c) {
         {"_ZN9ES2ShaderD2Ev", 0x261B6C},
         {"_ZN9ES2ShaderD0Ev", 0x261BE8},
         {"_ZN9ES2Shader12CheckCompileEjjPKc", 0x2616A0}};
+    // Vtable TIDAK masuk gd: RELRO/read-only, seedAll
+    // menulis pola + SavedGlobals restore menulis balik
+    // -> crash agregat batch66. GOT vtable claim tetap
+    // menunjuk vtable asli masing-masing sisi.
     static const GDesc gd[] = {
         {"_ZN9ES2Shader12activeShaderE", 0x896190, 8,
-         "rev__ZN9ES2Shader12activeShaderE", false, 0, 0},
-        {"_ZTV9ES2Shader", 0x822150, 0x40, "rev__ZTV9ES2Shader",
-         false, 0, 0}};
+         "rev__ZN9ES2Shader12activeShaderE", false, 0, 0}};
     static const SDesc sd[] = {
         {"_Z14RQ_CheckThreadv", (void*)&rec_CheckThread,
          0x267D58},
@@ -3019,7 +3096,7 @@ void runES2Shader(dt::Ctx& c) {
         {"_ZdlPv", (void*)&rec_OpDelete, 0}};
     Sides s;
     SavedGlobals saved;
-    if (!setup(c, s, saved, claims, 5, gd, 2, sd, 10,
+    if (!setup(c, s, saved, claims, 5, gd, 1, sd, 10,
                "brw es2shader setup"))
         return;
     auto seed = [](int side, bool active) {
@@ -3135,9 +3212,9 @@ void runES2Texture(dt::Ctx& c) {
          "rev__ZN10ES2Texture14activeTexturesE", false, 0,
          0},
         {"es2TexPool", 0x89A1C0, 0x20, "rev_es2TexPool", false,
-         0, 0},
-        {"_ZTV10ES2Texture", 0x8221C8, 0x40,
-         "rev__ZTV10ES2Texture", false, 0, 0}};
+         0, 0}};
+    // _ZTV10ES2Texture sengaja tidak di gd (RELRO,
+    // seed/restore fault -> crash agregat batch66).
     static const SDesc sd[] = {
         {"glActiveTexture", (void*)&rec_GlActiveTexture, 0},
         {"glBindTexture", (void*)&rec_GlBindTexture, 0},
@@ -3153,7 +3230,7 @@ void runES2Texture(dt::Ctx& c) {
         {"_ZdlPv", (void*)&rec_OpDelete, 0}};
     Sides s;
     SavedGlobals saved;
-    if (!setup(c, s, saved, claims, 3, gd, 5, sd, 6,
+    if (!setup(c, s, saved, claims, 3, gd, 4, sd, 6,
                "brw es2texture setup"))
         return;
     auto seed = [](int side) {
@@ -4598,12 +4675,13 @@ void runRQShaderTexture(dt::Ctx& c) {
         putFloats(4, 70);
         put32(6);
         put32(2); // count
-        // Claim: data = Align8(countPtr+11); countPtr
-        // sejajar+4, jadi data di type6+16, bukan +8
-        // (builder lama 8 byte lebih awal -> terminator
-        // 8 terlewat, loop sub=0 sampai timeout).
+        // Producer SetBonesConstant: sub, count,
+        // QueueAlign8(), data, terminator. Sub mulai
+        // sejajar 8, jadi data tepat sesudah align
+        // (type6+8). Pad 8 ekstra lama menggeser data
+        // (orig baca 0,0,80.. batch66); consumer rev
+        // diperbaiki ke Align8(countPtr+4).
         align();
-        p += 8;
         putFloats(8, 80);
         put32(8);
         return (size_t)(p - base);

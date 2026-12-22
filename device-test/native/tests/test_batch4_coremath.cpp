@@ -1438,7 +1438,7 @@ Sink g_sinks[] = {
     {"_ZN4CPad13SniperZoomOutEv", "CPad::SniperZoomOut", "p", 'I', "", "", ""},
     {"_ZN4CPad14GetCarGunFiredEbb", "CPad::GetCarGunFired", "poo", 'P', "", "", ""},
     {"_ZN4CPad14GetExitVehicleEv", "CPad::GetExitVehicle", "p", 'P', "", "", ""},
-    {"_ZN4CPad15AimWeaponUpDownEP4CPedPb", "CPad::AimWeaponUpDown", "ppq", 'I', "", "", ""},
+    {"_ZN4CPad15AimWeaponUpDownEP4CPedPb", "CPad::AimWeaponUpDown", "ppB", 'I', "", "", ""},
     {"_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "CPad::GetCarGunUpDown", "popfo", 'P', "", "", ""},
     {"_ZN4CPad15GetJetpackHoverEv", "CPad::GetJetpackHover", "p", 'P', "", "", ""},
     {"_ZN4CPad15GetLeftAnalogueEP9CVector2D", "CPad::GetLeftAnalogue", "pp", 'P', "", "", ""},
@@ -1449,7 +1449,7 @@ Sink g_sinks[] = {
     {"_ZN4CPad17ClearMouseHistoryEv", "CPad::ClearMouseHistory", "p", 'I', "", "", ""},
     {"_ZN4CPad17GetSteeringUpDownEv", "CPad::GetSteeringUpDown", "p", 'P', "", "", ""},
     {"_ZN4CPad17IsFlyingRCVehicleEv", "CPad::IsFlyingRCVehicle", "p", 'I', "", "", ""},
-    {"_ZN4CPad18AimWeaponLeftRightEP4CPedPb", "CPad::AimWeaponLeftRight", "ppq", 'I', "", "", ""},
+    {"_ZN4CPad18AimWeaponLeftRightEP4CPedPb", "CPad::AimWeaponLeftRight", "ppB", 'I', "", "", ""},
     {"_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector", "CPad::ExitVehicleJustDown", "popop", 'I', "", "", ""},
     {"_ZN4CPad19GetLookBehindForCarEv", "CPad::GetLookBehindForCar", "p", 'P', "", "", ""},
     {"_ZN4CPad19GetLookBehindForPedEv", "CPad::GetLookBehindForPed", "p", 'P', "", "", ""},
@@ -1533,9 +1533,9 @@ Sink g_sinks[] = {
     {"_ZN6CWorld14ClearScanCodesEv", "CWorld::ClearScanCodes", "", 'I', "", "", ""},
     {"_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb", "CWorld::FindObjectsInRange", "pfoqhpooooo", 'P', "", "", ""},
     {"_ZN6CWorld18ProcessLineOfSightERK7CVectorS2_R9CColPointRP7CEntitybbbbbbbb", "CWorld::ProcessLineOfSight", "ppppoooooooo", 'I', "", "", ""},
-    {"_ZN6CWorld19FindRoofZFor3DCoordEfffPb", "CWorld::FindRoofZFor3DCoord", "fffq", 'P', "", "", ""},
+    {"_ZN6CWorld19FindRoofZFor3DCoordEfffPb", "CWorld::FindRoofZFor3DCoord", "fffB", 'P', "", "", ""},
     {"_ZN6CWorld19ProcessVerticalLineERK7CVectorfR9CColPointRP7CEntitybbbbbbP15CStoredCollPoly", "CWorld::ProcessVerticalLine", "Vfppoooooop", 'I', "vertline", "", ""},
-    {"_ZN6CWorld21FindGroundZFor3DCoordEfffPbPP7CEntity", "CWorld::FindGroundZFor3DCoord", "fffqp", 'P', "", "", ""},
+    {"_ZN6CWorld21FindGroundZFor3DCoordEfffPbPP7CEntity", "CWorld::FindGroundZFor3DCoord", "fffBp", 'P', "", "", ""},
     {"_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb", "CWorld::GetIsLineOfSightClear", "ppooooooo", 'I', "", "", ""},
     {"_ZN6CWorld22SetAllCarsCanBeDamagedEb", "CWorld::SetAllCarsCanBeDamaged", "o", 'I', "", "", ""},
     {"_ZN6CWorld22TestSphereAgainstWorldE7CVectorfP7CEntitybbbbbb", "CWorld::TestSphereAgainstWorld", "vfpoooooo", 'I', "", "", ""},
@@ -2190,6 +2190,16 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += v ? num(*(const int32_t*)(uintptr_t)v) : "null";
+            break;
+        }
+        case 'B': { // batch67: bool* pointee 1 byte.
+            // 'q' lama membaca int32 di bool*: batch66
+            // cam #0 logdiff@9 AimWeaponUpDown arg
+            // orig 1070141184 (byte atas stack bool
+            // tak terinisialisasi) vs rev 0.
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += v ? num(*(const uint8_t*)(uintptr_t)v) : "null";
             break;
         }
         case 'R': {
@@ -3907,6 +3917,7 @@ void* g_recFn[kNumSinks] = {
 };
 
 // ------------------------------------------------------------ virtual
+extern bool g_dropVirt128Log; // definisi di virtRectStub
 std::vector<Preset> g_virtPreset[64];
 int g_virtCount[64] = {};
 std::string g_virtSpec[64];
@@ -3950,7 +3961,20 @@ int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
                  ? ptrTag((const void*)(uintptr_t)ret)
                  : num((long long)ret)) +
             ")";
-    out(line);
+    // batch67: slot17 SpecialEntityCalcCollisionSteps
+    // (base: return 1, bool& isInWater/isInWater2 di
+    // x1/x2 tidak ditulis). Preset generik fab22
+    // membuat orig steps = byte rendah alamat fab22
+    // dan b1/b2 stack tak terinisialisasi -> loop
+    // CheckCollision ratusan ribu log + crash
+    // (batch66 worldphys #0 orig log 247096 crash
+    // sig11, rev 5). Tulis false ke kedua ref;
+    // preset return 1 di commonSeed.
+    if (N == 17) {
+        if (x1) *reinterpret_cast<bool*>(x1) = false;
+        if (x2) *reinterpret_cast<bool*>(x2) = false;
+    }
+    if (!(N == 16 && g_dropVirt128Log)) out(line);
     return ret;
 }
 // batch53: slot 10 GetBoundRect mengembalikan CRect
@@ -3968,6 +3992,13 @@ struct VirtRectRet { float a, b, c, d; };
 // inline/virtual murni; case worldphys menyalakan
 // flag ini, case lain tetap mencatat.
 bool g_dropVirt80Log = false;
+// batch67: slot16 SpecialEntityPreCollisionStuff
+// (base kosong) -- orig dispatch virtual, rev
+// devirtualisasi/inline kosong: log VIRT@128 hanya
+// orig (batch66 worldphys #0 logdiff@3 orig
+// VIRT@128(F1) vs rev ApplyTurnSpeed). Case
+// worldphys menyalakan flag ini, pola VIRT@80.
+bool g_dropVirt128Log = false;
 // batch63: cam/camdw seed intel valid (lihat commonSeed).
 bool g_seedIntel = false;
 VirtRectRet virtRectStub(int64_t x0, int64_t x1, int64_t x2,
@@ -4657,14 +4688,24 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             size_t n = std::min(logs[0].size(), logs[1].size());
             size_t i = 0;
             while (i < n && logs[0][i] == logs[1][i]) ++i;
-            if (i < logs[0].size() || i < logs[1].size())
+            if (i < logs[0].size() || i < logs[1].size()) {
+                // batch67: baris log utuh + statefields
+                // terpotong di firstFail 511 byte
+                // (batch66 cam/camdw/loaders sisi rev
+                // tak terlihat). Jendela konteks di
+                // karakter pertama yang beda.
+                std::string a = i < logs[0].size() ? logs[0][i] : "-";
+                std::string b = i < logs[1].size() ? logs[1][i] : "-";
+                size_t j = 0;
+                while (j < a.size() && j < b.size() && a[j] == b[j])
+                    ++j;
+                size_t from = j > 40 ? j - 40 : 0;
                 detail += " logdiff@" + num((long long)i) + "/" +
                           num((long long)logs[0].size()) + "," +
                           num((long long)logs[1].size()) +
-                          " orig=" +
-                          (i < logs[0].size() ? logs[0][i] : "-") +
-                          " rev=" +
-                          (i < logs[1].size() ? logs[1][i] : "-");
+                          " orig=..." + a.substr(from, 110) +
+                          " rev=..." + b.substr(from, 110);
+            }
             if (states[0] != states[1] && !crashSigSide[0] &&
                 !crashSigSide[1])
                 detail += stateFieldDiff(states[0], states[1]) +
@@ -4921,6 +4962,8 @@ void commonSeed() {
         g_virtSpec[i] = "p";
         Preset q; q.fab = 22; g_virtPreset[i] = {q};
     }
+    // batch67: slot17 base return 1 (lihat virtStub).
+    { Preset q; q.i = 1; g_virtPreset[17] = {q}; }
     // batch56: Get2dEffectStore preset area nol fab22+0x1000
     // (m_count@0=0, m_items@8): tanpa preset effect =
     // &items[count vptr] asing -> Add2dEffect(F5,asing)
@@ -5034,7 +5077,17 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
     // ret=F22 preset non-null palsu). Badan asli:
     // Normalise nol -> x=1 kedua sisi; intel fab21
     // nol -> duck null kedua sisi (pola GetTask*).
-    static const int sinkIds[] = {3,4,5,7,19,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,468,469,470,492,505,508,531,573,575,579,582,584,586,587,592,593,594,597,598,600,602,607};
+    // batch67: sink 336 GetForceCameraBehindPlayer
+    // dilepas, sink 295 CHID::Implements ditambah:
+    // batch66 camdw #0 logdiff@1/19,7 orig
+    // GetForce(ret=F22 preset truthy) vs rev
+    // ProcessLineOfSight (rev inline badan asli
+    // -> false, cabang beda). Badan asli kedua
+    // sisi: DisablePlayerControls fab14 nol ->
+    // HID GetInputType/Implements/IsPressed sink
+    // 297/295/301 tercatat simetris. Cam se-TU
+    // Cam.cpp yang sama, dilepas sekalian.
+    static const int sinkIds[] = {3,4,5,7,19,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,295,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,468,469,470,492,505,508,531,573,575,579,582,584,586,587,592,593,594,597,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
@@ -5441,7 +5494,11 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
     // Normalise(-0.77,-0.66,0): panggilan Normalise
     // pertama rev inline/tak tercatat, yang tercatat
     // panggilan berikutnya; duck preset fab22 palsu).
-    static const int sinkIds[] = {5,7,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,343,346,347,349,383,406,407,409,411,413,439,441,442,456,469,470,492,508,573,579,582,586,587,592,593,594,598,600,602,607};
+    // batch67: sink 336 GetForceCameraBehindPlayer
+    // dilepas + 295 Implements ditambah, pola cam
+    // (batch66 camdw #0 logdiff@1 orig GetForce
+    // preset truthy vs rev ProcessLineOfSight).
+    static const int sinkIds[] = {5,7,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,295,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,343,346,347,349,383,406,407,409,411,413,439,441,442,456,469,470,492,508,573,579,582,586,587,592,593,594,598,600,602,607};
     g_seedIntel = true; // batch63
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
@@ -6239,6 +6296,7 @@ DT_TEST(batch4_coremath, batch4_coremath_worldphys,
     if (!setupCase(c, claims, 7, patches, grestore,
                    sinkIds, 66, "worldphys")) return;
     g_dropVirt80Log = true; // batch59, lihat virtRectStub
+    g_dropVirt128Log = true; // batch67, lihat virtStub
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.

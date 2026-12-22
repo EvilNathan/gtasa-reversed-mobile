@@ -614,6 +614,10 @@ void CEventDamage::ComputeDeathAnim(CPed* ped, bool abortActiveTask) {
         void* simplest = ext::CTaskManager__GetSimplestActiveTask(
             static_cast<char*>(intelligence) + 8);
         if (simplest) {
+            // Orig re-reads simplest before each type check
+            // (0x445648/0x445658/0x445678, TERAMATI).
+            simplest = ext::CTaskManager__GetSimplestActiveTask(
+                static_cast<char*>(intelligence) + 8);
             int32 type = taskType(simplest);
             if (type != 207) {
                 simplest = ext::CTaskManager__GetSimplestActiveTask(
@@ -1025,7 +1029,9 @@ finish:
             static_cast<char*>(intelligence) + 8);
         if (!taskMakeAbortable(active, ped, this)) {
             m_nAnimGroup = static_cast<AssocGroupId>(0);
-            m_nAnimId = static_cast<AnimationId>(12);
+            // Orig stores 0xC000000000 at +0x30: group 0,
+            // anim 0xC0=192 (0x445F80, TERAMATI).
+            m_nAnimId = static_cast<AnimationId>(192);
             m_bFallDown = false;
         }
     }

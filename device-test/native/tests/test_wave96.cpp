@@ -329,6 +329,13 @@ struct Fixture {
     alignas(16) unsigned char taskA[0x40];
     alignas(16) unsigned char taskB[0x40];
     alignas(16) unsigned char players[0x1D8];
+    alignas(16) unsigned char modelInfo[0x100];
+    alignas(16) unsigned char colModel[0x40];
+    void* modelInfoPtrs[4];
+    alignas(16) unsigned char taskSequences[0x250];
+    alignas(16) unsigned char weaponInfo[0x40];
+    alignas(16) unsigned char fx[0x40];
+    alignas(16) unsigned char groups[0x400];
     alignas(16) unsigned char vtblRun[0x40];
     alignas(16) unsigned char vtblSprint[0x40];
     alignas(16) unsigned char vtblFleeScene[0x40];
@@ -359,6 +366,10 @@ struct Fixture {
     float followSlow;
     uint32_t timerMs;
     uint8_t playerInFocus;
+    float gangStop;
+    float threatMult;
+    float minScared;
+    float minAvoid;
 };
 Fixture g_fix[2];
 int g_side = 0;
@@ -392,6 +403,18 @@ struct Preset {
     int32_t damageAnim = 66;
     int32_t useGun = 0;
     int32_t findVeh = 0; // 1 driver, 0 null
+    int32_t findGang = 0;
+    int32_t find900 = 0;
+    int32_t findSeek = 0;
+    int32_t find243 = 0;
+    int32_t find917 = 0;
+    int32_t findActive = 0;
+    int32_t activeOther = 0;
+    int32_t countMembers = 5;
+    int32_t weaponInfoType = 1;
+    float weaponInfoRange = 50.0f;
+    int32_t isAlive = 1;
+    int32_t assocFlag = 0;
 };
 Preset g_pre;
 
@@ -409,6 +432,15 @@ std::string tagPtr(const void* p) {
     if (p == F.entC) return "entC";
     if (p == F.intel) return "intel";
     if (p == F.intel + 0xC8) return "intel+0xc8";
+    if (p == F.intel + 0x8) return "intel+0x8";
+    if (p == F.entB + 0x8) return "entB+0x8";
+    if (p == F.grp + 0x10) return "grp+0x10";
+    if (p == F.grp + 0x60) return "grp+0x60";
+    if (p == F.modelInfo) return "modelInfo";
+    if (p == F.colModel) return "colModel";
+    if (p == F.fx) return "fx";
+    if (p == F.groups + 0x10) return "groups+0x10";
+    if (p == F.weaponInfo) return "weaponInfo";
     if (p == F.grp) return "grp";
     if (p == F.grp + 0x2B0) return "grp+0x2b0";
     if (p == F.interesting) return "interesting";
@@ -464,6 +496,11 @@ int32_t rec_TaskType(void* obj) {
     out("GetTaskType(" + tagPtr(obj) + ")->" + num(r));
     return r;
 }
+void* rec_SourceEntity(void* obj) {
+    Fixture& F = g_fix[g_side];
+    out("GetSourceEntity(" + tagPtr(obj) + ")->driver");
+    return F.driver;
+}
 int32_t rec_BadVirtual(void* obj) {
     out("BadVirtual(" + tagPtr(obj) + ")");
     return 0;
@@ -472,6 +509,7 @@ void* rec_TaskNew(uint64_t size) {
     Fixture& F = g_fix[g_side];
     int32_t idx = g_pre.arenaIdx < 8 ? g_pre.arenaIdx++ : 7;
     void* slot = F.arena[idx];
+    wr<void*>(slot, 0, F.taskVtable);
     out("NewTask(" + num((long long)size) + ")->" + tagPtr(slot));
     return slot;
 }
@@ -750,7 +788,13 @@ void* rec_FollowRouteCtor(void* t, int32_t a, const void* route,
 
 // VehiclePotentialCollision sinks.
 void rec_BBoxCorners(float z, void* ent, Vec3* corners) {
-    if (corners) corners[0] = Vec3{1.0f, 2.0f, 3.0f};
+    if (corners) {
+        corners[0] = Vec3{0.0f, 0.0f, 0.0f};
+        corners[1] = Vec3{10.0f, 10.0f, 10.0f};
+        corners[2] = Vec3{12.0f, 14.0f, 16.0f};
+        corners[3] = Vec3{2.0f, 4.0f, 6.0f};
+        for (int i = 4; i < 8; ++i) corners[i] = Vec3{0, 0, 0};
+    }
     out("ComputeEntityBoundingBoxCorners(" + fnum(z) + "," +
         tagPtr(ent) + ")");
 }
@@ -1004,6 +1048,120 @@ void rec_GroupEventDtor(void* buf) {
     out("GroupEventDtor(" + tagPtr(buf) + ")");
 }
 
+void* rec_FindTaskByType(void* intel, int32_t type) {
+    Fixture& F = g_fix[g_side];
+    void* r = nullptr;
+    if (type == 0x4B7 && g_pre.findGang) r = F.taskA;
+    else if (type == 0x384 && g_pre.find900) r = F.entA;
+    else if (type == 0x38B && g_pre.findSeek) r = F.taskB;
+    else if (type == 0xF3 && g_pre.find243) r = F.entC;
+    out("FindTaskByType(" + tagPtr(intel) + "," + num(type) +
+        ")->" + tagPtr(r));
+    return r;
+}
+void* rec_FindActiveTaskByType(void* tm, int32_t type) {
+    Fixture& F = g_fix[g_side];
+    void* r = nullptr;
+    if (type == 0x395 && g_pre.find917) r = F.entA;
+    else if (g_pre.findActive) r = F.entC;
+    out("FindActiveTaskByType(" + tagPtr(tm) + "," + num(type) +
+        ")->" + tagPtr(r));
+    return r;
+}
+void* rec_GetActiveTask(void* tm) {
+    Fixture& F = g_fix[g_side];
+    void* r = g_pre.activeOther ? (void*)F.taskA : nullptr;
+    out("GetActiveTask(" + tagPtr(tm) + ")->" + tagPtr(r));
+    return r;
+}
+int32_t rec_CountMembers(void* grp) {
+    out("CountMembers(" + tagPtr(grp) + ")->" +
+        num(g_pre.countMembers));
+    return g_pre.countMembers;
+}
+void rec_Normalise(Vec3* v) {
+    float m = std::sqrt(v->x * v->x + v->y * v->y + v->z * v->z);
+    if (m > 0) { v->x /= m; v->y /= m; v->z /= m; }
+    out("Normalise()->" + vnum(*v));
+}
+void rec_SetRotateZOnly(void* mat, float a) {
+    out("SetRotateZOnly(" + tagPtr(mat) + "," + fnum(a) + ")");
+}
+void* rec_GetWeaponInfo(int32_t weapon, int8_t skill) {
+    Fixture& F = g_fix[g_side];
+    wr<int32_t>(F.weaponInfo, 0, g_pre.weaponInfoType);
+    wr<float>(F.weaponInfo, 4, g_pre.weaponInfoRange);
+    out("GetWeaponInfo(" + num(weapon) + "," + num(skill) +
+        ")->weaponInfo");
+    return F.weaponInfo;
+}
+void* rec_DriveWanderCtor(void* t, void* v, int32_t a, float b) {
+    out("CarDriveWanderCtor(" + tagPtr(t) + "," + tagPtr(v) +
+        "," + num(a) + "," + fnum(b) + ")");
+    return t;
+}
+int32_t rec_IsAlive(void* ped) {
+    out("IsAlive(" + tagPtr(ped) + ")->" + num(g_pre.isAlive));
+    return g_pre.isAlive;
+}
+void rec_AddBlood(void* fx, const Vec3* pos, const Vec3* dir,
+                  int32_t count, float f) {
+    out("AddBlood(" + tagPtr(fx) + "," +
+        (pos ? vnum(*pos) : std::string("null")) + "," +
+        (dir ? vnum(*dir) : std::string("null")) + "," +
+        num(count) + "," + fnum(f) + ")");
+}
+void* rec_SimpleStealthKillCtor(void* t, bool b, void* ped,
+                                int32_t group) {
+    out("SimpleStealthKillCtor(" + tagPtr(t) + "," +
+        num(b ? 1 : 0) + "," + tagPtr(ped) + "," + num(group) +
+        ")");
+    return t;
+}
+void rec_SetPedState(void* ped, int32_t state) {
+    out("SetPedState(" + tagPtr(ped) + "," + num(state) + ")");
+}
+void* rec_FirstAssociation(void* clump, uint32_t flags) {
+    Fixture& F = g_fix[g_side];
+    out("RpAnimBlendClumpGetFirstAssociation(" + tagPtr(clump) +
+        "," + num(flags) + ")->entC");
+    return F.entC;
+}
+void* rec_GetAssociation(void* clump, uint32_t anim) {
+    Fixture& F = g_fix[g_side];
+    out("RpAnimBlendClumpGetAssociation(" + tagPtr(clump) + "," +
+        num(anim) + ")->entC");
+    return F.entC;
+}
+void* rec_AddAnimation(void* clump, int32_t group, int32_t anim) {
+    Fixture& F = g_fix[g_side];
+    out("AddAnimation(" + tagPtr(clump) + "," + num(group) + "," +
+        num(anim) + ")->entC");
+    return F.entC;
+}
+void* rec_BlendAnimation(void* clump, int32_t group, int32_t anim,
+                         float f) {
+    Fixture& F = g_fix[g_side];
+    out("BlendAnimation(" + tagPtr(clump) + "," + num(group) +
+        "," + num(anim) + "," + fnum(f) + ")->entC");
+    return F.entC;
+}
+void rec_SetCurrentTime(void* assoc, float f) {
+    out("SetCurrentTime(" + tagPtr(assoc) + "," + fnum(f) + ")");
+}
+int32_t rec_CalcFall(void* ped, int32_t* a, bool* b) {
+    if (a) *a = 3;
+    if (b) *b = true;
+    out("CalcFall(" + tagPtr(ped) + ")->1");
+    return 1;
+}
+void* rec_GetAnimAssociation(int32_t group, int32_t anim) {
+    Fixture& F = g_fix[g_side];
+    wr<uint8_t>(F.entC, 0xF, g_pre.assocFlag ? 4 : 0);
+    out("GetAnimAssociation(" + num(group) + "," + num(anim) +
+        ")->entC");
+    return F.entC;
+}
 void resetState(int side) {
     Fixture& F = g_fix[side];
     std::memset(&F, 0, sizeof F);
@@ -1016,6 +1174,8 @@ void resetState(int side) {
     }
     F.eventVtable[2] =
         reinterpret_cast<void*>(&rec_EventType); // +0x10
+    F.eventVtable[11] =
+        reinterpret_cast<void*>(&rec_SourceEntity); // +0x58
     F.taskVtable[5] =
         reinterpret_cast<void*>(&rec_TaskType); // +0x28
     wr<void*>(F.handler, 0x00, F.ped);
@@ -1028,6 +1188,13 @@ void resetState(int side) {
     wr<void*>(F.currEvent, 0x00, F.eventVtable);
     wr<void*>(F.taskA, 0x00, F.taskVtable);
     wr<void*>(F.taskB, 0x00, F.taskVtable);
+    wr<void*>(F.sentinel, 0x00, F.taskVtable);
+    wr<void*>(F.driver, 0x538, F.entB);
+    wr<void*>(F.ped, 0x540, F.entA);
+    wr<void*>(F.vehicle, 0x4A8, F.modelInfo);
+    F.modelInfoPtrs[0] = F.modelInfo;
+    wr<void*>(F.modelInfo, 0x30, F.colModel);
+    wr<float>(F.colModel, 0xC, 1.0f);
     wr<void*>(F.ped, 0x538, F.intel);
     wr<float>(F.ped, 0x6AC, 50.0f);
     wr<float>(F.vehicle, 0xB4, 12.5f);
@@ -1037,6 +1204,8 @@ void resetState(int side) {
     wr<float>(F.mat, 0x30, 1.0f);
     wr<float>(F.mat, 0x34, 2.0f);
     wr<float>(F.mat, 0x38, 3.0f);
+    wr<float>(F.mat, 0x00, 1.0f);
+    wr<float>(F.mat, 0x14, 1.0f);
     wr<void*>(F.driver, 0x18, F.matB);
     wr<float>(F.matB, 0x30, 4.0f);
     wr<float>(F.matB, 0x34, 5.0f);
@@ -1051,6 +1220,7 @@ void resetState(int side) {
     wr<float>(F.matC, 0x10, 0.0f);
     wr<float>(F.matC, 0x14, 1.0f);
     wr<float>(F.matC, 0x18, 0.0f);
+    wr<float>(F.matC, 0x00, 1.0f);
     F.smartDist = 61.5f;
     F.smartTime = 4321;
     F.smartPeriod = 777;
@@ -1068,6 +1238,10 @@ void resetState(int side) {
     F.followSlow = 0.875f;
     F.timerMs = 123456;
     F.playerInFocus = 0;
+    F.gangStop = 2.0f;
+    F.threatMult = 0.1f;
+    F.minScared = 0.5f;
+    F.minAvoid = 0.1f;
     wr<int32_t>(F.players, 0x17C, 100);
     wr<float>(F.players, 0x184, 20.0f);
 }
@@ -1195,7 +1369,7 @@ const Sink kSinks[] = {
      kM_drag | kM_pedcoll | kM_vehpot | kM_damage},
     {"_ZNK7CWeapon11IsTypeMeleeEv", nullptr,
      reinterpret_cast<void*>(&rec_IsTypeMelee),
-     kM_drag | kM_vehpot | kM_threat | kM_damage},
+     kM_drag | kM_threat | kM_damage},
     {"_ZN27CTaskComplexSmartFleeEntityC1EP7CEntitybfiif",
      "_ZN27CTaskComplexSmartFleeEntityC2EP7CEntitybfiif",
      reinterpret_cast<void*>(&rec_SmartFleeCtor),
@@ -1222,14 +1396,14 @@ const Sink kSinks[] = {
      kM_threat | kM_damage},
     {"_ZNK8CVehicle8IsDriverEPK4CPed", nullptr,
      reinterpret_cast<void*>(&rec_IsDriver),
-     kM_drag | kM_threat},
+     kM_threat | kM_damage},
     {"_ZN20CTaskComplexSequenceC1Ev",
      "_ZN20CTaskComplexSequenceC2Ev",
      reinterpret_cast<void*>(&rec_SequenceCtor),
-     kM_drag | kM_vehpot | kM_damage},
+     kM_drag | kM_vehpot | kM_threat | kM_damage},
     {"_ZN20CTaskComplexSequence7AddTaskEP5CTask", nullptr,
      reinterpret_cast<void*>(&rec_SeqAdd),
-     kM_drag | kM_vehpot | kM_damage},
+     kM_drag | kM_vehpot | kM_threat | kM_damage},
     {"_ZN11CTaskSimpleC2Ev", "_ZN11CTaskSimpleC1Ev",
      reinterpret_cast<void*>(&rec_TaskSimpleCtor),
      kM_drag | kM_pedcoll},
@@ -1332,7 +1506,8 @@ const Sink kSinks[] = {
      nullptr, reinterpret_cast<void*>(&rec_DiveCtor), kM_vehpot},
     {"_ZN22CTaskComplexFleeEntityC1EP7CEntitybfiif",
      "_ZN22CTaskComplexFleeEntityC2EP7CEntitybfiif",
-     reinterpret_cast<void*>(&rec_FleeCtor), kM_vehpot},
+     reinterpret_cast<void*>(&rec_FleeCtor),
+     kM_vehpot | kM_threat | kM_damage},
     // PedThreat
     {"_ZN28CTaskComplexSeekEntityAimingC1EP7CEntityff",
      "_ZN28CTaskComplexSeekEntityAimingC2EP7CEntityff",
@@ -1451,6 +1626,52 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_GroupIntelAdd), kM_damage},
     {"_ZN16CEventGroupEventD1Ev", "_ZN16CEventGroupEventD2Ev",
      reinterpret_cast<void*>(&rec_GroupEventDtor), kM_damage},
+    {"_ZNK16CPedIntelligence14FindTaskByTypeEi", nullptr,
+     reinterpret_cast<void*>(&rec_FindTaskByType), kM_pedcoll},
+    {"_ZNK12CTaskManager20FindActiveTaskByTypeEi", nullptr,
+     reinterpret_cast<void*>(&rec_FindActiveTaskByType),
+     kM_pedcoll | kM_threat | kM_damage},
+    {"_ZNK12CTaskManager13GetActiveTaskEv", nullptr,
+     reinterpret_cast<void*>(&rec_GetActiveTask),
+     kM_pedcoll | kM_damage},
+    {"_ZNK19CPedGroupMembership12CountMembersEv", nullptr,
+     reinterpret_cast<void*>(&rec_CountMembers), kM_pedcoll},
+    {"_ZN7CVector9NormaliseEv", nullptr,
+     reinterpret_cast<void*>(&rec_Normalise), kM_pedcoll},
+    {"_ZN7CMatrix14SetRotateZOnlyEf", nullptr,
+     reinterpret_cast<void*>(&rec_SetRotateZOnly), kM_vehpot},
+    {"_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea", nullptr,
+     reinterpret_cast<void*>(&rec_GetWeaponInfo), kM_threat},
+    {"_ZN26CTaskComplexCarDriveWanderC1EP8CVehicleif",
+     "_ZN26CTaskComplexCarDriveWanderC2EP8CVehicleif",
+     reinterpret_cast<void*>(&rec_DriveWanderCtor), kM_threat},
+    {"_ZNK4CPed7IsAliveEv", nullptr,
+     reinterpret_cast<void*>(&rec_IsAlive), kM_damage},
+    {"_ZN4Fx_c8AddBloodER7CVectorS1_if", nullptr,
+     reinterpret_cast<void*>(&rec_AddBlood), kM_damage},
+    {"_ZN22CTaskSimpleStealthKillC1EbP4CPed12AssocGroupId",
+     "_ZN22CTaskSimpleStealthKillC2EbP4CPed12AssocGroupId",
+     reinterpret_cast<void*>(&rec_SimpleStealthKillCtor),
+     kM_damage},
+    {"_ZN4CPed11SetPedStateE9ePedState", nullptr,
+     reinterpret_cast<void*>(&rec_SetPedState), kM_damage},
+    {"_Z35RpAnimBlendClumpGetFirstAssociationP7RpClumpj", nullptr,
+     reinterpret_cast<void*>(&rec_FirstAssociation), kM_damage},
+    {"_Z30RpAnimBlendClumpGetAssociationP7RpClumpj", nullptr,
+     reinterpret_cast<void*>(&rec_GetAssociation), kM_damage},
+    {"_ZN12CAnimManager12AddAnimationEP7RpClump12AssocGroupId11AnimationId",
+     nullptr, reinterpret_cast<void*>(&rec_AddAnimation),
+     kM_damage},
+    {"_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf",
+     nullptr, reinterpret_cast<void*>(&rec_BlendAnimation),
+     kM_damage},
+    {"_ZN21CAnimBlendAssociation14SetCurrentTimeEf", nullptr,
+     reinterpret_cast<void*>(&rec_SetCurrentTime), kM_damage},
+    {"_ZN23CTaskComplexFallToDeath8CalcFallEP4CPedRiRb", nullptr,
+     reinterpret_cast<void*>(&rec_CalcFall), kM_damage},
+    {"_ZN12CAnimManager18GetAnimAssociationE12AssocGroupId11AnimationId",
+     nullptr, reinterpret_cast<void*>(&rec_GetAnimAssociation),
+     kM_damage},
 };
 
 using RespFn = void (*)(void*, void*, void*, void*, void*);
@@ -1525,13 +1746,16 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              nullptr, (void*)&F.smartThr,
              kM_drag | kM_threat | kM_damage},
             {"_ZN22CTaskComplexFleeEntity16ms_fSafeDistanceE",
-             nullptr, (void*)&F.fleeDist, kM_vehpot},
+             nullptr, (void*)&F.fleeDist,
+             kM_vehpot | kM_threat | kM_damage},
             {"_ZN22CTaskComplexFleeEntity12ms_iFleeTimeE", nullptr,
-             (void*)&F.fleeTime, kM_vehpot},
+             (void*)&F.fleeTime, kM_threat | kM_damage},
             {"_ZN22CTaskComplexFleeEntity24ms_iEntityPosCheckPeriodE",
-             nullptr, (void*)&F.fleePeriod, kM_vehpot},
+             nullptr, (void*)&F.fleePeriod,
+             kM_vehpot | kM_threat | kM_damage},
             {"_ZN22CTaskComplexFleeEntity28ms_fEntityPosChangeThresholdE",
-             nullptr, (void*)&F.fleeThr, kM_vehpot},
+             nullptr, (void*)&F.fleeThr,
+             kM_vehpot | kM_threat | kM_damage},
             {"_ZN24CTaskComplexFleeAnyMeans13ms_iShootTimeE",
              nullptr, (void*)&F.fleeAnyShoot,
              kM_threat | kM_damage},
@@ -1570,13 +1794,28 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             {"g_InterestingEvents", "_Z19g_InterestingEvents",
              (void*)F.interesting, kM_damage},
             {"_ZN6CTimer22m_snTimeInMillisecondsE", nullptr,
-             (void*)&F.timerMs, kM_damage},
+             (void*)&F.timerMs, kM_damage | kM_pedcoll},
             {"_ZTV29CEventLeaderExitedCarAsDriver", nullptr,
              (void*)F.vtblLeaderExited, kM_damage},
             {"_ZN6CWorld7PlayersE", nullptr, (void*)F.players,
              kM_damage},
             {"_ZN6CWorld13PlayerInFocusE", nullptr,
              (void*)&F.playerInFocus, kM_damage},
+            {"_ZN10CPedGroups9ms_groupsE", nullptr,
+             (void*)F.groups, kM_pedcoll},
+            {"_ZN24CTaskComplexGangFollower25ms_fDistFromLeaderCanStopE",
+             nullptr, (void*)&F.gangStop, kM_pedcoll},
+            {"_ZN10CModelInfo16ms_modelInfoPtrsE", nullptr,
+             (void*)F.modelInfoPtrs, kM_vehpot},
+            {"_ZN33CVehiclePotentialCollisionScanner27ms_fVehicleThreatMultiplierE",
+             nullptr, (void*)&F.threatMult, kM_vehpot},
+            {"_ZN33CVehiclePotentialCollisionScanner23ms_fMinAvoidScaredSpeedE",
+             nullptr, (void*)&F.minScared, kM_vehpot},
+            {"_ZN33CVehiclePotentialCollisionScanner17ms_fMinAvoidSpeedE",
+             nullptr, (void*)&F.minAvoid, kM_vehpot},
+            {"_ZN14CTaskSequences15ms_taskSequenceE", nullptr,
+             (void*)F.taskSequences, kM_threat},
+            {"g_fx", "_Z4g_fx", (void*)F.fx, kM_damage},
         };
         for (const Global& g : globals) {
             if (!(g.mask & want)) continue;
@@ -1661,178 +1900,145 @@ DT_TEST(wave96, w96_ev_dragged,
             "LeaveCarCtor(arena0,vehicle,0,0,0,1)",
             "EnterCarAsDriverCtor(arena1,vehicle)",
             "EnterCarAsPassengerCtor(arena1,vehicle,0,0)",
-            "SequenceCtor(arena0)", "SeqAdd(arena0,arena1)",
-            "SeqAdd(arena0,arena2)", "state resp=sentinel",
-            "state resp=arena0", "state resp=null"},
+            "SequenceCtor(arena2)", "SeqAdd(arena2,arena0)",
+            "SeqAdd(arena2,arena1)", "SeqAdd(arena2,null)",
+            "state resp=sentinel", "state resp=arena2",
+            "state resp=null"},
            {"StealCarCtor", "BadVirtual"},
-           "w96 dragged guard+coach+200+19e", [&](int side) {
+           "w96 dragged guard+coach+200+2bc", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&](int32_t tt) {
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<void*>(F.event, 0x20, F.vehicle);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedOk(200);
+               resetState(side); seedOk(200);
                g_pre.isPlayerPed = 1;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(200);
+               resetState(side); seedOk(200);
                wr<void*>(F.event, 0x20, nullptr);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(200);
-               wr<int32_t>(F.vehicle, 0x734, 15);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(200);
+               wr<uint8_t>(F.modelInfo, 0xDE, 15);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 200: driver -> leave saja.
-               resetState(side);
-               seedOk(200);
-               g_pre.isDriver = 1;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(200);
+               wr<void*>(F.vehicle, 0x5A0, F.ped);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 200: penumpang di slot 0x5A8 -> leave saja.
-               resetState(side);
-               seedOk(200);
+               resetState(side); seedOk(200);
                wr<void*>(F.vehicle, 0x5A8, F.ped);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 200: bukan occupant -> resp null.
-               resetState(side);
-               seedOk(200);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(200);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 0x19E wasDriver: enter-driver + leave sequence.
-               resetState(side);
-               seedOk(0x19E);
+               resetState(side); seedOk(0x2BC);
                wr<uint8_t>(F.event, 0x28, 1);
-               g_pre.isDriver = 1;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               wr<void*>(F.vehicle, 0x5A0, F.ped);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 0x19E penumpang: enter-passenger + leave.
-               resetState(side);
-               seedOk(0x19E);
+               resetState(side); seedOk(0x2BC);
                wr<void*>(F.vehicle, 0x5A8, F.ped);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
     script(c,
-           {"rand()->32769", "rand()->2",
+           {"rand()->100", "rand()->32769", "rand()->600",
             "TaskSimpleCtor(arena1)", "arena1fields vtbl=vtblPause+16",
             "f1c=1000",
             "GetRadianAngleBetweenPoints(4.000000,5.000000,"
             "7.000000,8.000000)->0.750000",
             "LimitRadianAngle(0.750000)->0.375000",
-            "AchieveHeadingCtor(arena1,0.375000,0.125000,0.062500)",
+            "AchieveHeadingCtor(arena1,0.375000,0.062500,0.125000)",
             "ShakeFistCtor(arena2)",
-            "KillPedOnFootCtor(arena2,driver,-1,0,0,0,1)",
-            "KillPedOnFootCtor(arena3,driver,-1,0,0,0,1)",
-            "PedSay(ped,64,0,1.000000,0,0,0)",
-            "StealCarCtor(arena3,vehicle)",
+            "PedSay(ped,120,0,1.000000,0,0,0)",
+            "StealCarCtor(arena2,vehicle)",
+            "DragPedFromCarCtor(arena3,driver,0)",
             "EnterCarAsPassengerCtor(arena4,vehicle,0,0)",
             "SequenceCtor(arena0)", "state resp=arena0"},
            {"DestroyCarCtor", "BadVirtual"},
-           "w96 dragged stealback 201 pause+heading", [&](int side) {
+           "w96 dragged stealback 2be pause+heading", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<void*>(F.event, 0x20, F.vehicle);
-                   wr<int16_t>(F.event, 0x0E, 0x201);
+                   wr<int16_t>(F.event, 0x0E, 0x2BE);
                };
-               // rand ganjil: pause 500+32769*1000/65536=1000,
-               // kill, say, wasDriver -> steal car.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<uint8_t>(F.event, 0x28, 1);
-               g_pre.randSeq[0] = 32769;
+               g_pre.randSeq[0] = 100;
                g_pre.randSeq[1] = 32769;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpArena(1);
                dumpState();
-               // rand genap: heading+shake, kill, say,
-               // penumpang -> enter passenger.
-               resetState(side);
-               seedOk();
-               g_pre.randSeq[0] = 2;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 600;
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
     script(c,
-           {"KillCriminalCtor(arena0,driver,0)",
+           {"StealCarCtor(arena0,vehicle)",
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
+            "2.250000)",
+            "KillPedOnFootCtor(arena2,driver,-1,0,0,0,1)",
+            "EnterCarAsPassengerCtor(arena3,vehicle,0,0)",
+            "PedSay(ped,120,0,1.000000,0,0,0)",
+            "KillCriminalCtor(arena0,driver,0)",
             "DestroyCarCtor(arena0,vehicle,0,0,0)",
             "IsPlayer(driver)->1", "IsPlayer(driver)->0",
             "IsTypeMelee(ped+0x730)->1",
             "IsTypeMelee(driver+0x730)->0",
-            "DragPedFromCarCtor(arena2,driver,0)",
-            "EnterCarAsPassengerCtor(arena3,vehicle,0,0)",
-            "SmartFleeCtor(arena0,driver,1,100000.000000,4321,777,"
-            "2.250000)",
-            "PedSay(ped,64,0,1.000000,0,0,0)",
             "state resp=sentinel", "state resp=arena0",
             "state resp=null"},
-           {"StealCarCtor", "BadVirtual"},
-           "w96 dragged 451+2d8+3e8+default", [&](int side) {
+           {"BadVirtual"},
+           "w96 dragged 38f+3e8+451+3eb+default", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&](int32_t tt) {
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<void*>(F.event, 0x20, F.vehicle);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedOk(0x451);
+               resetState(side); seedOk(0x38F);
                wr<void*>(F.event, 0x18, nullptr);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(0x451);
-               g_pre.isPlayerOther = 1;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(0x38F);
+               wr<void*>(F.event, 0x18, nullptr);
+               wr<void*>(F.vehicle, 0x5A0, F.driver);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(0x451);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(0x38F);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(0x2D8);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpState();
-               // 0x3E8 kill-appropriate (createdBy=2): steal-back
-               // drag + enter passenger, rand ganjil pause.
-               resetState(side);
-               seedOk(0x3E8);
+               resetState(side); seedOk(0x3E8);
                wr<uint8_t>(F.ped, 0x548, 2);
-               g_pre.randSeq[0] = 1;
+               g_pre.randSeq[0] = 100;
                g_pre.randSeq[1] = 0;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 0x3E8 tidak appropriate: melee ped, other tidak.
-               resetState(side);
-               seedOk(0x3E8);
+               resetState(side); seedOk(0x3E8);
                g_pre.meleePed = 1;
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk(999);
-               f.resp[0][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk(0x451);
+               wr<void*>(F.event, 0x18, nullptr);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk(0x451);
+               g_pre.isPlayerOther = 1;
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk(0x451);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk(0x3EB);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk(999);
+               f.resp[0][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
 }
@@ -1845,83 +2051,78 @@ DT_TEST(wave96, w96_ev_pedcollpl,
     if (!setup(c, sides, f, kM_pedcoll)) return;
     script(c,
            {"PedSay(ped,28,0,1.000000,0,0,0)",
-            "GetTaskType(taskA)->1001",
+            "FindTaskByType(intel,1207)->null",
+            "FindActiveTaskByType(intel+0x8,917)->null",
+            "FindTaskByType(intel,900)->null",
+            "FindTaskByType(intel,907)->null",
+            "FindTaskByType(intel,243)->null",
+            "GetTaskType(taskA)->913",
             "IsPlayer(driver)->1", "IsPlayer(driver)->0",
-            "rand()->1000", "rand()->30000", "rand()->60000",
+            "GetActiveTask(entB+0x8)->taskA",
+            "rand()->100000000", "rand()->1000000000",
             "TaskSimpleCtor(arena0)",
             "arena0fields vtbl=vtblSay+16", "f10=-65508",
             "LookAt(ik,CompPedCollPlayerResp,ped,driver,2000,5,"
             "null,1,0.250000,500,3,0)",
+            "Normalise()->(1.000000,0.000000,0.000000)",
             "EvasiveStepCtor(arena1,driver,"
             "(1.000000,0.000000,0.000000))",
-            "EvasiveStepCtor(arena0,driver,"
-            "(1.000000,0.000000,0.000000))",
-            "state resp=sentinel", "state resp=arena0",
-            "state resp=arena1", "say=arena0"},
+            "state resp=sentinel", "state resp=arena1",
+            "state resp=null", "say=arena0"},
            {"FollowPointRouteCtor", "BadVirtual"},
-           "w96 pedcollpl active 3e9 say/look/rand", [&](int side) {
+           "w96 pedcollpl active 391 say/look/rand", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
-                   // other di depan ped, menghadap ped.
                    wr<float>(F.matB, 0x30, 7.0f);
                    wr<float>(F.matB, 0x34, 11.0f);
-                   g_pre.activeType = 0x3E9;
+                   g_pre.activeType = 0x391;
                };
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.event, 0x18, nullptr);
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                g_pre.isPlayerOther = 1;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               wr<void*>(F.taskA, 0x20, F.driver);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpArena(0);
                dumpState();
-               // rand pertama <0.25, kedua di [0.33,0.66): say.
-               resetState(side);
-               seedOk();
-               g_pre.randSeq[0] = 1000;
-               g_pre.randSeq[1] = 30000;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.activeOther = 1;
+               g_pre.randSeq[0] = 100000000;
+               g_pre.randSeq[1] = 100000000;
+               wr<void*>(F.taskA, 0x20, F.driver);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // rand kedua <0.33: look.
-               resetState(side);
-               seedOk();
-               g_pre.randSeq[0] = 1000;
-               g_pre.randSeq[1] = 1000;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.activeOther = 1;
+               g_pre.randSeq[0] = 100000000;
+               g_pre.randSeq[1] = 1000000000;
+               wr<void*>(F.taskA, 0x20, F.driver);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // rand pertama >=0.25 dan tidak menghadap: evasive
-               // pun tidak, hanya PedSay awal.
-               resetState(side);
-               seedOk();
-               wr<float>(F.matB, 0x14, 1.0f);
-               g_pre.randSeq[0] = 60000;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.activeOther = 1;
+               g_pre.randSeq[0] = 1000000000;
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
            {"PedSay(ped,28,0,1.000000,0,0,0)",
-            "IsGoToTask(taskB)->1", "IsGoToTask(taskB)->0",
+            "IsGoToTask(taskB)->1",
             "ComputeRouteRoundEntityBoundingBox(ped,driver,"
             "(11.000000,12.000000,13.000000),0)",
-            "FollowPointRouteCtor(arena1,2,route[4660,5],0,"
+            "FollowPointRouteCtor(arena1,4,route[4660,5],0,"
             "1.750000,0.875000,0,1,1)",
             "LookAt(ik,CompPedCollPlayerResp,ped,driver,2000,5,"
             "null,1,0.250000,500,3,0)",
-            "EvasiveStepCtor(arena1,driver,"
-            "(1.000000,0.000000,0.000000))",
+            "CountMembers(groups+0x10)->5",
+            "FindTaskByType(intel,1207)->taskA",
             "state resp=sentinel", "state resp=arena1",
-            "say=arena0", "say=sentinel"},
-           {"rand()", "BadVirtual"},
-           "w96 pedcollpl route+evasive+neither", [&](int side) {
+            "state resp=null", "say=arena0"},
+           {"rand()", "BadVirtual", "EvasiveStepCtor"},
+           "w96 pedcollpl route+gang+neither", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
@@ -1931,37 +2132,30 @@ DT_TEST(wave96, w96_ev_pedcollpl,
                    wr<float>(F.taskB, 0x18, 12.0f);
                    wr<float>(F.taskB, 0x1C, 13.0f);
                };
-               // inFront + move>=2 + go-to: route round.
-               resetState(side);
-               seedOk();
-               wr<int16_t>(F.event, 0x38, 2);
+               resetState(side); seedOk();
+               wr<int16_t>(F.event, 0x38, 4);
                g_pre.goTo = 1;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // move kecil, menghadap: evasive.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<int16_t>(F.event, 0x38, 1);
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // move>=2 tapi bukan go-to, menghadap: evasive.
-               resetState(side);
-               seedOk();
-               wr<int16_t>(F.event, 0x38, 3);
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpState();
-               // tidak di depan, tidak menghadap: hanya PedSay.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<float>(F.matB, 0x34, 5.0f);
-               wr<float>(F.matB, 0x14, -1.0f);
-               wr<int16_t>(F.event, 0x38, 3);
-               g_pre.goTo = 1;
-               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               wr<int16_t>(F.event, 0x38, 4);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
+               dumpState();
+               // Gang dist-update: gang+seek+917+flag, otherMove 4.
+               resetState(side); seedOk();
+               wr<int16_t>(F.event, 0x38, 4);
+               wr<int32_t>(F.driver, 0x550, 4);
+               g_pre.findGang = 1;
+               g_pre.findSeek = 1;
+               g_pre.find917 = 1;
+               g_pre.find243 = 1;
+               wr<void*>(F.taskA, 0x20, F.driver);
+               f.resp[1][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
 }
@@ -1981,120 +2175,144 @@ DT_TEST(wave96, w96_ev_vehpot,
             "IsLooking(ik,ped)->1", "AnnoyPlayerPed(ped,0)",
             "LookAt(ik,CompVhclPotCollResp,ped,vehicle,1500,-1,"
             "null,1,0.250000,500,3,0)",
-            "IsTypeMelee(ped+0x730)->1",
-            "IsTypeMelee(ped+0x730)->0",
             "ShakeFistCtor(arena0)", "partial=arena0",
             "partial=sentinel", "state resp=sentinel"},
-           {"rand()", "BadVirtual"},
+           {"rand()", "BadVirtual", "IsTypeMelee"},
            "w96 vehpot guard+player annoy/shake", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.vehicle);
-                   // vehicle dekat ped (jarak 1 < 3).
-                   wr<float>(F.mat, 0x30, 6.0f);
-                   wr<float>(F.mat, 0x34, 8.0f);
+                   wr<float>(F.matC, 0x34, 4.0f);
+                   wr<float>(F.vehicle, 0x6C, 0.01f);
                    g_pre.isPlayerPed = 1;
                };
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.event, 0x18, nullptr);
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<uint32_t>(F.ped, 0x584, 1u << 8);
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
-               g_pre.meleePed = 1;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               wr<int32_t>(F.ped, 0x730, 0);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               wr<int32_t>(F.ped, 0x730, 1);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                g_pre.isLooking = 1;
-               g_pre.meleePed = 1;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // Jauh: tanpa annoy/look.
-               resetState(side);
-               seedOk();
-               wr<float>(F.mat, 0x30, 1.0f);
-               wr<float>(F.mat, 0x34, 2.0f);
-               g_pre.meleePed = 1;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               wr<float>(F.matC, 0x34, 8.0f);
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
     script(c,
-           {"ComputeMoveDirToAvoidEntity(ped,vehicle)->"
-            "(0.500000,-0.250000,0.000000)",
-            "IsPlayer(ped)->0", "rand()->1000", "rand()->10000",
-            "rand()->40000",
+           {"IsPlayer(ped)->0", "rand()->10000000",
+            "rand()->100000000",
+            "EvasiveDiveCtor(arena0,vehicle,0,"
+            "(0.500000,-0.250000,0.000000),1)",
+            "EvasiveStepCtor(arena0,vehicle,"
+            "(0.500000,-0.250000,0.000000))",
+            "ShakeFistCtor(arena0)",
             "RunTimedAnimCtor(arena0,0,142,4.000000,-4.000000,"
             "3000,413,HandsUp,0)",
             "arena0fields vtbl=vtblHandsUp+16",
-            "EvasiveStepCtor(arena0,vehicle,"
-            "(0.500000,-0.250000,0.000000))",
-            "EvasiveDiveCtor(arena0,vehicle,0,"
-            "(0.500000,-0.250000,0.000000),1)",
-            "state resp=sentinel", "state resp=arena0"},
+            "SetRotateZOnly(matC,0.375000)",
+            "state resp=arena0", "state resp=null"},
            {"AnnoyPlayerPed", "BadVirtual"},
-           "w96 vehpot speed+rand handsup/evasive/dive",
+           "w96 vehpot threat dive/evasive/shake/handsup",
            [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.vehicle);
+                   wr<float>(F.matC, 0x34, 6.0f);
+                   wr<float>(F.vehicle, 0x6C, 1.0f);
+                   wr<int32_t>(F.vehicle, 0x6A4, 1);
                };
-               // speedSq 0.0016 <= 0.0025: berhenti sesudah
-               // geometry.
-               resetState(side);
-               seedOk();
-               wr<float>(F.vehicle, 0x68, 0.04f);
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 10000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // speedSq 0.04, peluang 0.1, rnd 0.015: hands-up.
-               resetState(side);
-               seedOk();
-               wr<float>(F.vehicle, 0x68, 0.2f);
-               g_pre.randSeq[0] = 1000;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 100000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               wr<int32_t>(F.vehicle, 0x6A4, 0);
+               g_pre.randSeq[0] = 100000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               wr<float>(F.matC, 0x14, -1.0f);
+               g_pre.randSeq[0] = 10000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               wr<float>(F.matC, 0x14, -1.0f);
+               wr<float>(F.matC, 0x30, 1.0f);
+               g_pre.randSeq[0] = 10000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpArena(0);
                dumpState();
-               // speedSq 0.04, rnd 0.152 di [0.1,0.5): evasive.
-               resetState(side);
-               seedOk();
-               wr<float>(F.vehicle, 0x68, 0.2f);
-               g_pre.randSeq[0] = 10000;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               wr<float>(F.matC, 0x14, -1.0f);
+               g_pre.randSeq[0] = 100000000;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // speedSq 1, peluang 0.2, rnd 0.152: hands-up.
-               resetState(side);
-               seedOk();
-               wr<float>(F.vehicle, 0x68, 1.0f);
-               g_pre.randSeq[0] = 10000;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+           });
+    script(c,
+           {"rand()->0", "rand()->32768", "rand()->3277",
+            "rand()->9830", "rand()->16384",
+            "FleeCtor(arena0,vehicle,0,44.500000,1000,444,"
+            "1.250000)",
+            "SequenceCtor(arena0)",
+            "AchieveHeadingCtor(arena1,0.375000,0.062500,0.125000)",
+            "ShakeFistCtor(arena2)",
+            "AchieveHeadingCtor(arena0,0.375000,0.062500,0.125000)",
+            "LookAt(ik,CompVhclPotCollResp,ped,vehicle,1300,-1,"
+            "null,1,0.250000,500,3,0)",
+            "state resp=arena0", "state resp=sentinel"},
+           {"AnnoyPlayerPed", "BadVirtual"},
+           "w96 vehpot horn flee/seq/heading/look",
+           [&](int side) {
+               Fixture& F = g_fix[side];
+               auto seedOk = [&]() {
+                   wr<void*>(F.event, 0x18, F.vehicle);
+                   wr<float>(F.vehicle, 0x6C, 1.0f);
+                   wr<uint8_t>(F.vehicle, 0x5A, 2);
+                   wr<uint8_t>(F.ped, 0x548, 1);
+                   wr<int32_t>(F.vehicle, 0x6A4, 1);
+               };
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 0;
+               g_pre.randSeq[1] = 32768;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // rnd 0.61 >= 0.5: dive.
-               resetState(side);
-               seedOk();
-               wr<float>(F.vehicle, 0x68, 1.0f);
-               g_pre.randSeq[0] = 40000;
-               f.resp[2][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 3277;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 9830;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 16384;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               g_pre.randSeq[0] = 32768;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               wr<int32_t>(F.ped, 0x720, 6);
+               g_pre.randSeq[0] = 0;
+               f.resp[2][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
 }
@@ -2114,12 +2332,12 @@ DT_TEST(wave96, w96_ev_threat,
             "RunTimedAnimCtor(arena0,0,142,4.000000,-4.000000,"
             "5000,413,HandsUp,0)",
             "arena0fields vtbl=vtblHandsUp+16",
-            "GetTaskDuck(intel,0)->entC",
-            "GetTaskDuck(intel,0)->null",
+            "GetTaskDuck(intel,1)->entC",
+            "GetTaskDuck(intel,1)->null",
             "DuckCtor(arena0,0,5000,-1)",
-            "DuckCtor(arena0,0,38555,-1)",
+            "DuckCtor(arena0,0,65535,-1)",
             "state resp=sentinel", "state resp=null",
-            "state resp=arena0", "state resp=entC"},
+            "state resp=arena0"},
            {"KillPedOnFootCtor", "BadVirtual"},
            "w96 threat attractor/cower/handsup/duck", [&](int side) {
                Fixture& F = g_fix[side];
@@ -2127,61 +2345,37 @@ DT_TEST(wave96, w96_ev_threat,
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedTt(200);
+               resetState(side); seedTt(200);
                wr<void*>(F.event, 0x18, nullptr);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(200);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(200);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x102);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x102);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x105);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               resetState(side);
-               seedTt(0x106);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               resetState(side);
-               seedTt(0x19C);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               resetState(side);
-               seedTt(0x19D);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               resetState(side);
-               seedTt(0x19F);
+               resetState(side); seedTt(0x105);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x106);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x19C);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x19D);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x19F);
                g_pre.duck = 1;
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x19F);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x19F);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x1AB);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x1AB);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
     script(c,
@@ -2192,13 +2386,15 @@ DT_TEST(wave96, w96_ev_threat,
             "KillCriminalCtor(arena0,driver,1)",
             "FleeAnyCtor(arena0,driver,1,61.500000,4321,111,222,"
             "3.500000,777,2.250000)",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "FleeCtor(arena0,driver,0,44.500000,3333,444,"
+            "1.250000)",
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
+            "GetEventType(event)->37",
             "LeaveCarCtor(arena0,vehicle,0,0,0,1)",
             "UseSequenceCtor(arena0,3)",
-            "InvestigateDisturbanceCtor(arena0,"
-            "(4.000000,5.000000,6.000000),driver)",
-            "state resp=sentinel", "state resp=arena0"},
+            "state resp=sentinel", "state resp=arena0",
+            "state resp=null"},
            {"GunControlCtor", "BadVirtual"},
            "w96 threat seek/stealth/criminal/flee/leave/seq",
            [&](int side) {
@@ -2207,72 +2403,50 @@ DT_TEST(wave96, w96_ev_threat,
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedTt(0x2BF);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x3A5);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x403);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x404);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x451);
+               resetState(side); seedTt(0x451);
                g_pre.isPlayerOther = 1;
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x451);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x451);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x39E);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x39F);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x38D);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x38D);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // 0x38F wanted + cop: smart; selain itu flee-any.
-               resetState(side);
-               seedTt(0x38F);
-               wr<uint8_t>(F.ped, 0x589, 0x10);
+               resetState(side); seedTt(0x38F);
+               wr<uint8_t>(F.ped, 0x591, 0x08);
                wr<int32_t>(F.driver, 0x720, 6);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x38F);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x38F);
+               g_pre.eventType = 37;
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x2C0);
+               resetState(side); seedTt(0x2C0);
+               wr<uint32_t>(F.ped, 0x584, 1u << 8);
                wr<void*>(F.ped, 0x708, F.vehicle);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x2D7);
-               wr<int32_t>(F.intel, 0x164, 3);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x2C0);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x2D7);
-               wr<int32_t>(F.intel, 0x164, -1);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0xF4);
+               wr<int8_t>(F.intel, 0x17C, 3);
+               wr<void*>(F.taskSequences, 3 * 0x70 + 0x20, F.entC);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x3A7);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0xF4);
+               wr<int8_t>(F.intel, 0x17C, -1);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
     script(c,
@@ -2282,75 +2456,63 @@ DT_TEST(wave96, w96_ev_threat,
             "FleeAnyCtor(arena0,driver,1,61.500000,4321,111,222,"
             "3.500000,777,2.250000)",
             "IsDriver(vehicle,ped)->1",
-            "DriveMissionCtor(arena0,vehicle,null,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,null,1,2,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
             "GunControlCtor(arena0,driver,null,null,0,1,10000)",
-            "GangDriveByCtor(arena0,driver,null,60.000000,90,0,0)",
-            "aim=arena0", "aim=sentinel", "state resp=sentinel",
+            "FindActiveTaskByType(intel+0x8,709)->entC",
+            "GetWeaponInfo(0,1)->weaponInfo",
+            "GangDriveByCtor(arena0,driver,null,50.000000,90,8,0)",
+            "SequenceCtor(arena0)",
+            "KillPedOnFootCtor(arena1,driver,-1,0,0,0,1)",
+            "CarDriveWanderCtor(arena2,vehicle,0,10.000000)",
+            "aim=arena0", "state resp=sentinel",
             "state resp=arena0"},
            {"AttractorCtor", "BadVirtual"},
-           "w96 threat killorflee+guncontrol+driveby+default",
+           "w96 threat killorflee+guncontrol+driveby+406",
            [&](int side) {
                Fixture& F = g_fix[side];
                auto seedTt = [&](int32_t tt) {
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedTt(0x3E8);
+               resetState(side); seedTt(0x3E8);
                wr<uint8_t>(F.ped, 0x548, 2);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x404);
-               wr<uint8_t>(F.ped, 0x548, 2);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpState();
-               // Tidak appropriate + wanted + cop: flee-any.
-               resetState(side);
-               seedTt(0x3E8);
+               resetState(side); seedTt(0x3E8);
                g_pre.meleePed = 1;
-               wr<uint8_t>(F.ped, 0x589, 0x10);
+               wr<uint8_t>(F.ped, 0x591, 0x08);
                wr<int32_t>(F.driver, 0x720, 6);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               // Tidak appropriate + driver kendaraan: drive.
-               resetState(side);
-               seedTt(0x3E8);
+               resetState(side); seedTt(0x3E8);
                g_pre.meleePed = 1;
                wr<uint32_t>(F.ped, 0x584, 1u << 8);
                wr<void*>(F.ped, 0x708, F.vehicle);
                g_pre.isDriver = 1;
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               // Tidak appropriate tanpa kendaraan: smart flee.
-               resetState(side);
-               seedTt(0x3E8);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x3E8);
                g_pre.meleePed = 1;
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x2E0);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x3FC);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x2E1);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x3FE);
+               wr<uint32_t>(F.ped, 0x584, 1u << 8);
+               wr<void*>(F.ped, 0x708, F.vehicle);
+               g_pre.findActive = 1;
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(999);
-               f.resp[3][side](F.handler, F.event, nullptr, nullptr,
-                               nullptr);
+               resetState(side); seedTt(0x406);
+               wr<void*>(F.ped, 0x708, F.vehicle);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
+               dumpState();
+               resetState(side); seedTt(999);
+               f.resp[3][side](F.handler, F.event, nullptr, nullptr, nullptr);
                dumpState();
            });
 }
@@ -2362,12 +2524,16 @@ DT_TEST(wave96, w96_ev_damage,
     Fns f;
     if (!setup(c, sides, f, kM_damage)) return;
     script(c,
-           {"GetEventType(currEvent)->9",
+           {"IsAlive(ped)->1",
+            "FindActiveTaskByType(intel+0x8,1006)->null",
+            "FindActiveTaskByType(intel+0x8,1006)->entC",
+            "GetEventType(currEvent)->9",
             "IsSameEventForAI(event,currEvent)->1",
             "IsSameEventForAI(event,currEvent)->0",
             "IsPlayer(ped)->0", "IsPlayer(ped)->1",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
+            "PedSay(ped,178,0,1.000000,0,0,0)",
             "ProcessDamage(event,ped)",
             "InterestingAdd(interesting,15,ped)",
             "state resp=sentinel", "state resp=arena0"},
@@ -2376,111 +2542,93 @@ DT_TEST(wave96, w96_ev_damage,
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int32_t>(F.event, 0x24, 0x10);
-                   wr<int16_t>(F.event, 0x0E, 0x38D);
+                   wr<int16_t>(F.event, 0x0E, 0x38F);
                };
-               // Tanpa add-to-group, history kosong: personality.
-               resetState(side);
-               seedOk();
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk();
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // History event sama: personality dilewati.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.handler, 0x18, F.currEvent);
                g_pre.sameEvent = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // History event beda: personality jalan.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.handler, 0x18, F.currEvent);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Phys task ada: personality dilewati.
-               resetState(side);
-               seedOk();
-               wr<void*>(F.intel, 0x20, F.taskB);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk();
+               g_pre.findActive = 1;
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Player: personality dilewati.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                g_pre.isPlayerPed = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Inflictor null tanpa add-to-group: tak ada apa-apa.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.event, 0x18, nullptr);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Add-to-group, weapon 0x31, inflictor null:
-               // ProcessDamage + Interesting, lalu berhenti.
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
                wr<void*>(F.event, 0x18, nullptr);
                wr<int32_t>(F.event, 0x24, 0x31);
-               wr<uint8_t>(F.event, 0x2D, 2);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               wr<uint8_t>(F.event, 0x0D, 1);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
            {"ProcessDamage(event,ped)",
             "FleeAnyCtor(arena0,driver,1,61.500000,4321,111,222,"
             "3.500000,777,2.250000)",
+            "PedSay(ped,178,0,1.000000,0,0,0)",
+            "KnockOffDefaultCtor(other)",
             "GetEventType(event)->8",
             "DamageCtor(other,vehicle,123456,54,3,2,1,0)",
             "AffectsPed(other,ped)->1",
             "DamageCalcCtor(other,vehicle,2.500000,54,3,1)",
-            "InterestingAdd(interesting,16,ped)",
+            "DamageCalcCompute(other,ped,other,1)",
+            "InterestingAdd(interesting,16,vehicle)",
             "SetPedSafePosition(event,ped)->1",
             "SetPedOutCar(event,ped)",
             "CalcForcesAndAnims(event,ped)->9",
             "InAirAndLandCtor(arena0,0,0)",
+            "KnockOffDtor(other)",
             "state resp=arena0"},
            {"DieCtor", "BadVirtual"},
            "w96 damage onbike personality vs knockoff", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedBike = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int32_t>(F.event, 0x24, 0x10);
-                   wr<uint8_t>(F.event, 0x2D, 2);
+                   wr<uint8_t>(F.event, 0x0D, 1);
                    wr<uint32_t>(F.ped, 0x584, 1u << 8);
                    wr<void*>(F.ped, 0x708, F.vehicle);
                    wr<int32_t>(F.vehicle, 0x734, 9);
                };
-               // Di bike, tidak jatuh, sehat: personality 0x39E.
-               resetState(side);
-               seedBike();
-               wr<int16_t>(F.event, 0x0E, 0x39E);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedBike();
+               wr<int16_t>(F.event, 0x0E, 0x39F);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Di bike + jatuh: knock-off internal type 8.
-               resetState(side);
-               seedBike();
-               wr<uint8_t>(F.event, 0x2D, 3);
+               resetState(side); seedBike();
+               wr<uint8_t>(F.event, 0x2D, 2);
                wr<void*>(F.event, 0x48, F.vehicle);
-               wr<float>(F.event, 0x28, 2.5f);
-               wr<uint8_t>(F.event, 0x42, 0x36);
+               wr<float>(F.event, 0x2C, 2.5f);
+               wr<uint8_t>(F.event, 0x42, 0x35);
                wr<void*>(F.vehicle, 0x5A0, F.ped);
                g_pre.eventType = 8;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
            {"ProcessDamage(event,ped)",
+            "IsPlayer(ped)->0",
+            "DieCtor(arena0,16,3,55,4.000000,0.500000,1,0,0,0)",
+            "DieCtor(arena0,16,3,77,4.000000,0.500000,0,0,0,0)",
             "InterestingAdd(interesting,28,ped)",
-            "AddTaskPhysResponse(intel,null,1)",
+            "GetTaskType(taskB)->273",
+            "AddTaskPhysResponse(intel,null,0)",
             "ComputeHeadShot(event)->1",
             "ComputeHeadShot(event)->0",
             "RegisterKillByPlayer(ped,16,1,6)",
@@ -2490,8 +2638,6 @@ DT_TEST(wave96, w96_ev_damage,
             "IncrementStat(121,1.000000)",
             "RegisterKillNotByPlayer(ped,16)",
             "ComputeDeathAnim(event,ped,0)->anim77",
-            "DieCtor(arena0,16,3,77,4.000000,0.500000,1,0,0,0)",
-            "DieCtor(arena0,16,3,55,4.000000,0.500000,0,0,0,0)",
             "GetTaskType(taskA)->1027",
             "state resp=arena0"},
            {"BeHitCtor", "BadVirtual"},
@@ -2500,168 +2646,132 @@ DT_TEST(wave96, w96_ev_damage,
                auto seedDeath = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<int32_t>(F.event, 0x24, 0x10);
-                   wr<uint8_t>(F.event, 0x2D, 2);
+                   wr<uint8_t>(F.event, 0x0D, 1);
                    wr<int32_t>(F.event, 0x30, 3);
+                   wr<int32_t>(F.event, 0x34, 55);
                    wr<float>(F.event, 0x38, 4.0f);
                    wr<float>(F.event, 0x3C, 0.5f);
                    wr<float>(F.ped, 0x6AC, 0.5f);
+                   wr<void*>(F.intel, 0x8, F.taskB);
+                   g_pre.simplestType = 0x111;
                };
-               // Inflictor ped player, headshot, phys ada, stealth.
-               resetState(side);
-               seedDeath();
+               resetState(side); seedDeath();
                wr<uint8_t>(F.driver, 0x5A, 3);
                wr<int32_t>(F.driver, 0x720, 6);
-               wr<void*>(F.intel, 0x20, F.taskB);
                g_pre.isPlayerOther = 1;
                g_pre.headShot = 1;
                g_pre.activeType = 0x403;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Inflictor kendaraan player: IncrementStat, anim
-               // sudah ada sehingga tanpa ComputeDeathAnim.
-               resetState(side);
-               seedDeath();
+               resetState(side); seedDeath();
                wr<uint8_t>(F.driver, 0x5A, 2);
-               wr<int32_t>(F.event, 0x34, 55);
                g_pre.findVeh = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Inflictor bukan player: RegisterKillNotByPlayer.
-               resetState(side);
-               seedDeath();
+               resetState(side); seedDeath();
                wr<uint8_t>(F.driver, 0x5A, 3);
-               wr<int32_t>(F.event, 0x34, 55);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Inflictor null, sehat tapi in-vehicle + jatuh:
-               // jalur kematian tanpa register-kill.
-               resetState(side);
-               seedDeath();
-               wr<void*>(F.event, 0x18, nullptr);
-               wr<float>(F.ped, 0x6AC, 50.0f);
-               wr<uint32_t>(F.ped, 0x584, 1u << 8);
-               wr<uint8_t>(F.event, 0x2D, 3);
-               wr<int32_t>(F.event, 0x34, 55);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedDeath();
+               wr<uint8_t>(F.driver, 0x5A, 3);
+               wr<int32_t>(F.event, 0x34, 191);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
            {"ProcessDamage(event,ped)",
-            "GetTaskUseGun(entB)->entC",
+            "GetAnimAssociation(3,66)->entC",
+            "BeHitCtor(arena0,driver,2,1,9)",
+            "phys=arena0",
+            "GetSourceEntity(event)->driver",
+            "SmartFleeCtor(arena1,driver,0,61.500000,4321,777,"
+            "2.250000)",
             "GetTaskUseGun(entB)->null",
-            "GetTaskType(taskB)->416",
+            "GetTaskType(taskB)->263",
             "UpdateChoke(taskB,ped,driver,0)",
             "ChokingCtor(arena0,driver,1)",
-            "phys=arena0",
-            "ComputeDamageAnim(event,ped,0)->anim66",
-            "BeHitCtor(arena0,driver,2,1,9)",
             "FallAndGetUpCtor(arena0,66,3,1000)",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
-            "2.250000)",
-            "state resp=arena0", "state resp=null"},
+            "GetActiveTask(entB+0x8)->taskA",
+            "GetTaskType(taskA)->1027",
+            "SimpleStealthKillCtor(arena0,0,driver,7)",
+            "SetPedState(ped,56)",
+            "state resp=arena1", "state resp=null"},
            {"DieCtor", "BadVirtual"},
-           "w96 damage weaponrange choke/behit/fall", [&](int side) {
+           "w96 damage behit/choke/fall/stealthkill", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&](int32_t weapon) {
                    wr<void*>(F.event, 0x18, F.driver);
-                   wr<void*>(F.driver, 0x538, F.entB);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int32_t>(F.event, 0x24, weapon);
-                   wr<uint8_t>(F.event, 0x2D, 2);
+                   wr<uint8_t>(F.event, 0x0D, 1);
                    wr<int32_t>(F.event, 0x28, 2);
                    wr<uint8_t>(F.event, 0x2C, 1);
                    wr<int32_t>(F.event, 0x30, 3);
-                   wr<float>(F.event, 0x44, 9.0f);
-                   wr<int16_t>(F.event, 0x0E, 0x38D);
+                   wr<int32_t>(F.event, 0x34, 66);
+                   wr<float>(F.event, 0x40, 9.0f);
+                   wr<int16_t>(F.event, 0x0E, 0x38F);
                };
-               // Weapon 0x29, gun ada, anim ada: BeHit + personality.
-               resetState(side);
-               seedOk(0x29);
-               wr<int32_t>(F.event, 0x34, 66);
-               g_pre.useGun = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk(0x10);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Weapon 0x29, gun absen, phys choking: update.
-               resetState(side);
-               seedOk(0x29);
-               wr<int32_t>(F.event, 0x34, 66);
-               wr<void*>(F.intel, 0x20, F.taskB);
-               g_pre.simplestType = 0x1A0;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpState();
-               // Weapon 0x2B, gun+phys absen: choking ctor,
-               // personality 200 mengosongkan resp.
-               resetState(side);
-               seedOk(0x2B);
+               resetState(side); seedOk(29);
+               wr<void*>(F.intel, 0x8, F.taskB);
+               g_pre.simplestType = 0x107;
                wr<int16_t>(F.event, 0x0E, 200);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Weapon biasa, anim dari ComputeDamageAnim: BeHit.
-               resetState(side);
-               seedOk(0x10);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk(17);
+               wr<int16_t>(F.event, 0x0E, 200);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // Jatuh: FallAndGetUp phys.
-               resetState(side);
-               seedOk(0x10);
-               wr<uint8_t>(F.event, 0x2D, 3);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk(0x10);
+               wr<uint8_t>(F.event, 0x2D, 2);
+               wr<uint8_t>(F.ped, 0x8DD, 40);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // In-vehicle weapon range: personality saja.
-               resetState(side);
-               seedOk(0x10);
-               wr<uint32_t>(F.ped, 0x584, 1u << 8);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedOk(0x10);
+               g_pre.activeOther = 1;
+               g_pre.activeType = 0x403;
+               wr<int32_t>(F.taskA, 0x20, 7);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
            {"ProcessDamage(event,ped)",
             "InterestingAdd(interesting,15,ped)",
-            "FallAndGetUpCtor(arena0,44,3,1000)",
             "FallAndGetUpCtor(arena0,44,3,500)",
-            "IsPlayer(ped)->0", "IsPlayer(ped)->1",
+            "FallAndGetUpCtor(arena0,44,3,1000)",
             "GotKnockedOverByCarCtor(other,vehicle)",
             "EventGroupAdd(intel+0xc8,other,0)->other",
             "GotKnockedOverByCarDtor(other)",
+            "GotKnockedOverByCarCtor(other,driver)",
             "phys=arena0"},
            {"BeHitCtor", "BadVirtual"},
            "w96 damage fallbycar 500/1000+group", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.driver);
-                   wr<int32_t>(F.event, 0x24, 0x31);
-                   wr<uint8_t>(F.event, 0x2D, 2);
+                   wr<int32_t>(F.event, 0x24, 49);
+                   wr<uint8_t>(F.event, 0x0D, 1);
                    wr<int32_t>(F.event, 0x30, 3);
                    wr<int32_t>(F.event, 0x34, 44);
                };
-               resetState(side);
-               seedOk();
+               resetState(side); seedOk();
+               wr<uint8_t>(F.driver, 0x5A, 3);
+               wr<uint32_t>(F.driver, 0x584, 1u << 8);
                wr<void*>(F.driver, 0x708, F.vehicle);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedOk();
-               g_pre.isPlayerPed = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpState();
-               // In-vehicle: cabang fall-by-car dilewati.
-               resetState(side);
-               seedOk();
-               wr<uint32_t>(F.ped, 0x584, 1u << 8);
+               resetState(side); seedOk();
+               wr<uint8_t>(F.driver, 0x5A, 3);
+               wr<uint32_t>(F.driver, 0x584, 1u << 8);
                wr<void*>(F.driver, 0x708, F.vehicle);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               wr<void*>(F.ped, 0x540, nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
+               dumpState();
+               resetState(side); seedOk();
+               wr<uint8_t>(F.driver, 0x5A, 2);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
     script(c,
@@ -2669,100 +2779,73 @@ DT_TEST(wave96, w96_ev_damage,
             "StealthKillCtor(arena0,driver)",
             "IsPlayer(driver)->1",
             "KillCriminalCtor(arena0,driver,0)",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
             "KillPedOnFootCtor(arena0,driver,-1,0,0,0,1)",
-            "DriveMissionCtor(arena0,vehicle,driver,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,driver,54,3,40.000000)",
             "arena0fields vtbl=vtblKillMission+16",
             "EvasiveDiveCtor(arena0,null,0,"
             "(0.000000,0.000000,0.000000),1)",
             "arena0fields vtbl=vtblDive+16",
-            "DuckCtor(arena0,0,57599,-1)",
-            "GetTaskDuck(intel,0)->entC",
-            "GetTaskDuck(intel,0)->null",
-            "rand()->1000", "DuckCtor(arena0,0,3000,-1)",
-            "PedSay(ped,48,0,1.000000,0,0,0)",
-            "state resp=null", "state resp=arena0"},
+            "DuckCtor(arena0,0,65535,-1)",
+            "GetTaskDuck(intel,1)->entC",
+            "GetTaskDuck(intel,1)->null",
+            "rand()->1000", "DuckCtor(arena0,0,2045,-1)",
+            "PedSay(ped,178,0,1.000000,0,0,0)",
+            "state resp=null", "state resp=arena0",
+            "state resp=sentinel"},
            {"ProcessDamage", "BadVirtual"},
            "w96 damage personality switch", [&](int side) {
                Fixture& F = g_fix[side];
                auto seedTt = [&](int32_t tt) {
                    wr<void*>(F.event, 0x18, F.driver);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int32_t>(F.event, 0x24, 0x10);
                    wr<int16_t>(F.event, 0x0E, (int16_t)tt);
                };
-               resetState(side);
-               seedTt(0x102);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedTt(0x102);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x403);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedTt(0x404);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // 0x451 inflictor player: resp dikosongkan saja.
-               resetState(side);
-               seedTt(0x451);
+               resetState(side); seedTt(0x451);
                g_pre.isPlayerOther = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x451);
+               resetState(side); seedTt(0x451);
                wr<uint8_t>(F.ped, 0x548, 2);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x451);
+               resetState(side); seedTt(0x451);
                g_pre.meleePed = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x3E8);
+               resetState(side); seedTt(0x3E8);
                wr<uint8_t>(F.ped, 0x548, 2);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // 0x2D9 in-vehicle: drive mission kill.
-               resetState(side);
-               seedTt(0x2D9);
+               resetState(side); seedTt(0x2D9);
                wr<uint32_t>(F.ped, 0x584, 1u << 8);
                wr<void*>(F.ped, 0x708, F.vehicle);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpArena(0);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x201);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
+               dumpArena(0); dumpState();
+               resetState(side); seedTt(0x1AB);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x201);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpArena(0);
-               dumpState();
-               resetState(side);
-               seedTt(0x1AB);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
-               dumpState();
-               resetState(side);
-               seedTt(0x19F);
+               resetState(side); seedTt(0x19F);
                g_pre.duck = 1;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               resetState(side);
-               seedTt(0x19F);
+               resetState(side); seedTt(0x19F);
                g_pre.randSeq[0] = 1000;
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
-               // 0x38F: Say lalu smart flee (bukan wanted-cop).
-               resetState(side);
-               seedTt(0x38F);
-               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB,
-                               nullptr);
+               resetState(side); seedTt(0x38F);
+               f.resp[4][side](F.handler, F.event, F.taskA, F.taskB, nullptr);
                dumpState();
            });
 }

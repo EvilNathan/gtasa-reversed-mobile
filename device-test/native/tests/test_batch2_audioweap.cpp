@@ -1979,19 +1979,32 @@ DT_TEST(batch2, b2_streaming_d0, "_ZN19CAEStreamingChannelD0Ev") {
         return;
     script(c, "streaming d0 sumber+stream", [](int) {
         claimTag("_ZN19CAEStreamingChannelD0Ev", 0x485934);
+        // Batch67: offset lama 0x30/0x38/0x40 salah --
+        // oalSource CAEAudioChannel +0x08, m_pCurrentStream
+        // +0x24048, m_pNextStream +0x24050 (AEStreaming-
+        // Channel.h VALIDATE_OFFSET; 0x40 = m_pReadBuffer).
+        // Batch66 log kedua sisi sama tetapi model "virt"
+        // hilang karena delete stream tak pernah jalan.
         setVtable(-1);
-        seedOALSource();
-        // oalSource/m_pCurrentStream/m_pNextStream: offset
-        // channel sesudah CAEAudioChannel; seed tiga ptr
-        // berurutan di 0x30/0x38/0x40.
-        setP(-1, 0x30, 0);
-        setP(-1, 0x38, 7);
-        setP(-1, 0x40, 8);
+        setVtable(0);                 // oalSource OBJ0
+        setV(0, 0x08, 4, 2);          // refCount
+        setV(0, 0x0C, 4, 77);         // sourceId
+        setV(0, 0x10, 3, 3);          // type streaming
+        setV(0, 0x38, 3, 0x1012);     // curState AL_PLAYING
+        setP(-1, 0x08, 0);            // oalSource
+        setF(-1, 0x20, -6.0f);        // m_fVol
+        setV(-1, 0x26, 1, 0);         // m_channelID
+        setV(-1, 0x28, 3, 44100);     // m_frequency
+        setV(-1, 0x2C, 3, 44100);     // m_originalFrequency
+        setP(-1, 0x24048, 7);         // m_pCurrentStream
+        setP(-1, 0x24050, 8);         // m_pNextStream
+        setV(-1, 0x24058, 3, -3);     // m_trackStatus
         setVtable(7); setVtable(8);
+        g_hashThis = 0x24090;
         presetState().virtPtr = {-1};
         argThis(0);
         g_want = {"RequestFade", "OALBase7Release", "virt",
-                  "CAEAudioChannelD2"};
+                  "CAEAudioChannelD2", "_ZdlPv"};
     });
     script(c, "streaming d0 kosong+mutasi", [](int) {
         claimTag("_ZN19CAEStreamingChannelD0Ev", 0x485934);
@@ -2415,23 +2428,43 @@ DT_TEST(batch2, b2_veh_road_skid,
         g_want = {"mutasi("};
         g_absent = {"RequestNewSound"};
     });
-    script(c, "skidding roda", [](int) {
+    // Batch67: seed lama (NumGears/params+0x90) tak menyentuh
+    // roda sama sekali -- wheelState kendaraan +0xB9C nol
+    // semua, skidValue 0, PlaySkidSound(-1) no-op, dan
+    // ProcessVehicleSkidding/PlaySkidSound memang tidak
+    // memanggil IsSoundBankLoaded (model lama mustahil).
+    // Seed nyata: 4 roda state 2 (WS_SKIDDING), wheelSpeed
+    // +0xA10 = 1,0; rearSkiddingOnly (vehicle+0xBA0/0xBA8
+    // nol != 2) melewati roda depan, dua roda belakang
+    // drive '4' menyumbang 0,375+0,375 (fSpeed 0,5).
+    auto seedSkid = []() {
+        seedVehicleAudio();
+        for (int i = 0; i < 4; ++i) {
+            setV(1, 0xB9C + i * 4, 3, 2);
+            setF(1, 0xA10 + i * 4, 1.0f);
+        }
+    };
+    script(c, "skidding roda", [&](int) {
         claimTag("_ZN21CAEVehicleAudioEntity22ProcessVehicleSkiddingER14cVehicleParams",
                  0x48C730);
-        seedVehicleAudio();
-        setV(0, 0x50, 1, 2);
-        setF(0, 0x90, 1.0f);
-        g_want = {"IsSoundBankLoaded"};
+        seedSkid();
+        g_want = {"AudioLog10", "PlayTwinLoopSound"};
     });
-    script(c, "skidding diam+reentransi", [](int) {
+    script(c, "skidding reentransi twinloop", [&](int) {
         claimTag("_ZN21CAEVehicleAudioEntity22ProcessVehicleSkiddingER14cVehicleParams",
                  0x48C730);
-        seedVehicleAudio();
-        setV(0, 0x50, 1, 0);
-        setF(0, 0x24, 0.0f);
-        setF(0, 0x2C, 0.0f);
-        reenterAt("_ZN21CAEVehicleAudioEntity13PlaySkidSoundEsff");
-        g_want = {"reentransi("};
+        seedSkid();
+        // Reentransi di sink PLT di dalam PlaySkidSound,
+        // bukan nama real-run PlaySkidSound: orig memanggil
+        // callee itu direct-bl (tanpa slot GOT di
+        // libGTASA.so, TERAMATI relokasi batch66), jadi
+        // mutasi/reentransi nama real-run hanya terpicu di
+        // sisi rev lewat realStub -- log tak pernah simetris.
+        // Klaim ulang saat PlayTwinLoopSound: m_SurfaceSoundID
+        // sudah = soundType, jadi PlaySkidSound kedua masuk
+        // cabang UpdateTwinLoopSound.
+        reenterAt("_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft");
+        g_want = {"reentransi(", "UpdateTwinLoopSound"};
     });
 }
 

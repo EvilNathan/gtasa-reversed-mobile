@@ -34,10 +34,12 @@
 
 class CEntryExit;
 
-// CRGBA (Renderer/RGBA.h in the original, size 4). The user-declared
-// ctor makes it non-trivially-copyable, so by-value arguments pass
+// CRGBA (Renderer/RGBA.h in the original, size 4). The user-provided
+// dtor makes it non-trivially-copyable, so by-value arguments pass
 // by invisible reference exactly like the original (TERAMATI:
-// DrawRotatingRadarSprite receives CRGBA as a pointer in x1).
+// DrawRotatingRadarSprite receives CRGBA as a pointer in x1; batch66
+// _av without the dtor rev read the colour from the pointer low32,
+// alpha 28 vs orig 255 -- the other HUD CRGBA copies all carry it).
 class CRGBA {
 public:
     uint8 r = 0; // 0x00
@@ -47,6 +49,7 @@ public:
 
     CRGBA() = default;
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // external
+    ~CRGBA() {} // inlined empty in the original (no symbol)
 };
 VALIDATE_SIZE(CRGBA, 0x4);
 VALIDATE_OFFSET(CRGBA, r, 0x0);

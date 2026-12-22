@@ -24,8 +24,10 @@
 // mangling is the CVector one. The side value shared by
 // IsPointInsideLine / DoesInfiniteLineCrossFiniteLine /
 // IsPointWithinOcclusionArea is
-//   (TestY - BaseY) * DeltaX - (TestX - BaseX) * DeltaY
-// computed with a fused multiply-subtract (fnmsub).
+//   (TestX - BaseX) * DeltaY - (TestY - BaseY) * DeltaX
+// computed with a fused multiply-subtract (fnmsub =
+// Sn*Sm - Sa; batch67 sign correction, see
+// OcclusionFree.cpp IsPointInsideLine).
 //
 // Quirks preserved (TERAMATI, details in OcclusionFree.cpp):
 // - CalcScreenCoors stores the camera-space point into

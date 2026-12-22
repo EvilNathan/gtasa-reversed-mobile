@@ -3709,13 +3709,6 @@ void runCaseDiagAA(dt::Ctx& c, int entryIdx, int side,
     g_probe = -1;
     g_diagSide = -1;
 }
-void runCaseDiagAD(dt::Ctx& c, int entryIdx, int side) {
-    g_diagSide = side;
-    g_probe = 0;
-    runCase(c, entryIdx, 1, 9);
-    g_probe = -1;
-    g_diagSide = -1;
-}
 
 } // namespace
 
@@ -5706,12 +5699,7 @@ DT_TEST(save_wave15, save_w15_y_e167,
     runCase(c, 167, 1, 4);
 }
 
-// Batch66 diagad tanpa klaim: lokalisasi sisi e62 _ad
-// (diagac batch65 crash dua sisi). Label firstFail bila
-// survive.
-DT_TEST(save_wave15, save_w15_diagad_e62_o) {
-    runCaseDiagAD(c, 62, 0);
-}
-DT_TEST(save_wave15, save_w15_diagad_e62_r) {
-    runCaseDiagAD(c, 62, 1);
-}
+// Batch67: diagad e62 batch66 dipensiunkan. Rerun
+// batch66: _ad e62 pass + diagad o/r dua sisi survive
+// identik (retCls sama, vehFlag0=0, miType=0); probe
+// sengaja-fail itu satu-satunya 2 fail grup.

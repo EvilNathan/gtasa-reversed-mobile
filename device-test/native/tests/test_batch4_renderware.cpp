@@ -258,9 +258,13 @@ std::string strTag(const char* s) {
 // (batch65): scan pointer semua offset byte, bukan hanya
 // kelipatan 8; pointer tak-sejajar (struct packed/entry
 // stride ganjil) lolos normalisasi lama -> snapdiff
-// barstate/texworld/plant/clump walau; rentang
-// fabrikasi diperluas 0x200000 seperti hashTag lama
-// (queueEnd di luar array fabrikasi)
+// barstate/texworld/plant/clump walau log arg sama.
+// Batch67: rentang fabrikasi TIDAK diperluas. Array
+// fabrikasi hanya kNumFab*kFabSize=0x10000; rentang
+// 0x200000 menelan g_vt (BSS sesudah g_fab, di-seed ke
+// fab[i][0]) sehingga indeks fabrikasi semu berbeda
+// antar sisi (snapx f0@3:04/02 batch66). Pointer di
+// luar array jatuh ke kode DSO yang sama kedua sisi.
 // log arg sama. Deteksi dari salinan asli, kode tag
 // ditulis ke buffer hash. snapx menamai byte pertama
 // beda sesudah kurung snap bila masih divergen.
@@ -277,7 +281,8 @@ std::vector<unsigned char> normBuf(const unsigned char* p,
         const unsigned char* q =
             reinterpret_cast<const unsigned char*>(w);
         const unsigned char* fabBase = g_fab[g_side][0];
-        if (q >= fabBase && q < fabBase + 0x200000) {
+        if (q >= fabBase &&
+            q < fabBase + kNumFab * kFabSize) {
             size_t rel = (size_t)(q - fabBase);
             code = 0xFAB0000000000000ull |
                    (uint64_t)(rel / kFabSize) << 20 |
@@ -381,7 +386,7 @@ enum Sink {
     kRTSelect, kRTClear, kMemset, kInitShaderCache,
     kThreadMake, kThreadUnmake, kThreadSetValue,
     kThreadSleep, kSemaphorePost, kSetSafeIdx, kSetSafeVtx,
-    kOpNew, kThreadLaunch, kSemaphoreCreate, kMutexCreate,
+    kOpNew, kOpDelete, kThreadLaunch, kSemaphoreCreate, kMutexCreate,
     kIsLowSpec, kMalloc, kCalcUnique, kStalacTite,
     kStalacMite, kRwError, kRwErrorSet, kRadixSort,
     kEngineRealloc, kGetPNGFilename, kRtPNGRead,
@@ -410,7 +415,7 @@ const char* kSinkName[kNumSinks] = {
     "RTSelect", "RTClear", "memset", "InitShaderCache",
     "OS_ThreadMakeCurrent", "OS_ThreadUnmakeCurrent",
     "OS_ThreadSetValue", "OS_ThreadSleep", "OS_SemaphorePost",
-    "RQIndexSetSafe", "RQVertexSetSafe", "opNew",
+    "RQIndexSetSafe", "RQVertexSetSafe", "opNew", "opDelete",
     "OS_ThreadLaunch", "OS_SemaphoreCreate", "OS_MutexCreate",
     "IsLowSpecDevice", "malloc", "PipelineCalcUnique",
     "StalacTiteAlloc", "StalacMiteAlloc", "_rwerror",
@@ -823,6 +828,17 @@ template <int S> void rec_Free(void* p) {
     logSink(S, "p=" + ptrTag(p));
     maybeMutate(S);
 }
+void rec_OpDelete(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_ || isHeapPtr(p)) {
+        if (isHeapPtr(p)) realOpDelete(p);
+        return;
+    }
+    ++g_count[kOpDelete];
+    logSink(kOpDelete, "p=" + ptrTag(p));
+    maybeMutate(kOpDelete);
+}
 template <int S> int rec_GuardAcquire(void* p) {
     bool active_ = recActive();
     RecGuard guard_;
@@ -1160,11 +1176,18 @@ void* rec_EngineRealloc(void* p, size_t n) {
     maybeMutate(kEngineRealloc);
     return ret;
 }
-void rec_GetPNGFilename(char* buf, const char* name) {
+// Member TextureDatabase: arg pertama this, bukan buf.
+// Recorder lama menulis "tex.png" ke objek db dan
+// melog buffer stack sebagai name (garbage/empty).
+void rec_GetPNGFilename(void* self, char* buf,
+                        const char* name) {
     bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kGetPNGFilename];
     if (buf) std::strcpy(buf, "tex.png");
-    logSink(kGetPNGFilename, "buf=" + ptrTag(buf) +
+    std::string bt = ptrTag(buf);
+    if (bt == "asing") bt = "stack";
+    logSink(kGetPNGFilename, "this=" + ptrTag(self) +
+                                 ",buf=" + bt +
                                  ",name=" + strTag(name));
     maybeMutate(kGetPNGFilename);
 }
@@ -1426,6 +1449,46 @@ uintptr_t dsoExtent(uintptr_t base) {
     }
     return ext;
 }
+// Batch67: guard teardown/setup per item. Crash agregat
+// batch66 (texdb/misc/matfx/emu) tidak tertangkap guard
+// script, jadi fault save/restore global atau GOT harus
+// tidak membunuh case: item lain tetap direstore dan
+// fault dicatat ke stderr (bukan log A/B, agar tidak
+// mengasimetriskan log; case tetap fail lewat hasil
+// script/snap yang tidak utuh bila restore gagal).
+template <typename Fn>
+bool guardedVoid(const char* what, Fn&& fn) {
+    if (g_faultDepth > 0) { fn(); return true; }
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    if (sigaction(SIGSEGV, &sa, &oldSegv) != 0 ||
+        sigaction(SIGBUS, &sa, &oldBus) != 0) {
+        fn();
+        return true;
+    }
+    if (sigsetjmp(g_faultJmp[0], 1) != 0) {
+        g_faultDepth = 0;
+        g_faultArmed = 0;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        std::fprintf(stderr,
+                     "b67crumb teardown fault %s sig=%d\n",
+                     what, (int)g_faultSig);
+        std::fflush(stderr);
+        return false;
+    }
+    g_faultDepth = 1;
+    g_faultArmed = 1;
+    fn();
+    g_faultArmed = 0;
+    g_faultDepth = 0;
+    sigaction(SIGSEGV, &oldSegv, nullptr);
+    sigaction(SIGBUS, &oldBus, nullptr);
+    return true;
+}
 struct GotPatch {
     void** slot = nullptr;
     void* old = nullptr;
@@ -1447,7 +1510,9 @@ struct GotPatch {
         return true;
     }
     void restore() {
-        if (ok && slot) *slot = old;
+        guardedVoid("got-restore", [&] {
+            if (ok && slot) *slot = old;
+        });
         ok = false;
     }
 };
@@ -1478,8 +1543,11 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                bytes[side][i].assign(
-                    glob(side, i), glob(side, i) + g_gdesc[i].size);
+                guardedVoid("glob-save", [&] {
+                    bytes[side][i].assign(
+                        glob(side, i),
+                        glob(side, i) + g_gdesc[i].size);
+                });
             }
         active = true;
     }
@@ -1488,8 +1556,13 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                std::memcpy(glob(side, i), bytes[side][i].data(),
-                            g_gdesc[i].size);
+                if (bytes[side][i].size() != g_gdesc[i].size)
+                    continue;
+                guardedVoid("glob-restore", [&] {
+                    std::memcpy(glob(side, i),
+                                bytes[side][i].data(),
+                                g_gdesc[i].size);
+                });
             }
         active = false;
     }
@@ -1660,6 +1733,27 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
         }
         if (found[0] < 1 || found[1] < 1) ok = false;
     }
+    // Batch67: operator delete oportunistik. Dtor claim
+    // (mis. TextureDatabaseRuntime D0) memanggil _ZdlPv
+    // pada objek fabrikasi; tanpa recorder itu free nyata
+    // pada BSS fabrikasi = korupsi heap/crash agregat.
+    // Patch bila slot ada di sisi mana pun, tanpa syarat
+    // found (case yang tidak delete tidak gagal setup).
+    // Delete heap nyata tetap tanpa log (rec_OpDelete).
+    for (int side = 0; side < 2; ++side) {
+        for (const char* n : {"_ZdlPv", "rev__ZdlPv"}) {
+            for (void** slot : findGotSlots(
+                     g_claimFn[side][0], n)) {
+                bool dup = false;
+                for (auto& patch : s.patches)
+                    if (patch.slot == slot) dup = true;
+                if (dup) continue;
+                s.patches.emplace_back();
+                s.patches.back().apply(
+                    slot, (void*)&rec_OpDelete);
+            }
+        }
+    }
     c.check(ok, stage(6));
     return ok;
 }
@@ -1754,7 +1848,6 @@ void runGuarded(const char* what, Fn&& fn) {
         sigaction(SIGSEGV, &oldSegv, nullptr);
         sigaction(SIGBUS, &oldBus, nullptr);
         out(std::string("FAULT script=") + what +
-            " side=" + num(g_side) +
             " sig=" + num((int)g_faultSig) +
             " addr=" + ptrTag(g_faultAddr));
         return;
@@ -1787,6 +1880,11 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
         g_inClaim = false;
         g_inRecorder = false;
+        // Batch67: depth/armed bocor dari sisi/case
+        // sebelumnya membuat guard claim tidak terpasang
+        // (depth>=4) atau handler menembak tanpa guard.
+        g_faultDepth = 0;
+        g_faultArmed = 0;
         g_mutSink = -1;
         g_mutAt = 1;
         g_mutMode = 0;
@@ -2388,7 +2486,7 @@ void runGraphics(dt::Ctx& c) {
            {"call Initialize low0", "call Graphics kill",
             "call Graphics flushfinish", "call Graphics paused"},
            {"asing"}, "b4rw graphics dasar", [&](int side) {
-               unsigned r;
+               unsigned r = 0;
                seed(side);
                g_pre.retTag[kOpNew][0] = 5;
                g_pre.retTag[kMalloc][0] = 6;
@@ -2445,7 +2543,13 @@ void runGraphics(dt::Ctx& c) {
                    snap());
                seed(side);
                putGlobVal<int>(side, 5, 0, 1);
-               setMutate(kThreadSleep, 1, 1, [&](int) {
+               // g_count kumulatif per sisi: Sleep kosong
+               // sudah memakai count 1, jadi mutate paused
+               // harus di count berikutnya, bukan 1 lagi
+               // (batch66: tidak pernah terpicu -> timeout).
+               setMutate(kThreadSleep,
+                         g_count[kThreadSleep] + 1, 1,
+                         [&](int) {
                    putGlobVal<int>(side, 5, 0, 0);
                    putGlobVal<uint8_t>(side, 4, 0, 1);
                });

@@ -886,9 +886,20 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     if (logs[0] != logs[1]) {
         size_t i = 0;
         while (i < logs[0].size() && i < logs[1].size() && logs[0][i] == logs[1][i]) ++i;
-        std::string msg = std::string(what) + " log beda @" + num((long long)i) +
-            " orig=" + (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" + (i < logs[1].size() ? logs[1][i] : "<habis>");
+        // batch67: baris state utuh terpotong di
+        // firstFail 511 byte (batch66 setup_mirror
+        // log beda @3, sisi rev tak terlihat sama
+        // sekali). Tampilkan jendela konteks di
+        // karakter pertama yang beda dalam baris.
+        std::string a = i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string b = i < logs[1].size() ? logs[1][i] : "<habis>";
+        size_t j = 0;
+        while (j < a.size() && j < b.size() && a[j] == b[j]) ++j;
+        size_t from = j > 60 ? j - 60 : 0;
+        std::string msg = std::string(what) + " log beda @" +
+            num((long long)i) + "+" + num((long long)j) +
+            " orig=..." + a.substr(from, 170) +
+            " rev=..." + b.substr(from, 170);
         c.check(false, msg.c_str());
         return;
     }
@@ -948,6 +959,13 @@ std::string stateLine(int side) {
         ",camMat=" + matStr(F.cam + kCameraMatrix) +
         ",matInv=" + matStr(F.cam + kMatInverse) +
         ",matMirror=" + matStr(F.cam + kMatMirror) +
+        // batch67: kandidat beda state setup_mirror
+        // batch66 (sink sama, state beda, restore
+        // lulus): m_matMirrorInverse +0xAB0 dan
+        // m_bMirrorActive +0x968 kini eksplisit,
+        // bukan hanya di camHash.
+        ",matMirInv=" + matStr(F.cam + 0xAB0) +
+        ",mirAct=" + num(rd<uint8_t>(F.cam, 0x968)) +
         ",store=" + matStr(F.store) +
         ",queue=" + queueStr(F.queue) +
         ",timerMs=" + num(F.timerMs) +

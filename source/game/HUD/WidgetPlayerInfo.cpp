@@ -67,8 +67,9 @@ void TextureDatabaseRegister(void* db)
     asm("_ZN22TextureDatabaseRuntime8RegisterEPS_");
 void RenderOneXLUSprite(float x, float y, float z, float w,
                         float h, uint8 r, uint8 g, uint8 b,
-                        int16 alpha, float rhw, uint8 u1,
-                        uint8 u2, uint8 u3, float u, float v)
+                        int16 intensity, float rhw, uint8 alpha,
+                        uint8 flipU, uint8 flipV, float u1,
+                        float u2)
     asm("_ZN7CSprite18RenderOneXLUSpriteEfffffhhhsfhhhff");
 
 // Globals (addresses TERAMATI from GOT relocations).
@@ -331,9 +332,12 @@ void CWidgetPlayerInfo::DrawWeaponIcon(CPed* ped_, CRect rect,
     ext::RwRenderStateSet(1, At<void*>(texture, 0)); // raster
     float halfW = std::fabs(rect.right - rect.left) * 0.5f;
     float halfH = std::fabs(rect.top - rect.bottom) * 0.5f;
+    // intensity 255, alpha in the byte after rhw (TERAMATI
+    // disasm 0x37DD64: w3=255, w4=fcvtzs alpha; batch66
+    // _av DrawHelpIcon logged orig 255 vs rev alpha).
     ext::RenderOneXLUSprite(rect.left + halfW, rect.bottom + halfH,
                             10.0f, halfW, halfH, 255, 255, 255,
-                            (int16)(int32)alpha, 1.0f, 0, 0, 0,
+                            255, 1.0f, (uint8)(int32)alpha, 0, 0,
                             0.0f, 0.0f);
     ext::RwRenderStateSet(8, nullptr);
 }

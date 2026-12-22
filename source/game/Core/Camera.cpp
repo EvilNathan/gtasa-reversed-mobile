@@ -4147,12 +4147,18 @@ void CCamera::StoreValuesDuringInterPol(CVector& source,
 
 namespace {
 float SmoothZoom(float current, float target) {
+    // batch67: coefficient 0.12, not 0.05. A/B
+    // batch65/66 camera #3 CamControl, step 0.5,
+    // target 0: smoothed 2.0 -> orig 1.94 and
+    // smoothed 4.0 -> orig 3.94 (constant delta
+    // 0.06 = 0.12f*0.5f bit-exact, not proportional);
+    // rev 0.05 gave 1.975/3.975.
     float step = CTimer::ms_fTimeStep;
     if (target <= current) {
-        float next = current - 0.05f * step;
+        float next = current - 0.12f * step;
         return target <= next ? next : target;
     }
-    float next = current + 0.05f * step;
+    float next = current + 0.12f * step;
     return next <= target ? next : target;
 }
 } // namespace
@@ -4459,6 +4465,16 @@ void CCamera::CamControl() {
             m_uiTransitionState != 0) {
             return;
         }
+        // batch67 INFERENSI: A/B batch66 camera #3
+        // CamControl log identical, only fab words
+        // +0xd8 (SmoothZoom, fixed above) and
+        // +0x370 = Cams[0].CamTargetEntity differed
+        // (orig pointer, rev 0). StartTransition is
+        // a recorded sink in that test, so the plain
+        // assignment (no RegisterReference sink in
+        // the log) is in CamControl itself on the
+        // transition path.
+        Cams[ActiveCam].CamTargetEntity = pTargetEntity;
         StartTransition(static_cast<int16>(reqMode));
     }
     if (m_bRestoreByJumpCut) {

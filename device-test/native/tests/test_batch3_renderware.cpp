@@ -869,6 +869,17 @@ template <int S> void rec_Free(void* p) {
     logSink(S, "p=" + ptrTag(p));
     maybeMutate(S);
 }
+void rec_OpDelete(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_ || isHeapPtr(p)) {
+        if (isHeapPtr(p)) realOpDelete(p);
+        return;
+    }
+    ++g_count[kOpDelete];
+    logSink(kOpDelete, "p=" + ptrTag(p));
+    maybeMutate(kOpDelete);
+}
 template <int S> int rec_GuardAcquire(void* p) {
     bool active_ = recActive();
     RecGuard guard_;
@@ -2001,8 +2012,11 @@ template <int S> void rec_GlGen(int n, uint32_t* ids) {
     logSink(S, "n=" + num(n) + ",ids=" + ptrTag(ids));
     maybeMutate(S);
 }
-void rec_StreamWrite(void* s, const void* buf, uint32_t n) {
-    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
+// RwStreamWrite mengembalikan RwStream*; recorder void
+// membuat claim membaca x0 sisa log (ret sampah asimetris
+// NativeWrite batch66). Sama untuk WriteInt32.
+void* rec_StreamWrite(void* s, const void* buf, uint32_t n) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return s;
     ++g_count[kStreamWrite];
     std::string h = (buf && n)
         ? hashTag(reinterpret_cast<const unsigned char*>(buf),
@@ -2012,14 +2026,84 @@ void rec_StreamWrite(void* s, const void* buf, uint32_t n) {
                               ",buf=" + ptrTag(buf) +
                               ",n=" + num(n) + ",h=" + h);
     maybeMutate(kStreamWrite);
+    return s;
 }
-void rec_StreamWriteInt32(void* s, const int* v, uint32_t n) {
-    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
+void* rec_StreamWriteInt32(void* s, const int* v, uint32_t n) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return s;
     ++g_count[kStreamWriteInt32];
     logSink(kStreamWriteInt32,
             "s=" + ptrTag(s) + ",v=" + num(v ? *v : -999) +
                 ",n=" + num(n));
     maybeMutate(kStreamWriteInt32);
+    return s;
+}
+// _rwStreamWriteVersionedChunkHeader mengembalikan int
+// yang diperiksa claim; recVIIII void = ret sampah.
+int rec_StreamWriteHdr(void* s, int type, int size,
+                       uint32_t version, uint32_t build) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return 0;
+    ++g_count[kStreamWriteHdr];
+    int ret = retInt(kStreamWriteHdr);
+    logSink(kStreamWriteHdr,
+            "s=" + ptrTag(s) + ",type=" + num(type) +
+                ",size=" + num(size) +
+                ",ver=" + num((long long)version) +
+                ",build=" + num((long long)build) +
+                ",ret=" + num(ret));
+    maybeMutate(kStreamWriteHdr);
+    return ret;
+}
+// Pointer heap asli (png/pipeline) tidak boleh dilog
+// low32/asing: alamat heap beda antar sisi bukan
+// perilaku claim.
+std::string heapTag(const void* p) {
+    std::string s = ptrTag(p);
+    return s == "asing" ? std::string("heap") : s;
+}
+void rec_PngSetIHDR(void* png, void* info, uint32_t w,
+                    uint32_t h, int depth, int color,
+                    int interlace, int compression,
+                    int filter) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
+    ++g_count[kPngSetIHDR];
+    logSink(kPngSetIHDR,
+            "png=" + heapTag(png) + ",info=" + heapTag(info) +
+                ",w=" + num((long long)w) +
+                ",h=" + num((long long)h) +
+                ",depth=" + num(depth) +
+                ",color=" + num(color) +
+                ",inter=" + num(interlace) +
+                ",comp=" + num(compression) +
+                ",filter=" + num(filter));
+    maybeMutate(kPngSetIHDR);
+}
+void* rec_RxAddFragment(void* pipe, uint32_t* idx,
+                        void* nodeDef, ...) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return nullptr;
+    ++g_count[kRxAddFragment];
+    void* ret = retPtr(kRxAddFragment);
+    logSink(kRxAddFragment,
+            "p=" + heapTag(pipe) + ",idx=" + ptrTag(idx) +
+                ",node=" + ptrTag(nodeDef) +
+                ",ret=" + ptrTag(ret));
+    maybeMutate(kRxAddFragment);
+    return ret;
+}
+// Batch67 diag ba: log 16 float matriks paralel penuh.
+// Batch66 hanya snapx g7@35 (elemen 8 orig -0.125, rev
+// 0); tanpa isi penuh belum terbukti orig menulis
+// [8]/[9], [12]/[13], atau keduanya, jadi source
+// BaIntoGl belum diubah.
+void rec_MultMatrix(const float* m) {
+    bool active_ = recActive(); RecGuard guard_; if (!active_) return;
+    ++g_count[kMultMatrix];
+    std::string v = "p=" + ptrTag(m) + ",m=";
+    for (int i = 0; i < 16; ++i) {
+        if (i) v += "/";
+        v += m ? fhex(m[i]) : std::string("-");
+    }
+    logSink(kMultMatrix, v);
+    maybeMutate(kMultMatrix);
 }
 // Callback fabrikasi generik: log argumen, preset return.
 long rec_Cb(void* a, void* b, long c, long d) {
@@ -2137,6 +2221,46 @@ uintptr_t dsoExtent(uintptr_t base) {
     }
     return ext;
 }
+// Batch67: guard teardown/setup per item. Crash agregat
+// batch66 (texdb/misc/matfx/emu) tidak tertangkap guard
+// script, jadi fault save/restore global atau GOT harus
+// tidak membunuh case: item lain tetap direstore dan
+// fault dicatat ke stderr (bukan log A/B, agar tidak
+// mengasimetriskan log; case tetap fail lewat hasil
+// script/snap yang tidak utuh bila restore gagal).
+template <typename Fn>
+bool guardedVoid(const char* what, Fn&& fn) {
+    if (g_faultDepth > 0) { fn(); return true; }
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    if (sigaction(SIGSEGV, &sa, &oldSegv) != 0 ||
+        sigaction(SIGBUS, &sa, &oldBus) != 0) {
+        fn();
+        return true;
+    }
+    if (sigsetjmp(g_faultJmp[0], 1) != 0) {
+        g_faultDepth = 0;
+        g_faultArmed = 0;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        std::fprintf(stderr,
+                     "b67crumb teardown fault %s sig=%d\n",
+                     what, (int)g_faultSig);
+        std::fflush(stderr);
+        return false;
+    }
+    g_faultDepth = 1;
+    g_faultArmed = 1;
+    fn();
+    g_faultArmed = 0;
+    g_faultDepth = 0;
+    sigaction(SIGSEGV, &oldSegv, nullptr);
+    sigaction(SIGBUS, &oldBus, nullptr);
+    return true;
+}
 struct GotPatch {
     void** slot = nullptr;
     void* old = nullptr;
@@ -2158,7 +2282,9 @@ struct GotPatch {
         return true;
     }
     void restore() {
-        if (ok && slot) *slot = old;
+        guardedVoid("got-restore", [&] {
+            if (ok && slot) *slot = old;
+        });
         ok = false;
     }
 };
@@ -2192,8 +2318,11 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                bytes[side][i].assign(
-                    glob(side, i), glob(side, i) + g_gdesc[i].size);
+                guardedVoid("glob-save", [&] {
+                    bytes[side][i].assign(
+                        glob(side, i),
+                        glob(side, i) + g_gdesc[i].size);
+                });
             }
         active = true;
     }
@@ -2202,8 +2331,13 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                std::memcpy(glob(side, i), bytes[side][i].data(),
-                            g_gdesc[i].size);
+                if (bytes[side][i].size() != g_gdesc[i].size)
+                    continue;
+                guardedVoid("glob-restore", [&] {
+                    std::memcpy(glob(side, i),
+                                bytes[side][i].data(),
+                                g_gdesc[i].size);
+                });
             }
         active = false;
     }
@@ -2425,6 +2559,27 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
             }
         }
     }
+    // Batch67: operator delete oportunistik. Dtor claim
+    // (mis. TextureDatabaseRuntime D0) memanggil _ZdlPv
+    // pada objek fabrikasi; tanpa recorder itu free nyata
+    // pada BSS fabrikasi = korupsi heap/crash agregat.
+    // Patch bila slot ada di sisi mana pun, tanpa syarat
+    // found (case yang tidak delete tidak gagal setup).
+    // Delete heap nyata tetap tanpa log (rec_OpDelete).
+    for (int side = 0; side < 2; ++side) {
+        for (const char* n : {"_ZdlPv", "rev__ZdlPv"}) {
+            for (void** slot : findGotSlots(
+                     g_claimFn[side][0], n)) {
+                bool dup = false;
+                for (auto& patch : s.patches)
+                    if (patch.slot == slot) dup = true;
+                if (dup) continue;
+                s.patches.emplace_back();
+                s.patches.back().apply(
+                    slot, (void*)&rec_OpDelete);
+            }
+        }
+    }
     c.check(ok, stage(6));
     return ok;
 }
@@ -2522,7 +2677,6 @@ void runGuarded(const char* what, Fn&& fn) {
         sigaction(SIGSEGV, &oldSegv, nullptr);
         sigaction(SIGBUS, &oldBus, nullptr);
         out(std::string("FAULT script=") + what +
-            " side=" + num(g_side) +
             " sig=" + num((int)g_faultSig) +
             " addr=" + ptrTag(g_faultAddr));
         return;
@@ -2555,6 +2709,11 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
         g_inClaim = false;
         g_inRecorder = false;
+        // Batch67: depth/armed bocor dari sisi/case
+        // sebelumnya membuat guard claim tidak terpasang
+        // (depth>=4) atau handler menembak tanpa guard.
+        g_faultDepth = 0;
+        g_faultArmed = 0;
         g_mutSink = -1;
         g_mutAt = 1;
         g_mutMode = 0;
@@ -2751,7 +2910,7 @@ void runBa(dt::Ctx& c) {
         {"_Z13RwFrameGetLTMP7RwFrame", (void*)&recPP<kFrameLTM>, 0x26FE10},
         {"_Z13emu_glFrustumdddddd", (void*)&recVDDD<kFrustum>, 0x24DFEC},
         {"_Z16emu_glMatrixModej", (void*)&recVU<kMatrixMode>, 0x24D8DC},
-        {"_Z17emu_glMultMatrixfPKf", (void*)&recVP<kMultMatrix>, 0x24DAF8},
+        {"_Z17emu_glMultMatrixfPKf", (void*)&rec_MultMatrix, 0x24DAF8},
         {"_Z18emu_glLoadIdentityv", (void*)&recV0<kLoadIdentity>, 0x24DA30},
         {"_ZN14RQRenderTarget6SelectEPS_b", (void*)&rec_RTSelect, 0x266024},
         {"_ZN14RQRenderTarget8ViewportEiijj", (void*)&recVIIII<kRTViewport>, 0x269728},
@@ -2884,7 +3043,7 @@ void runNative(dt::Ctx& c) {
         {"_Z13RwStreamWriteP8RwStreamPKvj", (void*)&rec_StreamWrite, 0x280A84},
         {"_Z17CreateTextureData12RwPlatformIDP8RwRaster", (void*)&rec_CreateTexData, 0x2466D8},
         {"_Z34_rwStreamWriteVersionedChunkHeaderP8RwStreamiijj",
-         (void*)&recVIIII<kStreamWriteHdr>, 0x27C9AC},
+         (void*)&rec_StreamWriteHdr, 0x27C9AC},
         {"free", (void*)&rec_Free<kFree>, 0},
         {"_Z12RwStreamReadP8RwStreamPvj", (void*)&rec_StreamRead, 0x28091C},
         {"_Z15RwRasterDestroyP8RwRaster", (void*)&recIP<kRasterDestroy2>, 0x272B24},
@@ -3488,14 +3647,14 @@ void runBuildRq(dt::Ctx& c) {
          "rev__ZN10ES2Texture13boundTexturesE", false, 0, 0},
         {"_ZN15ES2RenderTarget10backBufferE", 0x85248C, 4,
          "rev__ZN15ES2RenderTarget10backBufferE", false, 0, 0}};
-    // Batch66: sink snprintf dilepas di case ini saja;
-    // format konstan APPEND_LINE di-inline compiler rev
-    // (orig PLT) sehingga log asimetris (buildrq @1
-    // batch65). Isi pixelSrc/vertexSrc tetap dibandingkan
-    // lewat snap global + snapx.
+    // Batch66/67: sink snprintf+strcat dilepas di case
+    // ini saja; keduanya di-inline compiler rev (orig
+    // PLT) sehingga log/snap asimetris (buildrq batch65/
+    // 66: snap pada Strcat pertama vs call selesai).
+    // Isi pixelSrc/vertexSrc tetap dibandingkan lewat
+    // snap global + snapx sesudah call.
     static const SDesc sd[] = {
         {"_Z13OS_SystemChipv", (void*)&recI0<kSystemChip>, 0x32154C},
-        {"strcat", (void*)&rec_Strcat, 0},
         {"_Z22GetMobileEffectSettingv", (void*)&recI0<kMobileEffect>, 0x70AD80},
         {"_Z18ATCConvertFromDXT1iiPv", (void*)&recVIIII<kATC1>, 0x25FD80},
         {"_Z18ATCConvertFromDXT3iiPv", (void*)&recVIIII<kATC3>, 0x260168},
@@ -3524,6 +3683,11 @@ void runBuildRq(dt::Ctx& c) {
     if (!setup(c, s, saved, claims, NARR(claims), gd, NARR(gd), sd,
                NARR(sd), nullptr, 0, "b3rw buildrq setup")) return;
     auto seed = [](int side) {
+        // Builder append tanpa reset; mulai dari buffer
+        // kosong seperti sesudah ShaderCreator::Reset(),
+        // bukan append sesudah pola seedAll.
+        zeroGlob(side, 0);
+        zeroGlob(side, 1);
         zeroGlob(side, 2);
         putGlobVal<uint8_t>(side, 2, 3, 1);
         putGlobVal<uint8_t>(side, 2, 4, 1);
@@ -3880,7 +4044,7 @@ void runImage(dt::Ctx& c) {
         {"png_create_read_struct_2", (void*)&rec_PngCreate<kPngCreateRead>, 0x294424},
         {"png_destroy_write_struct", (void*)&recVP<kPngDestroyWrite>, 0x2A66B4},
         {"png_destroy_read_struct", (void*)&recVP<kPngDestroyRead>, 0x2954EC},
-        {"png_set_IHDR", (void*)&recVIIII<kPngSetIHDR>, 0x2A3600},
+        {"png_set_IHDR", (void*)&rec_PngSetIHDR, 0x2A3600},
         {"png_set_PLTE", (void*)&recVPI<kPngSetPLTE>, 0x2A3CC4},
         {"png_set_longjmp_fn", (void*)&rec_PngSetLongjmp, 0x291238},
         {"png_set_packing", (void*)&recVP<kPngSetPacking>, 0x2A4E94},
@@ -4114,6 +4278,10 @@ void runWorld(dt::Ctx& c) {
         putFab(side, 14, 0x90, 27);
         putFab(side, 14, 0x98, 26);
         zeroFab(side, 26, 0x100);
+        // RwResEntry::link.next 0x00 harus null; zeroFab
+        // menulis g_vt sehingga AtomicNode menulis lewat
+        // link.prev=null (fault, ret sampah 55/15 batch66).
+        putPtr(side, 26, 0, nullptr);
         putVal<uint16_t>(side, 26, 0x30, 7);
         putVal<uint16_t>(side, 26, 0x32, 1);
         // mesh instance di resEntry+0x34: material F15
@@ -4133,7 +4301,7 @@ void runWorld(dt::Ctx& c) {
                "call WorldNode", "call WorldInstance", "call Instance",
                "call RenderCB"},
            {"asing"}, "b3rw world dasar", [&](int side) {
-        int r;
+        int r = 0;
         seed(side);
         invokeClaim(0, [&](void* fn){
             reinterpret_cast<void (*)(void*)>(fn)(fab(side,1));
@@ -4261,7 +4429,7 @@ void runCustom(dt::Ctx& c) {
         {"_Z18RxLockedPipeUnlockP10RxPipeline", (void*)&recPP<kRxPipelineUnlock>, 0x27871C},
         {"_Z18_rxPipelineDestroyP10RxPipeline", (void*)&recVP<kRxPipelineDestroy>, 0x277EAC},
         {"_Z23RxLockedPipeAddFragmentP10RxPipelinePjP16RxNodeDefinitionz",
-         (void*)&recPU<kRxAddFragment>, 0x279510},
+         (void*)&rec_RxAddFragment, 0x279510},
         {"_Z24RxPipelineFindNodeByNameP10RxPipelinePKcP14RxPipelineNodePi",
          (void*)&recPP<kRxFindNode>, 0x279410},
         {"_Z33RxOpenGLAllInOneSetRenderCallBackP14RxPipelineNodePFvP10RwResEntryPvhjE",

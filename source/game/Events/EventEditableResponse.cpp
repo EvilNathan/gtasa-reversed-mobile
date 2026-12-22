@@ -240,7 +240,8 @@ bool CEventEditableResponse::ComputeResponseTaskOfType(
     int16 decidedFacialTaskType;
     DecisionMakerTypes_MakeDecisionPed(
         DecisionMakerTypes(), *ped, eventType, sourceType,
-        PedInVehicle(ped), -1, -1, -1, -1, false, decidedTaskType,
+        PedInVehicle(ped), -1, -1, -1, taskType, false,
+        decidedTaskType,
         decidedFacialTaskType);
     return decidedTaskType == taskType;
 }

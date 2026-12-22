@@ -271,9 +271,32 @@
 // Total case 377 + 3 = 380. Klaim _ad = domain terbatas
 // (proposals/batch66/platform.md); verified hanya rerun
 // A/B integrator.
+// Batch67 platform15 (HEAD a91f7cb; batch66 rerun 320 pass /
+// 60 crash / 0 fail, 380 case): ketiga _ad pass, 7 simbol
+// belum pernah pass (IsEntityTouching3D,
+// RequestObjectsInFrustum, 3x GameLogic, TryToGenerateCopPed,
+// GivePlayerRemoteControlledCar). Pensiun veto: 12 case crash
+// lama 3 simbol _ad-pass dihapus (Shopping/RoadBlocks Init
+// base+_v, TransitionFinished base/_v/_x/_y/_z/_aa/_ab/_ac),
+// _ad dipertahankan. Akar baru TERAMATI dari adapter:
+// Globals::restore() memulihkan blok orig (Players/Pads/
+// TheCamera/TheText/AudioEngine) sesudah sisi orig, lalu
+// install() sisi rev hanya men-seed salinan rev -- padahal
+// callee rev yang tak terdefinisi di libdtrev terikat ke
+// fungsi orig dan membaca global orig yang sudah dipulihkan
+// ke state hidup (Players/TheCamera live, bukan fixture).
+// seedMode7/8 juga hanya men-seed statik orig di side 0.
+// Mode-10 `_ae` baru 7 case (seedMode10): re-seed state orig
+// di KEDUA sisi (blok Globals + statik orig via base dladdr,
+// bukan anchor TheCamera), pool kosong 17, modelInfoPtrs
+// 0..1023, lane per simbol (Give modelId 400, TryCop info
+// LOADED). Total case 380 - 12 + 7 = 375. Klaim _ae =
+// domain terbatas (proposals/batch67/platform.md); verified
+// hanya rerun A/B perangkat integrator.
 #include "../framework.h"
 
 #include <cstdlib>
+#include <dlfcn.h>
 #include <initializer_list>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -378,7 +401,9 @@ bool g_variant = false;
 // saja; mode 0-6 tidak berubah selain fix OOB playerScratch
 // di bawah). Batch65: mode 8 _ac (seedMode8, never-pass
 // saja; mode 0-7 tidak berubah). Batch66: mode 9 _ad
-// (seedMode9, 3 simbol; mode 0-8 tidak berubah).
+// (seedMode9, 3 simbol; mode 0-8 tidak berubah). Batch67:
+// mode 10 _ae (seedMode10, 7 never-pass; mode 0-9 tidak
+// berubah selain pensiun 12 case lama _ad-pass).
 int g_mode = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -1656,6 +1681,72 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             std::memcpy(savedOrig9[i],
                         origBase7 + kMode9OrigBlocks[i].addr,
                         kMode9OrigBlocks[i].n);
+        }
+    }
+    // Batch67 mode-10 orig base via dladdr on the entry
+    // function itself (pola save batch26): seedMode10 seeds
+    // orig statics at base+addr on BOTH sides, so the rev
+    // side's orig callees do not read live orig state after
+    // Globals::restore() put the orig blocks back. Saved
+    // here, restored after the entry.
+    unsigned char* origBase10 = nullptr;
+    unsigned char* savedOrig10[sizeof kMode8OrigBlocks /
+                               sizeof kMode8OrigBlocks[0]] = {};
+    static const OrigStat kMode10OrigStats[] = {
+        {0xBC3BA0, 8}, {0xBC3BA8, 8}, {0xBC3BB0, 8},
+        {0xBC3BB8, 8}, {0xBC3BC0, 8}, {0xBC3BC8, 8},
+        {0xBC3BD0, 8}, {0xBC3BD8, 8}, {0xBC3BE0, 8},
+        {0xBC3BE8, 8}, {0xBC3BF0, 8}, {0xBC3BF8, 8},
+        {0xBC3C00, 8}, {0xBC3C08, 8}, {0xBC3C10, 8},
+        {0xBC3C18, 8}, {0xBC3C20, 8}, {0xBA88A8, 8},
+        {0xBA962C, 4}, {0x990AF8, 8}, {0x981F58, 8},
+        {0x982090, 4}, {0xC1BF90, 2}, {0xC1D938, 2},
+        {0xC1DE20, 2}, {0xBDCAE8, 1}, {0xC18340, 8},
+        {0xC18348, 8}, {0xC18350, 2}, {0x8F2178, 8},
+        {0x8F2180, 1}, {0x9729B8, 8}, {0x9729C0, 8},
+        {0x9729C8, 8}, {0x9729D0, 8}, {0x9729D8, 4},
+        {0x9729DC, 4}, {0x972A14, 8}, {0x972A7C, 4},
+        {0x972BE8, 1}, {0x976090, 8}, {0x9760A0, 8},
+        {0xD2193C, 4}, {0xD21940, 8}, {0xD21950, 8},
+        {0xBC2418, 4}, {0x982111, 1}, {0x982114, 4},
+        {0x98212C, 4}, {0xBCF8D0, 8}, {0xBCF8D8, 4},
+        {0xBCF8E0, 4}, {0xBD3DF0, 1}, {0x981F60, 8},
+        {0x981F68, 1}, {0x981F70, 8}, {0x981F78, 8},
+        {0x981F80, 8}, {0x982088, 4}, {0x98208C, 4},
+        {0x9820B8, 4}, {0xC55B70, 8}, {0xBA9640 + 0xB78, 8},
+        {0x89A238, 8},
+    };
+    unsigned char savedOrig10s[sizeof kMode10OrigStats /
+                               sizeof kMode10OrigStats[0]][8] = {};
+    unsigned char savedModel10[1024 * 8] = {};
+    if (g_mode >= 10) {
+        Dl_info info{};
+        void* anchor = c.origFn(e.sym);
+        if (anchor && dladdr(anchor, &info) && info.dli_fbase)
+            origBase10 =
+                static_cast<unsigned char*>(info.dli_fbase);
+        if (origBase10) {
+            for (size_t i = 0;
+                 i < sizeof kMode8OrigBlocks /
+                         sizeof kMode8OrigBlocks[0];
+                 ++i) {
+                savedOrig10[i] = static_cast<unsigned char*>(
+                    std::malloc(kMode8OrigBlocks[i].n));
+                std::memcpy(savedOrig10[i],
+                            origBase10 +
+                                kMode8OrigBlocks[i].addr,
+                            kMode8OrigBlocks[i].n);
+            }
+            for (size_t i = 0;
+                 i < sizeof kMode10OrigStats /
+                         sizeof kMode10OrigStats[0];
+                 ++i)
+                std::memcpy(savedOrig10s[i],
+                            origBase10 +
+                                kMode10OrigStats[i].addr,
+                            kMode10OrigStats[i].n);
+            std::memcpy(savedModel10, origBase10 + 0xB666E0,
+                        sizeof savedModel10);
         }
     }
     auto seedVariantGlobals = [&](int side) {
@@ -3592,6 +3683,458 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             }
         }
     };
+    // Batch67 mode-10 seeding (_ae only; runs after
+    // seedMode9). Root TERAMATI in the adapter: after the
+    // orig side, Globals::restore() puts the orig Players/
+    // Pads/TheCamera/TheText/AudioEngine blocks back to
+    // their live values and install() then seeds only the
+    // rev copies; seedMode7/8 likewise seed orig statics
+    // only on side 0. Rev bodies call orig callees for every
+    // symbol libdtrev does not define, so on the rev side
+    // those callees read live orig Players/TheCamera/sectors
+    // (real pPed, real RwCamera, live entity lists) instead
+    // of the fixture -- INFERENSI akar crash 7 never-pass,
+    // fits IsEntityTouching3D (orig modelInfoPtrs lane),
+    // frustum/respawn sector scans and both ctor chains.
+    // seedMode10 re-seeds the orig state on BOTH sides:
+    // Globals blocks (both ptr copies), orig statics by
+    // dladdr base (origBase10, saved/restored in runEntry),
+    // 17 empty pools, modelInfoPtrs[0..1023], anim groups,
+    // streaming info pattern, render queue, audio lanes.
+    // BELUM TERBUKTI: callee berikutnya di rantai ctor
+    // Automobile/CopPed sesudah lane ini.
+    auto seedMode10 = [&](int side, uint64_t* iargs,
+                          float* fargs) {
+        if (g_mode < 10) return;
+        unsigned char* scratch = g_scratch[side];
+        unsigned char* self = g_this[side];
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        auto globBoth = [&](const char* sym, void* v) {
+            for (int s2 = 0; s2 < 2; ++s2)
+                if (unsigned char* pp = globPtr(sym, s2))
+                    put<void*>(pp, 0, v);
+        };
+        auto origAt = [&](unsigned addr) -> unsigned char* {
+            return origBase10 ? origBase10 + addr : nullptr;
+        };
+        unsigned char* ped = g_glob.playerPed[side];
+        // Scalar slots (timer/clock/focus) on both copies:
+        // install() seeded only this side and restore() put
+        // the orig copy back to live values.
+        for (auto& sl : g_glob.slots) {
+            for (int s2 = 0; s2 < 2; ++s2) {
+                if (!sl.ptr[s2]) continue;
+                if (sl.isFloat) {
+                    float v = static_cast<float>(sl.value);
+                    std::memcpy(sl.ptr[s2], &v, 4);
+                } else {
+                    uint32_t v =
+                        static_cast<uint32_t>(sl.value);
+                    std::memcpy(sl.ptr[s2], &v, sl.bytes);
+                }
+            }
+        }
+        // Globals blocks on both copies, bound to this
+        // side's ped/scratch so orig callees on the rev side
+        // see the same fixture as the orig side did.
+        std::memset(scratch + 0x5800, 0, 0x400); // wanted
+        std::memset(scratch + 0x5C00, 0, 0x400); // clothes
+        for (int s2 = 0; s2 < 2; ++s2) {
+            if (unsigned char* pl = g_glob.players.ptr[s2]) {
+                std::memset(pl, 0, 2 * 0x1D8);
+                for (int i = 0; i < 2; ++i) {
+                    put<void*>(pl + i * 0x1D8, 0, ped);
+                    put<void*>(pl + i * 0x1D8, 0x08,
+                               scratch + 0x5800);
+                    put<void*>(pl + i * 0x1D8, 0x10,
+                               scratch + 0x5C00);
+                    pl[i * 0x1D8 + 0x18B] = 100; // MaxHealth
+                }
+            }
+            if (unsigned char* pp = g_glob.pads.ptr[s2])
+                std::memset(pp, 0, 2 * 0x158);
+            if (unsigned char* pp = g_glob.theText.ptr[s2])
+                std::memset(pp, 0, 0xAB0);
+            if (unsigned char* pp = g_glob.audioEngine.ptr[s2])
+                std::memset(pp, 0, 0x2F50);
+            if (unsigned char* pp = g_glob.frontEnd.ptr[s2])
+                std::memset(pp, 0, 0x1B60);
+            if (unsigned char* pp = g_glob.hidInstances.ptr[s2])
+                std::memset(pp, 0, 4 * 8);
+            if (unsigned char* pp = g_glob.hidIndex.ptr[s2])
+                std::memset(pp, 0, 4);
+        }
+        // Fake RwCamera + camera matrix + target, late.
+        unsigned char* rwCam = scratch + 0x7900;
+        unsigned char* frame = scratch + 0x7B00;
+        std::memset(rwCam, 0, 0x200);
+        std::memset(frame, 0, 0x100);
+        seedMatrix(frame + 0x20);
+        put<void*>(rwCam, 8, frame);
+        put<float>(rwCam, 0x90, 0.5f);
+        put<float>(rwCam, 0x94, 0.375f);
+        put<float>(rwCam, 0xAC, 50.0f);
+        seedMatrix(scratch + 0x7600);
+        put<float>(scratch + 0x7600, 0x30, 10.0f);
+        put<float>(scratch + 0x7600, 0x34, 20.0f);
+        put<float>(scratch + 0x7600, 0x38, 3.0f);
+        for (int s2 = 0; s2 < 2; ++s2)
+            if (unsigned char* cam = g_glob.theCamera.ptr[s2]) {
+                std::memset(cam, 0, 0xDB0);
+                put<void*>(cam, 0x18, scratch + 0x7600);
+                put<void*>(cam, 0x370, ped); // Cams[0] target
+                put<void*>(cam, 0x930, rwCam);
+                put<float>(cam, 0x96C, 300.0f);
+            }
+        // Orig live-state blocks zeroed (Players handled
+        // above; the dladdr copy is seeded from the image).
+        for (size_t i = 1;
+             i < sizeof kMode8OrigBlocks /
+                     sizeof kMode8OrigBlocks[0];
+             ++i)
+            if (unsigned char* pp =
+                    origAt(kMode8OrigBlocks[i].addr))
+                std::memset(pp, 0, kMode8OrigBlocks[i].n);
+        if (unsigned char* pp = origAt(0xBDC738)) {
+            std::memset(pp, 0, 2 * 0x1D8);
+            for (int i = 0; i < 2; ++i) {
+                put<void*>(pp + i * 0x1D8, 0, ped);
+                put<void*>(pp + i * 0x1D8, 0x08,
+                           scratch + 0x5800);
+                put<void*>(pp + i * 0x1D8, 0x10,
+                           scratch + 0x5C00);
+                pp[i * 0x1D8 + 0x18B] = 100;
+            }
+        }
+        if (unsigned char* pp = origAt(0xBDCAE8)) pp[0] = 0;
+        for (unsigned addr : {0xC18340u, 0xC18348u, 0x981F60u,
+                              0x981F70u, 0x981F78u, 0x981F80u,
+                              0x990AF8u})
+            if (unsigned char* pp = origAt(addr))
+                put<void*>(pp, 0, nullptr);
+        for (unsigned addr : {0x9729D8u, 0x9729DCu, 0x972A7Cu,
+                              0xD2193Cu, 0xBC2418u, 0x982114u,
+                              0x98212Cu, 0x982088u, 0x98208Cu,
+                              0x9820B8u, 0x982090u})
+            if (unsigned char* pp = origAt(addr))
+                put<int32_t>(pp, 0, 0);
+        for (unsigned addr : {0x972BE8u, 0x981F68u, 0x982094u,
+                              0x982111u, 0xBD3DF0u})
+            if (unsigned char* pp = origAt(addr)) pp[0] = 0;
+        if (unsigned char* pp = origAt(0xC18350))
+            put<uint16_t>(pp, 0, 0);
+        for (unsigned addr : {0xC1BF90u, 0xC1D938u, 0xC1DE20u})
+            if (unsigned char* pp = origAt(addr))
+                put<uint16_t>(pp, 0, 0);
+        if (unsigned char* pp = origAt(0xBCF8D0))
+            std::memset(pp, 0, 12);
+        if (unsigned char* pp = origAt(0xBCF8E0))
+            put<float>(pp, 0, 300.0f);
+        for (unsigned addr : {0xD21940u, 0xD21950u, 0x972A14u})
+            if (unsigned char* pp = origAt(addr))
+                std::memset(pp, 0, 16);
+        // 17 empty pools (mode7+8 strides), bound via glob
+        // both sides + orig dladdr + Globals pool slots.
+        struct PoolDef10 { const char* sym; unsigned addr;
+                           size_t stride; };
+        static const PoolDef10 kPools10[17] = {
+            {"_ZN6CPools25ms_pPtrNodeSingleLinkPoolE", 0xBC3BA0, 0x10},
+            {"_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE", 0xBC3BA8, 0x18},
+            {"_ZN6CPools21ms_pEntryInfoNodePoolE", 0xBC3BB0, 0x28},
+            {"_ZN6CPools11ms_pPedPoolE", 0xBC3BB8, 0x9C8},
+            {"_ZN6CPools15ms_pVehiclePoolE", 0xBC3BC0, 0xC68},
+            {"_ZN6CPools16ms_pBuildingPoolE", 0xBC3BC8, 0x60},
+            {"_ZN6CPools14ms_pObjectPoolE", 0xBC3BD0, 0x220},
+            {"_ZN6CPools13ms_pDummyPoolE", 0xBC3BD8, 0x100},
+            {"_ZN6CPools16ms_pColModelPoolE", 0xBC3BE0, 0x38},
+            {"_ZN6CPools12ms_pTaskPoolE", 0xBC3BE8, 0xA8},
+            {"_ZN6CPools13ms_pEventPoolE", 0xBC3BF0, 88},
+            {"_ZN6CPools18ms_pPointRoutePoolE", 0xBC3BF8, 0x100},
+            {"_ZN6CPools19ms_pPatrolRoutePoolE", 0xBC3C00, 0x100},
+            {"_ZN6CPools17ms_pNodeRoutePoolE", 0xBC3C08, 0x100},
+            {"_ZN6CPools21ms_pTaskAllocatorPoolE", 0xBC3C10, 0x100},
+            {"_ZN6CPools23ms_pPedIntelligencePoolE", 0xBC3C18, 0x440},
+            {"_ZN6CPools20ms_pPedAttractorPoolE", 0xBC3C20, 236},
+        };
+        alignas(16) static unsigned char poolStorage10[2][17][32 * 0xC68];
+        static unsigned char poolFlags10[2][17][32];
+        static Pool poolObj10[2][17];
+        for (int i = 0; i < 17; ++i) {
+            std::memset(poolStorage10[side][i], 0,
+                        32 * kPools10[i].stride);
+            std::memset(poolFlags10[side][i], 0x80, 32);
+            poolObj10[side][i].storage = poolStorage10[side][i];
+            poolObj10[side][i].flags = poolFlags10[side][i];
+            poolObj10[side][i].size = 32;
+            poolObj10[side][i].freeIndex = 0;
+            poolObj10[side][i].owns = 0;
+            poolObj10[side][i].deal = 0;
+            std::memset(poolObj10[side][i].pad, 0, 6);
+            globBoth(kPools10[i].sym, &poolObj10[side][i]);
+            if (unsigned char* pp = origAt(kPools10[i].addr))
+                put<void*>(pp, 0, &poolObj10[side][i]);
+        }
+        // Globals pool order: ped/vehicle/object/dummy =
+        // kPools10 indices 3/4/6/7.
+        static const int kGlobPool10[4] = {3, 4, 6, 7};
+        for (int i = 0; i < 4; ++i)
+            for (int s2 = 0; s2 < 2; ++s2)
+                if (g_glob.pools[i].ptr[s2])
+                    *g_glob.pools[i].ptr[s2] =
+                        &poolObj10[side][kGlobPool10[i]];
+        // Anim assoc groups (mode7 shape) both sides + orig.
+        alignas(16) static unsigned char groups10[2][4 * 0x20];
+        alignas(16) static unsigned char assocs10[2][192 * 0x20];
+        alignas(16) static unsigned char hier10[2][0x80];
+        alignas(16) static unsigned char block10[2][0x20];
+        alignas(16) static unsigned char seqPtrs10[2][8 * 8];
+        alignas(16) static unsigned char seq10[2][0x10];
+        std::memset(groups10[side], 0, sizeof groups10[side]);
+        std::memset(assocs10[side], 0, sizeof assocs10[side]);
+        std::memset(hier10[side], 0, sizeof hier10[side]);
+        std::memset(block10[side], 0, sizeof block10[side]);
+        std::memset(seqPtrs10[side], 0, sizeof seqPtrs10[side]);
+        std::memset(seq10[side], 0, sizeof seq10[side]);
+        std::strcpy(reinterpret_cast<char*>(block10[side]), "ped");
+        block10[side][0x10] = 1;
+        put<int32_t>(block10[side], 0x18, 192);
+        put<void*>(hier10[side], 0x08, seq10[side]);
+        hier10[side][0x13] = 1;
+        put<float>(hier10[side], 0x18, 1.0f);
+        put<void*>(seqPtrs10[side], 0, seq10[side]);
+        for (int i = 0; i < 192; ++i) {
+            unsigned char* a = assocs10[side] + i * 0x20;
+            put<void*>(a, 0, g_vtable);
+            put<int16_t>(a, 0x0A, static_cast<int16_t>(i));
+            put<void*>(a, 0x10, seqPtrs10[side]);
+            put<void*>(a, 0x18, hier10[side]);
+        }
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* g = groups10[side] + i * 0x20;
+            put<void*>(g, 0x00, block10[side]);
+            put<void*>(g, 0x08, assocs10[side]);
+            put<int32_t>(g, 0x10, 192);
+            put<int32_t>(g, 0x18, i);
+        }
+        globBoth("_ZN12CAnimManager19ms_aAnimAssocGroupsE",
+                 groups10[side]);
+        if (unsigned char* pp = origAt(0xBA88A8))
+            put<void*>(pp, 0, groups10[side]);
+        globBoth("ClumpOffset", nullptr);
+        for (int s2 = 0; s2 < 2; ++s2)
+            if (unsigned char* pp = globPtr("ClumpOffset", s2))
+                put<int32_t>(pp, 0, 0x40);
+        if (unsigned char* pp = origAt(0xBA962C))
+            put<int32_t>(pp, 0, 0x40);
+        unsigned char* clumpData = scratch + 0x7480;
+        std::memset(clumpData, 0, 0x40);
+        if (unsigned char* rw = get<unsigned char*>(ped, 0x20))
+            put<void*>(rw, 0x40, clumpData);
+        put<int32_t>(ped, 0x630, 0);
+        if (unsigned char* intel =
+                get<unsigned char*>(ped, 0x538)) {
+            std::memset(intel, 0, 0x400);
+            put<void*>(intel, 0, ped);
+            put<void*>(intel, 0x60, ped);
+        }
+        // Streaming: disabled, info pattern + sentinel heads
+        // on orig and both glob copies, quad/pool fakes.
+        std::memset(scratch + 0x7F00, 0, 0x80);
+        std::memset(scratch + 0x7F80, 0, 0x80);
+        put<void*>(scratch + 0x7F80, 0, scratch + 0x7FE0);
+        put<void*>(scratch + 0x7F80, 8, scratch + 0x7FC0);
+        globBoth("_ZN9CColStore11ms_pQuadTreeE",
+                 scratch + 0x7F00);
+        globBoth("_ZN9CIplStore11ms_pQuadTreeE",
+                 scratch + 0x7F00);
+        globBoth("_ZN9CColStore10ms_pColPoolE",
+                 scratch + 0x7F80);
+        globBoth("_ZN9CIplStore8ms_pPoolE", scratch + 0x7F80);
+        if (unsigned char* pp = origAt(0x9760A0))
+            put<void*>(pp, 0, scratch + 0x7F00);
+        if (unsigned char* pp = origAt(0x976090))
+            put<void*>(pp, 0, scratch + 0x7F80);
+        for (int s2 = 0; s2 < 2; ++s2)
+            if (unsigned char* pp = globPtr(
+                    "_ZN10CStreaming19ms_disableStreamingE", s2))
+                pp[0] = 1;
+        if (unsigned char* pp = origAt(0x8F2180)) pp[0] = 1;
+        auto seedInfo = [&](unsigned char* info) {
+            if (!info) return;
+            for (int i = 0; i < 26316; ++i) {
+                unsigned char* en = info + i * 0x14;
+                put<int16_t>(en, 0, -1);
+                put<int16_t>(en, 2, -1);
+                put<int16_t>(en, 4, -1);
+                en[0x10] = 2; // REQUESTED
+            }
+            for (int m : {280, 281, 282, 283, 284, 400, 596,
+                          597, 598, 599})
+                info[m * 0x14 + 0x10] = 1; // LOADED
+            put<int16_t>(info + 26314 * 0x14, 0, 26315);
+            put<int16_t>(info + 26315 * 0x14, 2, 26314);
+            put<int16_t>(info + 26312 * 0x14, 0, 26313);
+            put<int16_t>(info + 26313 * 0x14, 2, 26312);
+        };
+        seedInfo(origAt(0x8F2184));
+        for (int s2 = 0; s2 < 2; ++s2)
+            seedInfo(globPtr(
+                "_ZN10CStreaming16ms_aInfoForModelE", s2));
+        if (unsigned char* info = origAt(0x8F2184)) {
+            if (unsigned char* pp = origAt(0x8F2178))
+                put<void*>(pp, 0, info);
+            struct Head10 { unsigned addr; int idx; };
+            for (Head10 h : {Head10{0x9729B8, 26312},
+                             Head10{0x9729C0, 26313},
+                             Head10{0x9729C8, 26314},
+                             Head10{0x9729D0, 26315}})
+                if (unsigned char* pp = origAt(h.addr))
+                    put<void*>(pp, 0, info + h.idx * 0x14);
+        }
+        // Render queue + audio lanes, both sides + orig.
+        alignas(16) static unsigned char queueObj10[2][0x500];
+        alignas(16) static unsigned char queueCmd10[2][0x1000];
+        std::memset(queueObj10[side], 0, sizeof queueObj10[side]);
+        std::memset(queueCmd10[side], 0, sizeof queueCmd10[side]);
+        queueObj10[side][0x3E8] = 1;
+        put<void*>(queueObj10[side], 0x400,
+                   queueCmd10[side] + 0x800);
+        put<void*>(queueObj10[side], 0x418, queueCmd10[side]);
+        put<void*>(queueObj10[side], 0x420, queueCmd10[side]);
+        globBoth("renderQueue", queueObj10[side]);
+        if (unsigned char* pp = origAt(0x89A238))
+            put<void*>(pp, 0, queueObj10[side]);
+        std::memset(scratch + 0x7C00, 0, 0x80);
+        std::memset(scratch + 0x7C80, 0, 0x80);
+        globBoth("_ZN14CAEAudioEntity20m_pAudioEventVolumesE",
+                 scratch + 0x7C00);
+        if (unsigned char* pp = origAt(0xC55B70))
+            put<void*>(pp, 0, scratch + 0x7C00);
+        if (unsigned char* pp = origAt(0xBA9640 + 0xB78))
+            put<void*>(pp, 0, scratch + 0x7C80);
+        if (unsigned char* hw = glob("AEAudioHardware"))
+            put<void*>(hw, 0xB78, scratch + 0x7C80);
+        // Model info / col model late, ptrs 0..1023 everywhere.
+        unsigned char* mi = scratch + 0x3400;
+        unsigned char* cm = scratch + 0x3600;
+        static void* miVtable10[2][32];
+        for (int i = 0; i < 32; ++i)
+            miVtable10[side][i] = reinterpret_cast<void*>(
+                +[](void* self_) -> void* {
+                    return *reinterpret_cast<void**>(
+                        static_cast<unsigned char*>(self_) +
+                        0x30);
+                });
+        put<void*>(mi, 0, miVtable10[side]);
+        put<void*>(mi, 0x30, cm);
+        put<int16_t>(mi, 0x22, 1);
+        put<int16_t>(mi, 0x24, -1);
+        put<int16_t>(mi, 0x2A, -1);
+        put<float>(mi, 0x38, 100.0f);
+        put<void*>(mi, 0x40, scratch + 0x3680);
+        for (int off = 0; off < 0x30; off += 4)
+            put<float>(cm, off, 1.0f);
+        put<void*>(cm, 0x30, scratch + 0x3640);
+        put<int16_t>(scratch + 0x3640, 0, 1);
+        put<void*>(scratch + 0x3640, 8, scratch + 0x3660);
+        put<float>(scratch + 0x3660, 0, 0.0f);
+        put<float>(scratch + 0x3660, 4, 0.0f);
+        put<float>(scratch + 0x3660, 8, 0.0f);
+        put<float>(scratch + 0x3660, 0xC, 1.0f);
+        for (int s2 = 0; s2 < 2; ++s2)
+            if (modelPtrs[s2])
+                for (int i = 0; i < 1024; ++i)
+                    modelPtrs[s2][i] = mi;
+        if (unsigned char* arr = origAt(0xB666E0))
+            for (int i = 0; i < 1024; ++i)
+                put<void*>(arr, i * 8, mi);
+        // Ped subject lanes, late.
+        put<float>(ped, 0x6AC, 100.0f);
+        put<int32_t>(ped, 0x6B4, 0);
+        put<void*>(ped, 0x708, nullptr);
+        ped[0x585] &= static_cast<unsigned char>(~0x01);
+        ped[0x584] |= 0x01;
+        put<void*>(ped, 0x900, nullptr);
+        ped[0x5EF] = 0xFF;
+        put<int16_t>(ped, 0x32, 400);
+        if (unsigned char* pd = get<unsigned char*>(ped, 0x540)) {
+            put<void*>(pd, 0, scratch + 0x5800);
+            put<void*>(pd, 8, scratch + 0x5C00);
+        }
+        if (has("IsEntityTouching3D")) {
+            unsigned char* ent = g_args[side][0];
+            put<float>(self, 0x08, 10.0f);
+            put<float>(self, 0x1C, 20.0f);
+            put<float>(self, 0x28, -50.0f);
+            put<float>(self, 0x2C, 50.0f);
+            put<float>(self, 0x30, -50.0f);
+            put<float>(self, 0x34, 50.0f);
+            put<int16_t>(ent, 0x32, 400);
+            ent[0x5A] = 2;
+            ent[0x5EF] = 0xFF;
+            put<float>(ent, 0x08, 1000.0f);
+            put<float>(ent, 0x0C, 1000.0f);
+            put<float>(ent, 0x10, 10.0f);
+            seedMatrix(scratch + 0x7680);
+            put<float>(scratch + 0x7680, 0x30, 1000.0f);
+            put<float>(scratch + 0x7680, 0x34, 1000.0f);
+            put<float>(scratch + 0x7680, 0x38, 10.0f);
+            put<void*>(ent, 0x18, scratch + 0x7680);
+        }
+        if (has("RequestObjectsInFrustum")) {
+            put<float>(self, 0x20, 10.0f);
+            put<float>(self, 0x24, 20.0f);
+            put<float>(self, 0x28, 3.0f);
+            put<float>(self, 0x2C, 0.0f);
+            put<uint16_t>(self, 0x30, 0x4000);
+            self[0x32] = 0;
+            globBoth("_ZN10CEntryExit13ms_spawnPointE", self);
+            if (unsigned char* pp = origAt(0x981F58))
+                put<void*>(pp, 0, self);
+        }
+        if (has("SortOutStreamingAndMemory")) {
+            put<float>(g_args[side][0], 0, 10.0f);
+            put<float>(g_args[side][0], 4, 20.0f);
+            put<float>(g_args[side][0], 8, 3.0f);
+            fargs[0] = 0.0f;
+            for (int s2 = 0; s2 < 2; ++s2)
+                if (unsigned char* pl = g_glob.players.ptr[s2])
+                    put<void*>(pl, 0, nullptr);
+            if (unsigned char* pp = origAt(0xBDC738))
+                put<void*>(pp, 0, nullptr);
+        }
+        if (has("ResetStuffUponResurrection") ||
+            has("RestorePlayerStuffDuringResurrection")) {
+            if (has("RestorePlayerStuff")) {
+                iargs[0] = reinterpret_cast<uint64_t>(ped);
+                fargs[0] = 10.0f;
+                fargs[1] = 20.0f;
+                fargs[2] = 3.0f;
+                fargs[3] = 0.0f;
+            }
+        }
+        if (has("TryToGenerateCopPed")) {
+            fargs[0] = 10.0f;
+            fargs[1] = -20.0f;
+        }
+        if (has("GivePlayerRemoteControlledCar")) {
+            fargs[0] = 10.0f;
+            fargs[1] = 20.0f;
+            fargs[2] = 3.0f;
+            fargs[3] = 0.0f;
+            iargs[0] = 400; // modelId, info LOADED above
+            for (int s2 = 0; s2 < 2; ++s2)
+                if (unsigned char* pl = g_glob.players.ptr[s2])
+                    put<void*>(pl, 0xE0, nullptr);
+            if (unsigned char* pp = origAt(0xBDC738))
+                put<void*>(pp, 0xE0, nullptr);
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -3679,6 +4222,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             seedMode7(side, iargs, fargs);
             seedMode8(side, iargs, fargs);
             seedMode9(side, iargs, fargs);
+            seedMode10(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -3907,6 +4451,28 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                             savedOrig9[i], kMode9OrigBlocks[i].n);
             std::free(savedOrig9[i]);
         }
+    }
+    if (g_mode >= 10 && origBase10) {
+        for (size_t i = 0;
+             i < sizeof kMode8OrigBlocks /
+                     sizeof kMode8OrigBlocks[0];
+             ++i) {
+            if (savedOrig10[i])
+                std::memcpy(origBase10 +
+                                kMode8OrigBlocks[i].addr,
+                            savedOrig10[i],
+                            kMode8OrigBlocks[i].n);
+            std::free(savedOrig10[i]);
+        }
+        for (size_t i = 0;
+             i < sizeof kMode10OrigStats /
+                     sizeof kMode10OrigStats[0];
+             ++i)
+            std::memcpy(origBase10 + kMode10OrigStats[i].addr,
+                        savedOrig10s[i],
+                        kMode10OrigStats[i].n);
+        std::memcpy(origBase10 + 0xB666E0, savedModel10,
+                    sizeof savedModel10);
     }
 }
 
@@ -4573,11 +5139,6 @@ DT_TEST(platform15, plat15_10_cpickups_4,
     runEntry(c, kEntries[84]); // CShopping::Buy(unsigned int, int)
 }
 
-DT_TEST(platform15, plat15_10_cpickups_5,
-        "_ZN9CShopping4InitEv") {
-    runEntry(c, kEntries[85]); // CShopping::Init()
-}
-
 DT_TEST(platform15, plat15_11_cshopping_4,
         "_ZN7CGarage19FindDoorsWithGarageEPP7CObjectS2_") {
     runEntry(c, kEntries[92]); // CGarage::FindDoorsWithGarage(CObject**, CObject**)
@@ -4828,11 +5389,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6,
     runEntry(c, kEntries[158]); // CEntryExit::RequestObjectsInFrustum()
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7,
-        "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159]); // CEntryExit::TransitionFinished(CPed*)
-}
-
 DT_TEST(platform15, plat15_20_centryexit_0,
         "_ZN10CEntryExit17TransitionStartedEP4CPed") {
     runEntry(c, kEntries[160]); // CEntryExit::TransitionStarted(CPed*)
@@ -4906,11 +5462,6 @@ DT_TEST(platform15, plat15_22_cstuntjumpmanager_6,
 DT_TEST(platform15, plat15_22_cstuntjumpmanager_7,
         "_ZN11CRoadBlocks28ClearSpaceForRoadBlockObjectE7CVectorS0_") {
     runEntry(c, kEntries[183]); // CRoadBlocks::ClearSpaceForRoadBlockObject(CVector, CVector)
-}
-
-DT_TEST(platform15, plat15_23_croadblocks_3,
-        "_ZN11CRoadBlocks4InitEv") {
-    runEntry(c, kEntries[187]); // CRoadBlocks::Init()
 }
 
 DT_TEST(platform15, plat15_23_croadblocks_4,
@@ -5448,11 +5999,6 @@ DT_TEST(platform15, plat15_10_cpickups_2_v,
     runEntry(c, kEntries[82], true); // CPickup::GiveUsAPickUpObject(CObject**, int)
 }
 
-DT_TEST(platform15, plat15_10_cpickups_5_v,
-    "_ZN9CShopping4InitEv") {
-    runEntry(c, kEntries[85], true); // CShopping::Init()
-}
-
 DT_TEST(platform15, plat15_10_cpickups_6_v,
     "_ZN9CShopping19RestoreClothesStateEv") {
     runEntry(c, kEntries[86], true); // CShopping::RestoreClothesState()
@@ -5498,11 +6044,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_v,
     runEntry(c, kEntries[158], true); // CEntryExit::RequestObjectsInFrustum()
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_v,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], true); // CEntryExit::TransitionFinished(CPed*)
-}
-
 DT_TEST(platform15, plat15_20_centryexit_4_v,
     "_ZN17CEntryExitManager17GotoNextEntryExitEv") {
     runEntry(c, kEntries[164], true); // CEntryExitManager::GotoNextEntryExit()
@@ -5546,11 +6087,6 @@ DT_TEST(platform15, plat15_21_cgamelogic_6_v,
 DT_TEST(platform15, plat15_23_croadblocks_1_v,
     "_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehiclei8ePedType") {
     runEntry(c, kEntries[185], true); // CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle*, int, ePedType)
-}
-
-DT_TEST(platform15, plat15_23_croadblocks_3_v,
-    "_ZN11CRoadBlocks4InitEv") {
-    runEntry(c, kEntries[187], true); // CRoadBlocks::Init()
 }
 
 DT_TEST(platform15, plat15_23_croadblocks_7_v,
@@ -5884,11 +6420,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_x,
     runEntry(c, kEntries[158], 3);
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_x,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 3);
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_1_x,
     "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
     runEntry(c, kEntries[169], 3);
@@ -5971,11 +6502,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_y,
     runEntry(c, kEntries[158], 4);
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_y,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 4);
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_1_y,
     "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
     runEntry(c, kEntries[169], 4);
@@ -6017,11 +6543,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_z,
     runEntry(c, kEntries[158], 5);
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_z,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 5);
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_1_z,
     "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
     runEntry(c, kEntries[169], 5);
@@ -6053,11 +6574,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_aa,
     runEntry(c, kEntries[158], 6);
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_aa,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 6);
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_1_aa,
     "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
     runEntry(c, kEntries[169], 6);
@@ -6087,11 +6603,6 @@ DT_TEST(platform15, plat15_12_cgarage_0_ab,
 DT_TEST(platform15, plat15_19_cgangwars_6_ab,
     "_ZN10CEntryExit23RequestObjectsInFrustumEv") {
     runEntry(c, kEntries[158], 7);
-}
-
-DT_TEST(platform15, plat15_19_cgangwars_7_ab,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 7);
 }
 
 DT_TEST(platform15, plat15_21_cgamelogic_1_ab,
@@ -6132,11 +6643,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_ac,
     runEntry(c, kEntries[158], 8);
 }
 
-DT_TEST(platform15, plat15_19_cgangwars_7_ac,
-    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
-    runEntry(c, kEntries[159], 8);
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_1_ac,
     "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
     runEntry(c, kEntries[169], 8);
@@ -6172,4 +6678,45 @@ DT_TEST(platform15, plat15_10_cpickups_5_ad,
 DT_TEST(platform15, plat15_23_croadblocks_3_ad,
     "_ZN11CRoadBlocks4InitEv") {
     runEntry(c, kEntries[187], 9);
+}
+
+// ---- Batch67 mode-10 _ae variants (never-pass) ----
+// seedMode10 on top of seedMode9: orig state re-seeded on
+// both sides (Globals::restore asymmetry, see seedMode10).
+// Batch66 _ad passed, so the 12 old crash variants of
+// TransitionFinished/Shopping Init/RoadBlocks Init were
+// retired above; _ad cases stay.
+DT_TEST(platform15, plat15_12_cgarage_0_ae,
+    "_ZN7CGarage18IsEntityTouching3DEP7CEntity") {
+    runEntry(c, kEntries[96], 10);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_6_ae,
+    "_ZN10CEntryExit23RequestObjectsInFrustumEv") {
+    runEntry(c, kEntries[158], 10);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_1_ae,
+    "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
+    runEntry(c, kEntries[169], 10);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_3_ae,
+    "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf") {
+    runEntry(c, kEntries[171], 10);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_5_ae,
+    "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
+    runEntry(c, kEntries[173], 10);
+}
+
+DT_TEST(platform15, plat15_23_croadblocks_7_ae,
+    "_ZN9CSetPiece19TryToGenerateCopPedE9CVector2D") {
+    runEntry(c, kEntries[191], 10);
+}
+
+DT_TEST(platform15, plat15_29_cdarkel_2_ae,
+    "_ZN7CRemote29GivePlayerRemoteControlledCarEfffft") {
+    runEntry(c, kEntries[234], 10);
 }

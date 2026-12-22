@@ -200,13 +200,15 @@ void CWaterCannon::PushPeds() {
                             ped,
                             CVector{0.0f, 0.0f, CTimer::ms_fTimeStep});
                         float& moveX = fieldAt<float>(ped, 0x68);
+                        // batch67 disasm 0x6EF900: fnmsub =
+                        // (move - speed*0.1) * 0.1, sign as-is.
                         float deltaX =
-                            (aSpeed[i].x * 0.1f - moveX) * 0.1f;
+                            (moveX - aSpeed[i].x * 0.1f) * 0.1f;
                         if (aSpeed[i].x * deltaX > 0.0f)
                             moveX += deltaX;
                         float& moveY = fieldAt<float>(ped, 0x6C);
                         float deltaY =
-                            (aSpeed[i].y * 0.1f - moveY) * 0.1f;
+                            (moveY - aSpeed[i].y * 0.1f) * 0.1f;
                         if (aSpeed[i].y * deltaY > 0.0f)
                             moveY += deltaY;
                         const CVector moveSpeed =
@@ -225,7 +227,7 @@ void CWaterCannon::PushPeds() {
                                  : fieldAt<CVector>(ped, 0x08);
                         FxPrtMultStorage prtMult;
                         ext_fxPrtMultCtor(&prtMult, 1.0f, 1.0f, 1.0f,
-                                          0.0f, 0.75f, 0.0f, 0.2f);
+                                          0.6f, 0.75f, 0.0f, 0.5f);
                         ext_fxAddParticle(fxSystem(0x48),
                                           asRwV3d(pedPos),
                                           asRwV3d(vel1), 0.0f,

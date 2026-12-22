@@ -745,7 +745,7 @@ Sink g_sinks[] = {
     {"_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic", "RpClumpRemoveAtomic", "pp", 'P', "", "", ""},
     {"_Z19RwCameraBeginUpdateP8RwCamera", "RwCameraBeginUpdate", "p", 'I', "", "", ""},
     {"_Z20RwFrameUpdateObjectsP7RwFrame", "RwFrameUpdateObjects", "p", 'P', "", "", ""},
-    {"_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag", "RwV3dTransformPoints", "VVim", 'P', "xformpts", "", ""},
+    {"_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag", "RwV3dTransformPoints", "VVin", 'P', "xformpts", "", ""},
     {"_Z21DeActivateDirectionalv", "DeActivateDirectional", "", 'P', "", "", ""},
     {"_Z21RwFrameOrthoNormalizeP7RwFrame", "RwFrameOrthoNormalize", "p", 'I', "", "", ""},
     {"_Z25RpGeometryForAllMaterialsP10RpGeometryPFP10RpMaterialS2_PvES3_", "RpGeometryForAllMaterials", "pcp", 'I', "", "", ""},
@@ -790,7 +790,7 @@ Sink g_sinks[] = {
     {"_ZN11CTagManager10ResetAlphaEP7CEntity", "CTagManager::ResetAlpha", "p", 'I', "", "", ""},
     {"_ZN11CTagManager5IsTagEPK7CEntity", "CTagManager::IsTag", "p", 'I', "", "", ""},
     {"_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_", "CWaterLevel::GetWaterLevelNoWaves", "fffrpp", 'I', "waterlevel", "", ""},
-    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", "FxManager_c::CreateFxSystem", "psVmy", 'P', "", "", ""},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", "FxManager_c::CreateFxSystem", "psVny", 'P', "", "", ""},
     {"_ZN11FxManager_c14FindFxSystemBPEPc", "FxManager_c::FindFxSystemBP", "ps", 'P', "", "", ""},
     // batch59: BUKAN ctorzero -- sem itu memset 0x180 +
     // vptr ke this, padahal FxPrtMult_c 0x1C di stack
@@ -871,7 +871,7 @@ Sink g_sinks[] = {
     {"_ZN4CPed12CanBeDeletedEv", "CPed::CanBeDeleted", "p", 'I', "", "", ""},
     {"_ZN4CPed14IsPedInControlEv", "CPed::IsPedInControl", "p", 'I', "", "", ""},
     {"_ZN4CPed17GetLocalDirectionERK9CVector2D", "CPed::GetLocalDirection", "p2", 'I', "", "", ""},
-    {"_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag", "Fx_c::CreateEntityFx", "ppsVm", 'I', "", "", ""},
+    {"_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag", "Fx_c::CreateEntityFx", "ppsVn", 'I', "", "", ""},
     {"_ZN4Fx_c15DestroyEntityFxEP7CEntity", "Fx_c::DestroyEntityFx", "pp", 'I', "", "", ""},
     {"_ZN4Fx_c19TriggerWaterHydrantER7CVector", "Fx_c::TriggerWaterHydrant", "pV", 'I', "", "", ""},
     {"_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff", "Fx_c::AddSparks", "pVVfivyff", 'I', "", "", ""},
@@ -901,10 +901,10 @@ Sink g_sinks[] = {
     {"_ZN7CEntity3AddEv", "CEntity::Add", "p", 'I', "", "", ""},
     {"_ZN7CEntity6RemoveEv", "CEntity::Remove", "p", 'I', "", "", ""},
     {"_ZN7CEntity9IsVisibleEv", "CEntity::IsVisible", "p", 'I', "", "", ""},
-    {"_ZN7CMatrix12UpdateMatrixEP11RwMatrixTag", "CMatrix::UpdateMatrix", "pm", 'I', "matcopy", "", ""},
+    {"_ZN7CMatrix12UpdateMatrixEP11RwMatrixTag", "CMatrix::UpdateMatrix", "pn", 'I', "matcopy", "", ""},
     {"_ZN7CMatrix14SetRotateZOnlyEf", "CMatrix::SetRotateZOnly", "pf", 'I', "setrotatez", "", ""},
     {"_ZN7CMatrix9SetRotateERK11CQuaternion", "CMatrix::SetRotate", "pp", 'I', "setrotate", "", ""},
-    {"_ZN7CMatrixC1EP11RwMatrixTagb", "CMatrix::CMatrix", "pmo", 'A', "ctorzero", "", ""},
+    {"_ZN7CMatrixC1EP11RwMatrixTagb", "CMatrix::CMatrix", "pno", 'A', "ctorzero", "", ""},
     {"_ZN7CMatrixD1Ev", "CMatrix::~CMatrix", "p", 'I', "", "", ""},
     {"_ZN7CObject12ObjectDamageEfP7CVectorS1_P7CEntity11eWeaponType", "CObject::ObjectDamage", "pfVvpi", 'I', "", "", ""},
     {"_ZN7CObject12TryToExplodeEv", "CObject::TryToExplode", "p", 'I', "", "", ""},
@@ -979,7 +979,7 @@ Sink g_sinks[] = {
     {"_ZNK12CEventDamage10AffectsPedEP4CPed", "CEventDamage::AffectsPed", "pp", 'I', "", "", ""},
     {"_ZNK14CDamageManager15GetEngineStatusEv", "CDamageManager::GetEngineStatus", "p", 'I', "", "", ""},
     {"_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix", "CSimpleTransform::UpdateMatrix", "pm", 'I', "updatemat", "", ""},
-    {"_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag", "CSimpleTransform::UpdateRwMatrix", "pm", 'I', "updatemat2", "", ""},
+    {"_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag", "CSimpleTransform::UpdateRwMatrix", "pn", 'I', "updatemat2", "", ""},
     {"_ZNK19CPedGroupMembership10IsFollowerEPK4CPed", "CPedGroupMembership::IsFollower", "pp", 'I', "", "", ""},
     {"_ZNK4CPed8IsPlayerEv", "CPed::IsPlayer", "p", 'I', "", "", ""},
     {"_ZNK7CEntity13GetIsTouchingERK7CVectorf", "CEntity::GetIsTouching", "pVf", 'I', "", "", ""},
@@ -990,7 +990,7 @@ Sink g_sinks[] = {
     // "pp" = ptr-tag stack, nilai out dibandingkan
     // lewat perilaku hilir/state.
     {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pp", 'I', "boundcentre", "", ""},
-    {"_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag", "CMatrix::UpdateRwMatrix", "pm", 'I', "matcopy2", "", ""},
+    {"_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag", "CMatrix::UpdateRwMatrix", "pn", 'I', "matcopy2", "", ""},
     {"_ZNK7CMatrix8UpdateRWEv", "CMatrix::UpdateRW", "p", 'I', "", "", ""},
     {"_ZNK8CVehicle12CanBeDeletedEv", "CVehicle::CanBeDeleted", "p", 'I', "", "", ""},
     {"_ZdaPv", "operator delete[]", "p", 'I', "", "", ""},
@@ -1227,6 +1227,13 @@ std::string matTag(const void* m) {
 // float, agar beda isi asli terlihat di firstFail.
 std::string rwMatTag(const void* m) {
     if (!m) return "null";
+    // batch67: batch66 renderer logdiff@81/89
+    // RwV3dTransformPoints mat hash beda t sama --
+    // spec-nya masih 'm' (hash CMatrix 0x50) padahal
+    // arg RwMatrixTag 0x40. Semua sink berarg
+    // RwMatrixTag kini 'n' (TransformPoints,
+    // FxManager/Fx Create*Fx, CMatrix::UpdateMatrix/
+    // ctor, UpdateRwMatrix x2), pola batch65/66.
     // batch66: batch65 renderer logdiff@78 field
     // semantik identik, beda hanya pad word 7/11/15
     // (orig 0000007e/e88c0000/0000007c sisa stack

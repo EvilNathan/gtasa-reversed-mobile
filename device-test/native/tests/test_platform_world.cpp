@@ -13883,8 +13883,16 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
             "gpShadowExplosionTex", "gpShadowHeadLightsTex",
             "gpShadowHeadLightsTex2", "gpBloodPoolTex",
             "gpHandManTex", "gpCrackedGlassTex", "gpPostShadowTex"};
-        for (const char* name : kTexGlobals)
+        // batch67: batch66 glass_shadows_wind_fx_2
+        // crash sig11 -- fakeTex hanya di-seed ke
+        // global orig, global rev tetap null dan
+        // CShadows::Shutdown rev deref refCount
+        // null di RwTextureDestroy. Seed kedua sisi
+        // (pola escalator/txd di bawah).
+        for (const char* name : kTexGlobals) {
             if (void** slot = c.orig<void**>(name)) *slot = fakeTex;
+            if (void** slot = c.rev<void**>(name)) *slot = fakeTex;
+        }
     }
     callBoth(kShadowsShutdown);
     // wind modifiers

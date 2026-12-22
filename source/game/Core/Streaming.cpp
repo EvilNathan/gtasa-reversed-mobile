@@ -3332,7 +3332,10 @@ void CStreaming::Init2() { // 0x5572F8
         ms_memoryAvailable = 0x3200000;
         desiredNumVehiclesLoaded = 22;
     }
-    constexpr int32 kNumInstances = 1498;
+    // batch67: A/B batch66 loaders #4 Init2 operator
+    // new[] orig 36000 vs rev 35952 = 1498*24;
+    // 36000/24 = 1500 entries in the original.
+    constexpr int32 kNumInstances = 1500;
     auto* store = new CLink<CEntity*>[kNumInstances];
     ms_rwObjectInstances.m_pStore = store;
     ms_rwObjectInstances.m_firstLink.m_pNext =

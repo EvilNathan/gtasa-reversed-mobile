@@ -912,6 +912,14 @@ const SinkDef kSinks[] = {
     {"__stack_chk_fail", nullptr, "", "", 0, A_SILENT, 0, -1, 3}, // __stack_chk_fail
     {"asinf", nullptr, "", "", 3, A_ASINF, 0, -1, 3}, // asinf
     {"snprintf", nullptr, "sui", "", 1, A_NONE, 0, -1, 3}, // snprintf
+    // Batch67: rev fortify wrapper snprintf lokal
+    // (pass_object_size) memanggil __vsnprintf_chk, orig
+    // snprintf polos -- slot GOT __vsnprintf_chk hanya di
+    // libdtrev (TERAMATI relokasi artefak batch66), jadi
+    // panggilan rev tak ter-log dan log beda di
+    // GetDataStream. Stub chk di bawah me-log baris yang
+    // sama persis dengan snprintfStub.
+    {"__vsnprintf_chk", nullptr, "sui", "", 1, A_NONE, 0, -1, 3},
     {"srand", nullptr, "", "", 0, A_SRAND, 0, -1, 3}, // srand
     {"sscanf", nullptr, "ss", "", 1, A_NONE, 0, -1, 3}, // sscanf
     {"strcat", nullptr, "", "", 2, A_STRCAT, 0, -1, 3}, // strcat
@@ -1059,6 +1067,15 @@ struct Preset {
     std::vector<long long> virtRet;
     std::vector<int> virtPtr;
     int virtCount = 0;
+    // Batch67 opt-in: virt slot 1 decoder FillBuffer
+    // (this, buffer, size, int* flag) menulis *flag = 0.
+    // CAEStreamingChannel::FillBuffer membaca flag yang
+    // tak terinisialisasi di orig; tanpa ini cabang
+    // sesudah decoder FillBuffer bergantung residu stack
+    // per sisi (batch66 streaming service: orig virt5
+    // GetSampleRate cabang next-stream, rev virt3
+    // GetStreamPlayTimeMs cabang flag==0).
+    bool virtFlagZero = false;
     std::vector<int> processedSeq;
     std::vector<uint32_t> unqueueSeq;
     int alIdBase = 1000;
@@ -1963,6 +1980,18 @@ int snprintfStub(char* dst, size_t cap, const char* fmt, ...) {
     maybeMutate("snprintf",count);
     return n;
 }
+int vsnprintfChkStub(char* dst, size_t cap, int flag, size_t objsize,
+                     const char* fmt, va_list ap) {
+    (void)flag; (void)objsize;
+    int id = sinkId("snprintf");
+    int n = std::vsnprintf(dst, cap, fmt, ap);
+    if (!recActive()) return n;
+    RecGuard recGuard;
+    ++g_sinkCount[id]; int count=g_sinkCount[id];
+    out(std::string("sink:snprintf(")+strTag(fmt)+")="+strTag(dst)+"="+num(n));
+    maybeMutate("snprintf",count);
+    return n;
+}
 void renderAddTriStub(float f0,float f1,float f2,float f3,float f4,float f5,
                       float f6,float f7,float f8,float f9,float f10,float f11,
                       float f12,float f13,float f14,float f15,
@@ -2000,6 +2029,8 @@ template <int ID> void* stubFor() {
         return (void*)&sscanfStub;
     if (nameEq(kSinks[ID].name, "snprintf"))
         return (void*)&snprintfStub;
+    if (nameEq(kSinks[ID].name, "__vsnprintf_chk"))
+        return (void*)&vsnprintfChkStub;
     if (nameEq(kSinks[ID].name,
                "_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii"))
         return (void*)&renderAddTriStub;
@@ -2067,10 +2098,12 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
                void* a5, void* a6, void* a7, float f0, float f1,
                float f2, float f3, float f4, float f5, float f6,
                float f7) {
-    (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+    (void)a2; (void)a4; (void)a5; (void)a6; (void)a7;
     (void)f2; (void)f3; (void)f4; (void)f5; (void)f6; (void)f7;
     if (!recActive()) return nullptr;
     RecGuard recGuard;
+    if (SLOT == 1 && presetState().virtFlagZero && a3)
+        *static_cast<int*>(a3) = 0;
     ++presetState().virtCount;
     int idx = presetState().virtCount - 1;
     long long ri = 0;
@@ -2991,24 +3024,47 @@ DT_TEST(batch3, b3_radio_track_station,
         "_ZN20CAERadioTrackManager17TrackRadioStationEah") {
     Sides sides;
     if (!setup(c, sides, {"_ZN20CAERadioTrackManager17TrackRadioStationEah", 0x47DEFC})) return;
+    // Batch67: seedRadio menyetel GameClockDaysWhenStopped
+    // =1, jam 10; clockDays=2, clockHours=12, jadi gate
+    // awal TrackRadioStation (GameClockHoursSince=26 > 5)
+    // return 0 di ketiga skrip lama -- utama/lama lulus
+    // vakum, reentransi gagal model mutasi hilang
+    // (batch66). Bypass gate per stasiun
+    // (GameClockDaysWhenStopped=-1 di tracking+0x27) dan
+    // elapsed nyata dari timerMs seedCommon=100000,
+    // GameTimeWhenStoppedMs seed=95000, periode
+    // 10000/20000/30000. Mutasi di sink
+    // GetRandomNumberInRange di dalam QueueUpTracks-
+    // ForStation, bukan nama real-run QueueUp itu sendiri
+    // (orig direct-bl tanpa slot GOT; mutasi nama
+    // real-run hanya terpicu sisi rev).
     script(c, "trackstation utama", [](int) {
         claimTag("_ZN20CAERadioTrackManager17TrackRadioStationEah", 0x47DEFC);
-        seedRadio(2); argVal(1, 3); argVal(2, 0);
+        seedRadio(2);
+        setV(-1, 0x100 + 3 * 0x2C + 0x27, 0, -1);
+        argVal(1, 3); argVal(2, 0);
+        // elapsed 5000 -> clamp 7000 <= p0, slot 0,
+        // OldTrackTypes[0]=2 -> QueueUp(3, index, 3)
+        g_want = {"GetRandomNumberInRange"};
     });
     script(c, "trackstation lama", [](int) {
         claimTag("_ZN20CAERadioTrackManager17TrackRadioStationEah", 0x47DEFC);
         seedRadio(2);
+        setV(-1, 0x100 + 3 * 0x2C + 0x27, 0, -1);
         setV(-1, 0x100 + 3 * 0x2C + 0x10, 3, 0);
-        setV(GB("timerMs"), 0, 4, 10000000);
         argVal(1, 3); argVal(2, 1);
+        // elapsed 100000 > p0+p1+p2 dan <= p2+154744
+        // -> QueueUp(3, index, 4), PlayTime 65000
+        g_want = {"GetRandomNumberInRange"};
     });
-    script(c, "trackstation reentransi resolve", [](int) {
+    script(c, "trackstation mutasi queue", [](int) {
         claimTag("_ZN20CAERadioTrackManager17TrackRadioStationEah", 0x47DEFC);
         seedRadio(2);
-        setV(-1, 0x100 + 12 * 0x2C + 0x10, 3, 0);
-        setV(GB("timerMs"), 0, 4, 10000000);
+        setV(-1, 0x100 + 12 * 0x2C + 0x27, 0, -1);
         argVal(1, 12); argVal(2, 0);
-        mutateAt("_ZN20CAERadioTrackManager23QueueUpTracksForStationEaPaaP14tRadioSettings",
+        // elapsed 7000 slot 0, OldTrackTypes[0]=2
+        // -> QueueUp(12, index, 4) -> GetRandomNumberInRange
+        mutateAt("_ZN15CAEAudioUtility22GetRandomNumberInRangeEii",
                  {MP(-1, 0x68, 3, 2)});
         g_want = {"mutasi("};
     });
@@ -3021,6 +3077,7 @@ DT_TEST(batch3, b3_streaming_service,
     script(c, "streaming service refill", [](int) {
         claimTag("_ZN19CAEStreamingChannel7ServiceEv", 0x486240);
         seedStreamChannel(-3);
+        presetState().virtFlagZero = true;
         g_want = {"UpdateStatus"};
     });
     script(c, "streaming service stopping", [](int) {
@@ -3032,6 +3089,7 @@ DT_TEST(batch3, b3_streaming_service,
     script(c, "streaming service mutasi status", [](int) {
         claimTag("_ZN19CAEStreamingChannel7ServiceEv", 0x486240);
         seedStreamChannel(-1);
+        presetState().virtFlagZero = true;
         mutateAt("_ZN15CAEAudioChannel12UpdateStatusEv",
                  {MP(-1, 0x24058, 3, -3)});
         g_want = {"mutasi("};

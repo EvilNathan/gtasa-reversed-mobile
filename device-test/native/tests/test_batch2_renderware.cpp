@@ -912,6 +912,17 @@ template <int S> void rec_Free(void* p) {
     logSink(S, "p=" + ptrTag(p));
     maybeMutate(S);
 }
+void rec_OpDelete(void* p) {
+    bool active_ = recActive();
+    RecGuard guard_;
+    if (!active_ || isHeapPtr(p)) {
+        if (isHeapPtr(p)) realOpDelete(p);
+        return;
+    }
+    ++g_count[kOpDelete];
+    logSink(kOpDelete, "p=" + ptrTag(p));
+    maybeMutate(kOpDelete);
+}
 template <int S> int rec_GuardAcquire(void* p) {
     bool active_ = recActive();
     RecGuard guard_;
@@ -1669,11 +1680,18 @@ void rec_RLEDecompress(void* dst, uint32_t dstSize, const void* src,
                 ",segCount=" + num(segCount));
     maybeMutate(kRLEDecompress);
 }
-void rec_GetPNGFilename(char* outBuf, const char* name) {
+// Member TextureDatabase: arg pertama this, bukan buf.
+// Recorder lama menulis "fab.png" ke objek db dan
+// melog buffer stack sebagai name.
+void rec_GetPNGFilename(void* self, char* outBuf,
+                        const char* name) {
     bool active_ = recActive(); RecGuard guard_; if (!active_) return;
     ++g_count[kGetPNGFilename];
     if (outBuf) std::strcpy(outBuf, "fab.png");
-    logSink(kGetPNGFilename, "out=" + ptrTag(outBuf) +
+    std::string bt = ptrTag(outBuf);
+    if (bt == "asing") bt = "stack";
+    logSink(kGetPNGFilename, "this=" + ptrTag(self) +
+                                 ",out=" + bt +
                                  ",name=" + strTag(name));
     maybeMutate(kGetPNGFilename);
 }
@@ -1835,6 +1853,46 @@ uintptr_t dsoExtent(uintptr_t base) {
     }
     return ext;
 }
+// Batch67: guard teardown/setup per item. Crash agregat
+// batch66 (texdb/misc/matfx/emu) tidak tertangkap guard
+// script, jadi fault save/restore global atau GOT harus
+// tidak membunuh case: item lain tetap direstore dan
+// fault dicatat ke stderr (bukan log A/B, agar tidak
+// mengasimetriskan log; case tetap fail lewat hasil
+// script/snap yang tidak utuh bila restore gagal).
+template <typename Fn>
+bool guardedVoid(const char* what, Fn&& fn) {
+    if (g_faultDepth > 0) { fn(); return true; }
+    struct sigaction sa {};
+    sa.sa_sigaction = &faultHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    struct sigaction oldSegv {}, oldBus {};
+    if (sigaction(SIGSEGV, &sa, &oldSegv) != 0 ||
+        sigaction(SIGBUS, &sa, &oldBus) != 0) {
+        fn();
+        return true;
+    }
+    if (sigsetjmp(g_faultJmp[0], 1) != 0) {
+        g_faultDepth = 0;
+        g_faultArmed = 0;
+        sigaction(SIGSEGV, &oldSegv, nullptr);
+        sigaction(SIGBUS, &oldBus, nullptr);
+        std::fprintf(stderr,
+                     "b67crumb teardown fault %s sig=%d\n",
+                     what, (int)g_faultSig);
+        std::fflush(stderr);
+        return false;
+    }
+    g_faultDepth = 1;
+    g_faultArmed = 1;
+    fn();
+    g_faultArmed = 0;
+    g_faultDepth = 0;
+    sigaction(SIGSEGV, &oldSegv, nullptr);
+    sigaction(SIGBUS, &oldBus, nullptr);
+    return true;
+}
 struct GotPatch {
     void** slot = nullptr;
     void* old = nullptr;
@@ -1856,7 +1914,9 @@ struct GotPatch {
         return true;
     }
     void restore() {
-        if (ok && slot) *slot = old;
+        guardedVoid("got-restore", [&] {
+            if (ok && slot) *slot = old;
+        });
         ok = false;
     }
 };
@@ -1890,8 +1950,11 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                bytes[side][i].assign(
-                    glob(side, i), glob(side, i) + g_gdesc[i].size);
+                guardedVoid("glob-save", [&] {
+                    bytes[side][i].assign(
+                        glob(side, i),
+                        glob(side, i) + g_gdesc[i].size);
+                });
             }
         active = true;
     }
@@ -1900,8 +1963,13 @@ struct SavedGlobals {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < g_nGlob; ++i) {
                 if (side == 1 && !g_gdesc[i].revName) continue;
-                std::memcpy(glob(side, i), bytes[side][i].data(),
-                            g_gdesc[i].size);
+                if (bytes[side][i].size() != g_gdesc[i].size)
+                    continue;
+                guardedVoid("glob-restore", [&] {
+                    std::memcpy(glob(side, i),
+                                bytes[side][i].data(),
+                                g_gdesc[i].size);
+                });
             }
         active = false;
     }
@@ -2123,6 +2191,27 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
             }
         }
     }
+    // Batch67: operator delete oportunistik. Dtor claim
+    // (mis. TextureDatabaseRuntime D0) memanggil _ZdlPv
+    // pada objek fabrikasi; tanpa recorder itu free nyata
+    // pada BSS fabrikasi = korupsi heap/crash agregat.
+    // Patch bila slot ada di sisi mana pun, tanpa syarat
+    // found (case yang tidak delete tidak gagal setup).
+    // Delete heap nyata tetap tanpa log (rec_OpDelete).
+    for (int side = 0; side < 2; ++side) {
+        for (const char* n : {"_ZdlPv", "rev__ZdlPv"}) {
+            for (void** slot : findGotSlots(
+                     g_claimFn[side][0], n)) {
+                bool dup = false;
+                for (auto& patch : s.patches)
+                    if (patch.slot == slot) dup = true;
+                if (dup) continue;
+                s.patches.emplace_back();
+                s.patches.back().apply(
+                    slot, (void*)&rec_OpDelete);
+            }
+        }
+    }
     c.check(ok, stage(6));
     return ok;
 }
@@ -2220,7 +2309,6 @@ void runGuarded(const char* what, Fn&& fn) {
         sigaction(SIGSEGV, &oldSegv, nullptr);
         sigaction(SIGBUS, &oldBus, nullptr);
         out(std::string("FAULT script=") + what +
-            " side=" + num(g_side) +
             " sig=" + num((int)g_faultSig) +
             " addr=" + ptrTag(g_faultAddr));
         return;
@@ -2252,6 +2340,11 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         for (int i = 0; i < kNumSinks; ++i) g_count[i] = 0;
         g_inClaim = false;
         g_inRecorder = false;
+        // Batch67: depth/armed bocor dari sisi/case
+        // sebelumnya membuat guard claim tidak terpasang
+        // (depth>=4) atau handler menembak tanpa guard.
+        g_faultDepth = 0;
+        g_faultArmed = 0;
         g_mutSink = -1;
         g_mutAt = 1;
         g_mutMode = 0;
@@ -3346,17 +3439,23 @@ void runNode(dt::Ctx& c) {
     auto seed = [](int side, uint32_t flags) {
         putGlobVal<uint8_t>(side, 0, 0, 0);
         zeroFab(side, 1, 0x200); // instanceData
+        // vertexStride 0x08, numVertices 0x0C,
+        // numIndices 0x3C, indexData 0x40.
+        putVal<uint32_t>(side, 1, 0x08, 48);
         putVal<uint32_t>(side, 1, 0x0C, 2);
         putFab(side, 1, 0x40, 10);
         putVal<uint32_t>(side, 1, 0x3C, 3);
         zeroFab(side, 2, 0x200); // atomic
+        putFab(side, 2, 0x30, 3); // atomic->geometry
         zeroFab(side, 3, 0x200); // geometry
         putVal<uint32_t>(side, 3, 0x10, flags);
         putVal<uint16_t>(side, 3, 0x14, 0);
         putVal<uint32_t>(side, 3, 0x24, 1);
-        putFab(side, 3, 0x40, 7);
-        putFab(side, 3, 0x48, 8);
-        putFab(side, 3, 0x88, 11);
+        // RpGeometry: preLitLum 0x40, texCoords[8] 0x48,
+        // vertexBuffer 0x88 (nol), morphTarget 0xA0.
+        putFab(side, 3, 0x40, 11);
+        putFab(side, 3, 0x48, 7);
+        putFab(side, 3, 0x50, 8);
         putFab(side, 3, 0xA0, 4);
         zeroFab(side, 4, 0x100); // morphTarget
         putFab(side, 4, 0x18, 5);
@@ -3377,11 +3476,16 @@ void runNode(dt::Ctx& c) {
            {"asing"}, "b2rw node dasar", [&](int side) {
                seed(side, 8 | 16);
                invokeClaim(0, [&](void* fn) {
+                   // 9 argumen: vertexColor + secondVertexColor
+                   // (P6RwRGBASA_); arg ke-9 lama register sampah
+                   // -> FAULT addr=NULL batch66.
                    reinterpret_cast<void (*)(void*, void*, void*,
                                              uint32_t, int, int,
-                                             unsigned char*, void*)>(fn)(
+                                             unsigned char*, void*,
+                                             void*)>(fn)(
                        fab(side, 1), fab(side, 2), fab(side, 3),
-                       8 | 16, 2, 0, fab(side, 9), fab(side, 12));
+                       8 | 16, 2, 0, fab(side, 9), nullptr,
+                       fab(side, 12));
                    out("call VertexArray " + snap());
                });
                seed(side, 8 | 16);
@@ -3487,6 +3591,11 @@ void runPlant(dt::Ctx& c) {
         zeroFab(side, 3, 0x200); // tri array (1 tri)
         putVal<uint16_t>(side, 3, 0x46, 1);
         fab(side, 3)[0x48] = 7;
+        // m_LocTriArray[0] harus tri itu sendiri; zeroFab
+        // menulis g_vt di F3[0], jadi Release menerima
+        // tri=g_vt (snapx f6 batch66). m_pNextTri/PrevTri
+        // 0x50/0x58 tetap nol.
+        putFab(side, 3, 0, 3);
         zeroFab(side, 4, 0x100); // colModel
         putFab(side, 4, 0x10, 5);
         zeroFab(side, 5, 0x100); // colData

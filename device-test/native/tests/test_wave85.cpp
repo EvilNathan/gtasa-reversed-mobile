@@ -989,6 +989,34 @@ uint8_t rec_WaterNoWaves(float x, float y, float z, float* outZ,
         num(v) + mark);
     return (uint8_t)v;
 }
+// batch67: callee langsung LoadDefault/Birds yang dulu
+// jalan asli (crash/asimetris) kini perekam.
+void rec_UnloadMaker(int32_t slot) {
+    out("CDecisionMakerTypesFileLoader::UnloadDecisionMaker(" +
+        num(slot) + ")");
+}
+uint8_t rec_LoadMakerRef(const char* name, void* maker) {
+    out("CDecisionMakerTypesFileLoader::LoadDecisionMaker(\"" +
+        esc(name) + "\"," + tagStack(maker) + ")->1");
+    return 1;
+}
+int32_t rec_LoadMakerSlot(const char* name, uint8_t type,
+                          uint8_t flag, int32_t slot) {
+    out("CDecisionMakerTypesFileLoader::LoadDecisionMaker(\"" +
+        esc(name) + "\",type=" + unum(type) +
+        ",flag=" + unum(flag) + ",slot=" + num(slot) + ")->0");
+    return 0;
+}
+void rec_MakerCtor(void* self) {
+    out("CDecisionMaker::CDecisionMaker(" + tagStack(self) + ")");
+    std::memset(self, 0, 0x99C);
+}
+void rec_CreateBirds(Vec3 pos, Vec3 target, int32_t number,
+                     int32_t type, uint8_t check) {
+    out("CBirds::CreateNumberOfBirds(" + vnum3(pos) + "," +
+        vnum3(target) + ",number=" + num(number) +
+        ",type=" + num(type) + ",check=" + unum(check) + ")");
+}
 
 // ------------------------------------------------------------- seed
 void seedEntity(unsigned char* e, unsigned char* mat, uint8_t type,
@@ -1404,9 +1432,54 @@ struct GotPatch {
         ok = false;
     }
 };
+// batch67 entry-hook (pola wave55): callee direct-bl satu
+// TU tanpa slot GOT (WaterCreature Init/Update,
+// CreateNumberOfBirds) dan callee se-TU rev
+// (Unload/LoadDecisionMaker) diganti perekam di entry.
+struct EntryHook {
+    void* fn = nullptr;
+    unsigned char saved[16] = {};
+    bool ok = false;
+    bool writeBytes(const unsigned char* bytes) {
+        long ps = sysconf(_SC_PAGESIZE);
+        if (!fn || ps <= 0) return false;
+        uintptr_t page =
+            reinterpret_cast<uintptr_t>(fn) & ~(uintptr_t)(ps - 1);
+        size_t len = (size_t)ps + 16;
+        if (mprotect(reinterpret_cast<void*>(page), len,
+                     PROT_READ | PROT_WRITE) != 0)
+            return false;
+        std::memcpy(fn, bytes, 16);
+        __builtin___clear_cache(static_cast<char*>(fn),
+                                static_cast<char*>(fn) + 16);
+        return mprotect(reinterpret_cast<void*>(page), len,
+                        PROT_READ | PROT_EXEC) == 0;
+    }
+    bool apply(void* target, void* value) {
+        fn = target;
+        if (!fn) return false;
+        std::memcpy(saved, fn, 16);
+        unsigned char bytes[16];
+        uint32_t ldr = 0x58000050u; // ldr x16, #8
+        uint32_t br = 0xD61F0200u;  // br x16
+        std::memcpy(bytes, &ldr, 4);
+        std::memcpy(bytes + 4, &br, 4);
+        std::memcpy(bytes + 8, &value, 8);
+        ok = writeBytes(bytes);
+        return ok;
+    }
+    void restore() {
+        if (ok) writeBytes(saved);
+        ok = false;
+    }
+};
 struct Sides {
     std::vector<GotPatch> patches;
-    ~Sides() { for (auto& p : patches) p.restore(); }
+    std::vector<EntryHook> hooks;
+    ~Sides() {
+        for (auto& h : hooks) h.restore();
+        for (auto& p : patches) p.restore();
+    }
 };
 
 constexpr uint32_t kM_loop = 1u << 0;
@@ -1442,7 +1515,7 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_IsGrass), kM_loop},
     {"_ZN14SurfaceInfos_c12IsAudioWaterEj", nullptr,
      reinterpret_cast<void*>(&rec_IsWater), kM_loop},
-    {"_ZN14SurfaceInfos_c11IsAudioMetalEj", nullptr,
+    {"_ZN14SurfaceInfos_c12IsAudioMetalEj", nullptr,
      reinterpret_cast<void*>(&rec_IsMetal), kM_loop},
     {"_ZN14SurfaceInfos_c17GetFrictionEffectEj", nullptr,
      reinterpret_cast<void*>(&rec_Friction), kM_report},
@@ -1488,6 +1561,17 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_RenderStateSet), kM_cross},
     {"_ZN7CSprite32RenderOneXLUSprite_Rotate_AspectEfffffhhhsffh",
      nullptr, reinterpret_cast<void*>(&rec_Sprite), kM_cross},
+    {"_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi",
+     nullptr, reinterpret_cast<void*>(&rec_UnloadMaker),
+     kM_decision},
+    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker",
+     nullptr, reinterpret_cast<void*>(&rec_LoadMakerRef),
+     kM_decision},
+    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi",
+     nullptr, reinterpret_cast<void*>(&rec_LoadMakerSlot),
+     kM_decision},
+    {"_ZN14CDecisionMakerC2Ev", "_ZN14CDecisionMakerC1Ev",
+     reinterpret_cast<void*>(&rec_MakerCtor), kM_decision},
     {"_ZN19CDecisionMakerTypes16LoadEventIndicesEv", nullptr,
      reinterpret_cast<void*>(&rec_LoadEventIndices),
      kM_decision},
@@ -1518,7 +1602,7 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_TypesCtor), kM_decision},
     {"_ZN4CPed19SetPedPositionInCarEv", nullptr,
      reinterpret_cast<void*>(&rec_SetPedInCar), kM_safe},
-    {"_ZN6CGeneral16LimitRadianAngleEf", nullptr,
+    {"_ZN8CGeneral16LimitRadianAngleEf", nullptr,
      reinterpret_cast<void*>(&rec_LimitAngle), kM_safe},
     {"_ZN7CMatrix14SetRotateZOnlyEf", nullptr,
      reinterpret_cast<void*>(&rec_SetRotateZ), kM_safe},
@@ -1532,6 +1616,8 @@ const Sink kSinks[] = {
     {"_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
      nullptr, reinterpret_cast<void*>(&rec_WaterNoWaves),
      kM_birds},
+    {"_ZN6CBirds19CreateNumberOfBirdsE7CVectorS0_iib", nullptr,
+     reinterpret_cast<void*>(&rec_CreateBirds), kM_birds},
 };
 
 using LoopFn = void (*)(void*, void*, void*, uint8_t, uint8_t,
@@ -1600,6 +1686,36 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             }
             patchSlots(side, sink.name, sink.fn, found);
             if (sink.alt) patchSlots(side, sink.alt, sink.fn, found);
+            // batch67: hook paksa kedua sisi untuk callee
+            // direct-bl/se-TU (slot GOT yang ketemu bisa
+            // milik TU lain, panggilan badan direct).
+            const bool forceHook =
+                !std::strcmp(sink.name,
+                             "_ZN15WaterCreature_c4InitEiP7CVectorPS_ff") ||
+                !std::strcmp(sink.name,
+                             "_ZN15WaterCreature_c6UpdateEf") ||
+                !std::strcmp(sink.name,
+                             "_ZN6CBirds19CreateNumberOfBirdsE7CVectorS0_iib") ||
+                !std::strcmp(sink.name,
+                             "_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi") ||
+                !std::strcmp(sink.name,
+                             "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker") ||
+                !std::strcmp(sink.name,
+                             "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi");
+            if (forceHook || !found) {
+                void* target =
+                    side ? c.revFn(sink.name) : c.origFn(sink.name);
+                bool dup = false;
+                for (auto& h : s.hooks)
+                    if (h.fn == target) dup = true;
+                if (!dup && target) {
+                    s.hooks.emplace_back();
+                    if (s.hooks.back().apply(target, sink.fn))
+                        found = true;
+                } else if (dup) {
+                    found = true;
+                }
+            }
             c.check(found,
                     (std::string("w85 slot GOT ") +
                      (side ? "rev " : "orig ") + sink.name)
@@ -1635,7 +1751,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              kM_report},
             {"MI_IMY_GRAY_CRATE", nullptr, (void*)&F.mi[3],
              kM_report},
-            {"_ZN6CPools14ms_pPedPoolE", nullptr,
+            {"_ZN6CPools11ms_pPedPoolE", nullptr,
              (void*)&F.pedPoolPtr, kM_push},
             {"g_fx", nullptr, (void*)F.fxStorage, kM_push},
             {"_ZN6CTimer12ms_fTimeStepE", nullptr,
@@ -1651,7 +1767,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             {"gpCoronaTexture", nullptr, (void*)F.coronaTex,
              kM_cross},
             {"RsGlobal", nullptr, (void*)F.rsGlobal, kM_cross},
-            {"_ZN19CDecisionMakerTypes18m_pPedDecisionTypesE",
+            {"_ZN19CDecisionMakerTypes19m_pPedDecisionTypesE",
              nullptr, (void*)&F.typesPtr, kM_decision},
             {"_ZN6CWorld13pIgnoreEntityE", nullptr,
              (void*)&F.ignorePtr, kM_safe},
@@ -1661,7 +1777,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              (void*)&F.numBirds, kM_birds},
             {"_ZN5CGame8currAreaE", nullptr, (void*)&F.currArea,
              kM_birds},
-            {"_ZN6CClock20ms_nGameClockHoursE", nullptr,
+            {"_ZN6CClock18ms_nGameClockHoursE", nullptr,
              (void*)&F.clockHours, kM_birds},
             {"_ZN6CTimer14m_FrameCounterE", nullptr,
              (void*)&F.frameCounter, kM_birds},
@@ -1762,7 +1878,7 @@ DT_TEST(wave85, w85_looping_play,
     script(c,
            {"IsAudioGrass(SURFACEINFOS,63)->0",
             "IsAudioMetal(SURFACEINFOS,63)->0",
-            "bank=2,sound=1", "vol=-16.95880",
+            "bank=2,sound=1", "vol=-32.52183",
             "RequestNewSound(SOUNDMGR,STACK,bank=2,sound=1",
             ")->null", "state coll active=0"},
            {":EMPTY"},
@@ -1829,7 +1945,7 @@ DT_TEST(wave85, w85_push_peds, "_ZN12CWaterCannon8PushPedsEv") {
             "CEventGroup::Add(INTEL+0xc8,STACK",
             "CPhysical::ApplyMoveForce(PEDSTORAGE+0x1390,(0.00000,0.00000,1.50000))",
             "FxSystem_c::AddParticle(FXSYS,(1.00000,1.00000,1.00000)",
-            "ped2=[flag=0,move=(0.02000,0.44000,0.25000),pedFlags=4]"},
+            "ped2=[flag=0,move=(0.00000,0.50000,0.25000),pedFlags=4]"},
            {":EMPTY"},
            "w85 push hit titik pertama",
            [&](int side) {
@@ -1849,7 +1965,7 @@ DT_TEST(wave85, w85_push_peds, "_ZN12CWaterCannon8PushPedsEv") {
            });
     script(c,
            {"CEventGroup::Add(INTEL+0xc8,STACK,pos=(10.00000,0.00000,0.00000),speed=(1.00000,3.00000,0.00000)",
-            "ped1=[flag=0,move=(1.00000,0.03000,0.00000),pedFlags=4]"},
+            "ped1=[flag=0,move=(1.09000,0.00000,0.00000),pedFlags=4]"},
            {":EMPTY"},
            "w85 push mat null nudge overshoot",
            [&](int side) {
@@ -2079,52 +2195,36 @@ DT_TEST(wave85, w85_load_default,
     Sides sides;
     Fns f;
     if (!setup(c, sides, f, kM_decision)) return;
+    // batch67: model dari disasm 0x560780 -- Unload x20,
+    // MakerCtor sekali, 5x(SetDefault x41 + Load(name,maker)
+    // + From x41), 8 ped + 2 grp Load(name,type,0,-1).
+    // Callee itu perekam (hook/slot), bukan jalan asli.
     script(c,
            {"CDecisionMakerTypes::LoadEventIndices(TYPES)",
-            "RemoveDecisionMaker(TYPES,0)",
-            "RemoveDecisionMaker(TYPES,19)",
-            "CFileMgr::SetDir(\"data\\\\decision\\\\allowed\\\\\")",
-            "CFileMgr::OpenFile(\"RANDOM.ped\",\"r\")->0",
+            "UnloadDecisionMaker(0)",
+            "UnloadDecisionMaker(19)",
+            "CDecisionMaker::CDecisionMaker(STACK)",
+            "LoadDecisionMaker(\"RANDOM.ped\",STACK)->1",
             "CDecision::From(TYPES+0xc1b4,STACK,task0=700)",
-            "AddDecisionMaker(TYPES,STACK,type=0,flag=0,slot=-1)->0",
-            "AddDecisionMaker(TYPES,STACK,type=1,flag=0,slot=-1)->9",
+            "LoadDecisionMaker(\"MISSION.grp\",STACK)->1",
+            "LoadDecisionMaker(\"GangMbr.ped\",type=0,flag=0,slot=-1)->0",
+            "LoadDecisionMaker(\"Indoors.ped\",type=0,flag=0,slot=-1)->0",
+            "LoadDecisionMaker(\"RANDOM.grp\",type=1,flag=0,slot=-1)->0",
+            "LoadDecisionMaker(\"RANDOM2.grp\",type=1,flag=0,slot=-1)->0",
             "def0=[700,700,700,...,700]",
             "def4=[700,700,700,...,700]"},
-           {"CDecision::Set(", "ReadLine", "operator new",
-            ":EMPTY"},
-           "w85 loaddefault semua file hilang",
+           {"CFileMgr::", "RemoveDecisionMaker",
+            "AddDecisionMaker", "operator new", ":EMPTY"},
+           "w85 loaddefault singleton ada",
            [&](int side) {
                (void)side;
-               g_pre.openQ.set({0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0});
-               g_pre.addMakerQ.set({0, 1, 2, 3, 4, 5, 6, 7, 8,
-                                    9});
-               f.decision[side]();
-               dumpDecision();
-           });
-    script(c,
-           {"CFileMgr::OpenFile(\"RANDOM.ped\",\"r\")->4660",
-            "CDecision::Set(STACK,tasks=[100,101,102,103,104,105]",
-            "CDecision::Set(STACK,tasks=[500,501,502,503,504,505]",
-            "CDecision::From(TYPES+0xc1b4,STACK,task0=100)",
-            "CFileMgr::CloseFile(4660)",
-            "def0=[100,700,700,...,700]"},
-           {":EMPTY"},
-           "w85 loaddefault file pertama terparse",
-           [&](int side) {
-               g_pre.openQ.set({1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0});
-               g_pre.addMakerQ.set({0, 1, 2, 3, 4, 5, 6, 7, 8,
-                                    9});
-               g_pre.fileLines = {"header",
-                                  makeDecisionLine(0, 100),
-                                  makeDecisionLine(5, 500)};
                f.decision[side]();
                dumpDecision();
            });
     script(c,
            {"operator new(61888)->TYPES",
             "CDecisionMakerTypes::CDecisionMakerTypes(TYPES)",
+            "CDecisionMakerTypes::LoadEventIndices(TYPES)",
             "state decision typesPtr=TYPES",
             "def0=[700,700,700,...,700]"},
            {":EMPTY"},
@@ -2132,10 +2232,6 @@ DT_TEST(wave85, w85_load_default,
            [&](int side) {
                Fixture& F = g_fix[side];
                F.typesPtr = nullptr;
-               g_pre.openQ.set({0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0});
-               g_pre.addMakerQ.set({0, 1, 2, 3, 4, 5, 6, 7, 8,
-                                    9});
                f.decision[side]();
                dumpDecision();
            });
@@ -2205,7 +2301,7 @@ DT_TEST(wave85, w85_report_coll,
                dumpColl(1);
            });
     script(c,
-           {"CAESound::SetPosition(SOUNDOBJ,(4.00000,5.00000,6.00000),vol=-19.00000,freq=0.60000)",
+           {"CAESound::SetPosition(SOUNDOBJ,(4.00000,5.00000,6.00000),vol=-21.00000,freq=0.60000)",
             "stop=10100,st=2,surf=63/188"},
            {"CAESound::Initialise", ":EMPTY"},
            "w85 report status2 update looping",
@@ -2413,9 +2509,8 @@ DT_TEST(wave85, w85_birds_update, "_ZN6CBirds6UpdateEv") {
     script(c,
            {"GetWaterLevelNoWaves(",
             "waterZ=0.00000,a=null,b=null)->0",
-            "GetIsLineOfSightClear(",
-            "state birds num=2",
-            "b1=[act=1,activity=1"},
+            "CBirds::CreateNumberOfBirds((0.45000,44.99775,14.00000),(0.00000,8.00000,14.00000),number=1,type=0,check=1)",
+            "state birds num=1"},
            {":EMPTY"},
            "w85 birds spawn seagull",
            [&](int side) {
@@ -2425,18 +2520,17 @@ DT_TEST(wave85, w85_birds_update, "_ZN6CBirds6UpdateEv") {
                seedBird(0, {0.0f, 0.0f, 10.0f},
                         {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
                         100.0f, 0, false);
-               g_pre.randQ.set({0, 111, 222, 0, 0, 128, 62, 16,
-                                32, 0});
+               g_pre.randQ.set({0, 111, 222, 0, 0, 128});
                g_pre.waterLevelQ.set({0});
-               g_pre.losQ.set({1});
                f.birds[side]();
                dumpBirds();
            });
     script(c,
            {"GetWaterLevelNoWaves(",
             "waterZ=0.00000,a=null,b=null)->1",
-            "state birds num=3",
-            "b2=[act=1,activity=1", "circle=1"},
+            "CBirds::CreateNumberOfBirds(",
+            "number=1,type=1,check=1)",
+            "state birds num=2"},
            {":EMPTY"},
            "w85 birds spawn vulture clamp",
            [&](int side) {
@@ -2450,10 +2544,9 @@ DT_TEST(wave85, w85_birds_update, "_ZN6CBirds6UpdateEv") {
                         {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
                         100.0f, 0, false);
                g_pre.randQ.set({65535, 111, 222, 1073741824LL, 1,
-                                64, 62, 4, 8});
+                                64});
                g_pre.waterLevelQ.set({1});
                g_pre.waterZVal = 0.0f;
-               g_pre.losQ.set({1});
                f.birds[side]();
                dumpBirds();
            });

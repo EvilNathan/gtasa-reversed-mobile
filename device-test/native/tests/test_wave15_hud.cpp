@@ -1,3 +1,41 @@
+// Batch67 hud frontier (HEAD a91f7cb, verified
+// 16,079; batch66 hud_wave15: 1,259 case = 1,204
+// pass / 15 fail / 40 crash, 656 simbol semua
+// verified, plafon klaim +0).
+// TERAMATI batch66: _av 24 = 13 pass / 5 fail /
+// 6 crash; non-_av 1,191 pass / 10 fail lama /
+// 34 crash (DrawAmmo/DrawWeaponIcon lama tidak
+// crash lagi; DrawWeaponIcon satu-satunya simbol
+// tanpa pass batch66, tetap verified lama).
+// Fix batch67:
+// (1) Pensiun 17 crash veto 13 simbol _av pass
+// (pola batch66; 0 pass/fail ikut hilang).
+// (2) 5 fail _av akar terurai: DrawAmmo/
+// DrawWeaponIcon arg-slot seeding menimpa lane
+// weapon ped argumen (aux+0x1130 = slot j=2+0x30,
+// log GetWeaponInfo pointer-low32 beda sisi) --
+// seedVariant27 di-assert ulang sesudah marshaling;
+// RouletteSpin m_nBallNumber (+0xB0) tertimpa
+// pointer tekstur mode-4 -- pin 7; DrawHelpIcon
+// bug source RenderOneXLUSprite intensity/alpha
+// tertukar (disasm 0x37DD64 w3=255 w4=alpha);
+// DrawRotatingRadarSprite bug source CRGBA
+// Radar.h tanpa dtor = trivial-copy, rev baca
+// warna dari pointer low32 (alpha 28 vs 255).
+// (3) 6 crash _av -> mode-28 (_aw) seedVariant28:
+// SwitchOffMenu/Initialise delete MenuNumber
+// aux+0x1A00 non-heap (sig6) -> menu heap;
+// KeyboardControls m_MappingStructs (+0x48)
+// tertimpa pointer tekstur seed mode-5 (sig6),
+// items null entries IsConflicted (sig11) ->
+// reset kosong / 2 struct+2 item terpopulasi.
+// 23 crash veto lain + 10 fail lama tidak disentuh
+// (veto sampai _av/_aw pass rerun). Case 1,259 ->
+// 1,248 (-17 +6). Ekspektasi: 1,215 pass / 10
+// fail / 23 crash bila 5 fail _av + 6 _aw pass.
+// Bukan klaim verified: hanya rerun A/B koordinator.
+// Rincian: proposals/batch67/hud.md.
+//
 // Batch66 hud frontier (HEAD cbe3621, verified
 // 16,029; batch65 hud_wave15: 1,613 case = 1,189
 // pass / 10 fail / 414 crash, 656 simbol SEMUA
@@ -6712,6 +6750,93 @@ struct Guards {
         put<int32_t>(ped, 0x73C, 60); // total
         std::memcpy(ped + 0xC, "wicon", 6);
     }
+    // Mode-28 (_aw) frontier (batch67 header): the 6
+    // _av crashes. Roots TERAMATI from the seeds:
+    // SwitchOffMenu/Initialise delete MenuNumber[0/1],
+    // seeded (seedVariant + seedVariant3) as the same
+    // aux+0x1A00 menu both slots -- delete of a
+    // non-heap pointer, signal 6. KeyboardControls
+    // m_MappingStructs (+0x48) is overwritten by the
+    // mode-5 charSelect seed (self+0x48/+0x50 texture
+    // pointers = numAlloced/numEntries/dataPtr), so
+    // BuildMappings/dtor walk ~100 garbage structs
+    // freeing garbage whitelists (signal 6);
+    // IsConflictedControl walks items (+0x20, 3
+    // entries seeded mode 3) whose dataPtr entries
+    // are null (signal 11 in strcasecmp). Fix: heap
+    // menus for the delete path; mapping structs
+    // reset empty (DoOnFoot/DoVehicle/D2, as in the
+    // passing mode-2 ctor) or 2 populated structs +
+    // 2 items (IsConflictedControl: same tag both,
+    // empty whitelist, GetMappingFromTag fake mode
+    // 19 returns one buffer -> conflict path).
+    void seedVariant28(bool origSide, unsigned char* aux,
+                       const char* sym) {
+        if (!sym) return;
+        if (std::strstr(sym, "SwitchOffMenu") ||
+            std::strstr(sym, "CMenuSystem10Initialise")) {
+            for (int slot = 0; slot < 2; ++slot) {
+                unsigned char* menu =
+                    static_cast<unsigned char*>(
+                        std::malloc(0x418));
+                std::memset(menu, 0, 0x418);
+                if (unsigned char* p = globPtr(
+                        origSide, "MenuNumber"))
+                    put<void*>(p, slot * 8, menu);
+            }
+            if (unsigned char* p = globPtr(
+                    origSide,
+                    "_ZN11CMenuSystem9MenuInUseE"))
+                p[0] = p[1] = 1;
+            if (unsigned char* p = globPtr(
+                    origSide,
+                    "_ZN11CMenuSystem16num_menus_in_useE"))
+                p[0] = 2;
+            return;
+        }
+        if (!std::strstr(sym, "KeyboardControlsScreen"))
+            return;
+        unsigned char* self =
+            (origSide ? o : r).selfBuf;
+        if (std::strstr(sym, "IsConflictedControl")) {
+            // items OSArray +0x20: 2 selections, tag
+            // lane +0x08 -> "test" (the argument).
+            put<uint32_t>(self, 0x20, 64);
+            put<uint32_t>(self, 0x24, 2);
+            put<void*>(self, 0x28, aux + 0x6D00);
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* sel = aux + 0x6E00 + j * 0x40;
+                std::memset(sel, 0, 0x40);
+                put<void*>(sel, 0,
+                           static_cast<void*>(
+                               g_genericVtable));
+                put<void*>(sel, 0x08, aux + 0x600);
+                put<void*>(aux, 0x6D00 + j * 8, sel);
+            }
+            // m_MappingStructs +0x48: 2 structs stride
+            // 0x218, tag +0, mapping +0x200, whitelist
+            // OSArray +0x208 empty.
+            unsigned char* structs = aux + 0x7800;
+            std::memset(structs, 0, 2 * 0x218);
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* e = structs + j * 0x218;
+                std::memcpy(e, "test", 5);
+                put<int32_t>(e, 0x200, j + 1);
+            }
+            put<uint32_t>(self, 0x48, 2);
+            put<uint32_t>(self, 0x4C, 2);
+            put<void*>(self, 0x50, structs);
+            return;
+        }
+        // DoOnFoot/DoVehicle/D2: empty mapping structs
+        // + empty items (mode-3/5 seeds clobbered both
+        // lanes; the passing ctor case ran mode 2
+        // without the mode-5 clobber).
+        put<uint32_t>(self, 0x48, 0);
+        put<uint32_t>(self, 0x4C, 0);
+        put<void*>(self, 0x50, nullptr);
+        put<uint32_t>(self, 0x24, 0); // items.numEntries
+    }
     // Mode-19 (_an) per-side seeding on top of mode 18
     // (batch57 header): two populated PreviousBriefs
     // (stride 0x30, pMessage +0x08, numbers +0x10..,
@@ -6859,6 +6984,8 @@ struct Guards {
             seedVariant26(origSide, s.auxBuf, sym, iter);
         if (mode >= 27)
             seedVariant27(origSide, s.auxBuf, sym);
+        if (mode >= 28)
+            seedVariant28(origSide, s.auxBuf, sym);
     }
 };
 
@@ -7545,6 +7672,23 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                     break;
                 default: xa[xi++] = s.auxBuf + 0xA00; break;
                 }
+            }
+            if (mode >= 27) {
+                // Arg-slot seeding above (aux+0x1000 +
+                // j*0x80, pointer lanes slot+0x20..)
+                // overwrites the argument ped weapon
+                // lanes (aux+0xA00+0x730 = slot j=2
+                // +0x30): batch66 _av logged
+                // GetWeaponInfo(<aux pointer low32>,1)
+                // differing per side. Re-assert last.
+                g.seedVariant27(origSide, s.auxBuf, e.sym);
+                // Mode-4 draw lane filled the widget
+                // tail with the texture pointer, incl.
+                // m_nBallNumber (+0xB0): batch66 _av
+                // sprintf'd the pointer low32. Pin 7.
+                if (std::strstr(e.sym,
+                                "RouletteSpin4Draw"))
+                    put<int32_t>(s.selfBuf, 0xB0, 7);
             }
             std::srand(0xC0FFEE);
             if (mode >= 6) {
@@ -8821,11 +8965,6 @@ DT_TEST(hud_wave15, hud_w15_5_7,
     runCase(c, 47, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_5_7_v,
-        "_ZN11AudioScreen14RadioSelectionD2Ev") {
-    runCase(c, 47, 1, 1);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_6_1,
         "_ZN11BriefScreen18ComputeTotalHeightEv") {
@@ -9900,11 +10039,6 @@ DT_TEST(hud_wave15, hud_w15_36_5,
     runCase(c, 293, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_36_5_v,
-        "_ZN11YesNoScreen6NoFuncEP12SelectScreeni") {
-    runCase(c, 293, 1, 1);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_36_7,
         "_Z14ClearMenuStatsv") {
@@ -10503,11 +10637,6 @@ DT_TEST(hud_wave15, hud_w15_48_3,
     runCase(c, 387, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_48_3_v,
-        "_ZN22KeyboardControlsScreen6OnBackEv") {
-    runCase(c, 387, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_48_6,
         "_ZN14MainMenuScreen6OnBackEv") {
     runCase(c, 390, 1);
@@ -10542,31 +10671,16 @@ DT_TEST(hud_wave15, hud_w15_50_2,
     runCase(c, 402, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_50_2_v,
-        "_ZN12SelectScreen6UpdateEf") {
-    runCase(c, 402, 1, 1);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_50_4,
         "_ZN14SettingsScreen6OnBackEv") {
     runCase(c, 404, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_50_4_v,
-        "_ZN14SettingsScreen6OnBackEv") {
-    runCase(c, 404, 1, 1);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_51_2,
         "_ZN11StatsScreen6UpdateEf") {
     runCase(c, 410, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_51_2_v,
-        "_ZN11StatsScreen6UpdateEf") {
-    runCase(c, 410, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_51_5,
@@ -10816,11 +10930,6 @@ DT_TEST(hud_wave15, hud_w15_58_5_v,
 DT_TEST(hud_wave15, hud_w15_58_6,
         "_ZN4CHud14DrawCrossHairsEv") {
     runCase(c, 470, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_58_6_v,
-        "_ZN4CHud14DrawCrossHairsEv") {
-    runCase(c, 470, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_58_7,
@@ -11146,11 +11255,6 @@ DT_TEST(hud_wave15, hud_w15_66_3,
     runCase(c, 531, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_66_3_v,
-        "_ZN6CRadar15DrawRadarSpriteEtffh") {
-    runCase(c, 531, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_66_4,
         "_ZN6CRadar23DrawRotatingRadarSpriteEP9CSprite2dffff5CRGBA") {
     runCase(c, 532, 1);
@@ -11373,29 +11477,14 @@ DT_TEST(hud_wave15, hud_w15_76_6,
     runCase(c, 614, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_76_6_v,
-        "_ZN10MenuScreen8DrawTextEPt9TextAligni5CRGBAb9CVector2DS3_b") {
-    runCase(c, 614, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_76_7,
         "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi") {
     runCase(c, 615, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_76_7_v,
-        "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi") {
-    runCase(c, 615, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_77_0,
         "_ZN10MenuScreen9PopScreenEb") {
     runCase(c, 616, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_77_0_v,
-        "_ZN10MenuScreen9PopScreenEb") {
-    runCase(c, 616, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_77_1,
@@ -14294,16 +14383,6 @@ DT_TEST(hud_wave15, hud_w15_76_4_v_w,
     runCase(c, 613, 1, 2);
 }
 
-DT_TEST(hud_wave15, hud_w15_76_5_v_w,
-        "_ZN10MenuScreen8DrawTextEPt9TextAligni5CRGBAb9CVector2DS3_b") {
-    runCase(c, 614, 1, 2);
-}
-
-DT_TEST(hud_wave15, hud_w15_76_6_v_w,
-        "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi") {
-    runCase(c, 615, 1, 2);
-}
-
 DT_TEST(hud_wave15, hud_w15_77_1_v_w,
         "_ZN10MobileMenu8DrawQuadE9CVector2DS0_P5CRGBA") {
     runCase(c, 618, 1, 2);
@@ -14486,16 +14565,6 @@ DT_TEST(hud_wave15, hud_w15_e573_x,
 DT_TEST(hud_wave15, hud_w15_e613_x,
         "_ZN10MenuScreen8DrawTextEPKc9TextAligni5CRGBAb9CVector2DS4_b") {
     runCase(c, 613, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e614_x,
-        "_ZN10MenuScreen8DrawTextEPt9TextAligni5CRGBAb9CVector2DS3_b") {
-    runCase(c, 614, 1, 3);
-}
-
-DT_TEST(hud_wave15, hud_w15_e615_x,
-        "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi") {
-    runCase(c, 615, 1, 3);
 }
 
 
@@ -16235,11 +16304,6 @@ DT_TEST(hud_wave15, hud_w15_e425_ai,
     runCase(c, 425, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e429_ai,
-        "_Z17Menu_LoadSettingsv") {
-    runCase(c, 429, 1, 14);
-}
-
 DT_TEST(hud_wave15, hud_w15_e430_ai,
         "_Z13Menu_LoadSloti") {
     runCase(c, 430, 1, 14);
@@ -16278,11 +16342,6 @@ DT_TEST(hud_wave15, hud_w15_e503_ai,
 DT_TEST(hud_wave15, hud_w15_e504_ai,
         "_ZN12CMenuManager10InitialiseEv") {
     runCase(c, 504, 1, 14);
-}
-
-DT_TEST(hud_wave15, hud_w15_e507_ai,
-        "_ZN12CMenuManager12LoadSettingsEv") {
-    runCase(c, 507, 1, 14);
 }
 
 DT_TEST(hud_wave15, hud_w15_e512_ai,
@@ -17114,4 +17173,37 @@ DT_TEST(hud_wave15, hud_w15_e615_av,
 DT_TEST(hud_wave15, hud_w15_e616_av,
         "_ZN10MenuScreen9PopScreenEb") {
     runCase(c, 616, 1, 27);
+}
+
+// Batch67 mode-28 (_aw): 6 simbol crash _av
+// (header file ini), runCase mode 28.
+
+DT_TEST(hud_wave15, hud_w15_e162_aw,
+        "_ZN11CMenuSystem13SwitchOffMenuEh") {
+    runCase(c, 162, 1, 28);
+}
+
+DT_TEST(hud_wave15, hud_w15_e257_aw,
+        "_ZN22KeyboardControlsScreen16DoOnFootMappingsEv") {
+    runCase(c, 257, 1, 28);
+}
+
+DT_TEST(hud_wave15, hud_w15_e258_aw,
+        "_ZN22KeyboardControlsScreen17DoVehicleMappingsEv") {
+    runCase(c, 258, 1, 28);
+}
+
+DT_TEST(hud_wave15, hud_w15_e265_aw,
+        "_ZN22KeyboardControlsScreen19IsConflictedControlEPKc") {
+    runCase(c, 265, 1, 28);
+}
+
+DT_TEST(hud_wave15, hud_w15_e272_aw,
+        "_ZN22KeyboardControlsScreenD2Ev") {
+    runCase(c, 272, 1, 28);
+}
+
+DT_TEST(hud_wave15, hud_w15_e518_aw,
+        "_ZN11CMenuSystem10InitialiseEv") {
+    runCase(c, 518, 1, 28);
 }

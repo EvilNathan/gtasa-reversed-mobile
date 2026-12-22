@@ -2208,9 +2208,9 @@ void case_batch3_png(dt::Ctx& c, int family) {
         // hash beda colormapped/andmap bisa dilokalisasi
         // (piksel tertulis vs pola/mutasi).
         std::string buf16;
-        for (int i = 0; i < 16; ++i)
+        for (int i = 0; i < 32; ++i) // batch67 buf32
             buf16 += num(x.buffer[i]) + ",";
-        out(std::string(tag) + " buf16=" + buf16 + " buffer=" +
+        out(std::string(tag) + " buf32=" + buf16 + " buffer=" +
             hashBytes(x.buffer, 1024) +
             " colormap=" + hashBytes(x.colormap, 1024) +
             " processing=" + num(atc<int>(x.display, 0x48)) +
@@ -3225,7 +3225,8 @@ void case_batch3_alc(dt::Ctx& c) {
                         4, "LastNullDeviceError", lastNullErr,
                         guard);
     ok &= resolveGlobal(
-        c, 0x8B4640, {"rev__ZN12_GLOBAL__N_19gHrtfListE"}, 8,
+        c, 0x8B4640,
+        {"rev_LoadedHrtfs", "rev__ZN12_GLOBAL__N_19gHrtfListE"}, 8,
         "LoadedHrtfs", loadedHrtfs, guard);
     ok &= resolveGlobal(c, 0x8B41F0, {"rev_cfgBlocks"}, 8,
                         "cfgBlocks", cfgBlocks, guard);
@@ -4425,8 +4426,16 @@ void case_batch3_jpeg(dt::Ctx& c, int family) { // batch65 split: 0=raster 1=dec
                     bh += hashBytes(
                               (unsigned char*)blockData[b], 128) +
                           ";";
+                // Batch67: koefisien blok terakhir (batch66
+                // hanya hash blok6 beda) di baris sama.
+                std::string lastCoef;
+                if (i == 0)
+                    for (int j = 0; j < 64; ++j)
+                        lastCoef +=
+                            num(blockData[blocks - 1][j]) + ",";
                 out("mcu kind=" + num(kind) + " i=" + num(i) +
                     " rc=" + num(r) + " blocks=" + bh +
+                    " last=" + lastCoef +
                     " insufficient=" +
                     num(entropy ? atc<unsigned char>(entropy, 0x10)
                                 : 0) +

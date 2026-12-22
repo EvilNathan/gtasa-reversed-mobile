@@ -225,8 +225,13 @@ void RQ_Command_rqSelectShader(char*& p) {
         if (sub == 6) { // bones, no index field
             int32 location = shader->bonesLocation;
             int32 count = Load<int32>(p);
+            // Producer SetBonesConstant: sub(6), count,
+            // QueueAlign8(), data. p menunjuk count
+            // (sub sejajar 8, count di +4), jadi data =
+            // Align8(p + 4). Align8(p + 11) lama membaca
+            // 8 byte terlambat (batch66 glUniform4fv).
             const float* data =
-                reinterpret_cast<const float*>(Align8(p + 11));
+                reinterpret_cast<const float*>(Align8(p + 4));
             p = const_cast<char*>(
                 reinterpret_cast<const char*>(data)) +
                 (uint32)(count * 16);

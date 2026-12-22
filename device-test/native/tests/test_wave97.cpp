@@ -347,6 +347,8 @@ struct Fixture {
     void* eventVtable[16];
     void* taskVtable[16];
     void* decisionPtr;
+    float brush;
+    float gangStop;
     float followRadius;
     float followSlow;
     uint32_t timerMs;
@@ -381,6 +383,11 @@ struct Preset {
     int32_t decidedFacial = -5;
     int32_t shrinkCount = -1;
     int32_t addCalls = 0;
+    int32_t moveState = 0;
+    int32_t findGang = 0;
+    int32_t find917 = 0;
+    int32_t find900 = 0;
+    int32_t findSeek = 0;
 };
 Preset g_pre;
 
@@ -559,6 +566,32 @@ void* rec_FallAndGetUpCtor(void* t, int32_t a, int32_t b) {
 void* rec_HitResponseCtor(void* t, int32_t a) {
     out("HitResponseCtor(" + tagPtr(t) + "," + num(a) + ")");
     return t;
+}
+
+void* rec_FindTaskByType(void* intel, int32_t type) {
+    Fixture& F = g_fix[g_side];
+    void* r = type == 1207 && g_pre.findGang ? (void*)F.taskA
+              : type == 900 && g_pre.find900 ? (void*)F.fight
+              : type == 907 && g_pre.findSeek ? (void*)F.useGun
+                                              : nullptr;
+    out("FindTaskByType(" + tagPtr(intel) + "," + num(type) + ")->" +
+        tagPtr(r));
+    return r;
+}
+void* rec_FindActiveTaskByType(void* mgr, int32_t type) {
+    Fixture& F = g_fix[g_side];
+    void* r = type == 917 && g_pre.find917 ? (void*)F.entB : nullptr;
+    out("FindActiveTaskByType(" + tagPtr(mgr) + "," + num(type) +
+        ")->" + tagPtr(r));
+    return r;
+}
+int32_t rec_GetMoveState(void* intel) {
+    out("GetMoveStateFromGoToTask(" + tagPtr(intel) + ")->" +
+        num(g_pre.moveState));
+    return g_pre.moveState;
+}
+void rec_Normalise(Vec3* v) {
+    out("Normalise(" + (v ? vnum(*v) : std::string("null")) + ")");
 }
 
 // SetPedOutCar sinks. Byte task +0x1C/+0x1F ditulis badan
@@ -760,6 +793,8 @@ void resetState(int side) {
     wr<int32_t>(F.combo, 0x88, 55);
     wr<int32_t>(F.combo, 0x110, 66);
     F.decisionPtr = F.decision;
+    F.brush = 1.5f;
+    F.gangStop = 2.0f;
     F.followRadius = 1.75f;
     F.followSlow = 0.875f;
     F.timerMs = 123456;
@@ -770,8 +805,8 @@ void dumpHandler() {
     Fixture& F = g_fix[g_side];
     out("state resp=" + tagPtr(rd<void*>(F.handler, 0x40)) +
         " say=" + tagPtr(rd<void*>(F.handler, 0x50)) +
-        " pedFlags588=" + hexnum(rd<uint32_t>(F.ped, 0x588)) +
-        " otherFlags588=" + hexnum(rd<uint32_t>(F.other, 0x588)));
+        " pedFlags58c=" + hexnum(rd<uint32_t>(F.ped, 0x58C)) +
+        " otherFlags58c=" + hexnum(rd<uint32_t>(F.other, 0x58C)));
 }
 void dumpArena(int idx) {
     Fixture& F = g_fix[g_side];
@@ -914,7 +949,7 @@ const Sink kSinks[] = {
      kM_death | kM_dmg},
     {"_ZNK12CTaskManager21GetSimplestActiveTaskEv", nullptr,
      reinterpret_cast<void*>(&rec_GetSimplestTask),
-     kM_death | kM_dmg},
+     kM_death | kM_dmg | kM_coll},
     {"_ZNK16CPedIntelligence15GetTaskFightingEv", nullptr,
      reinterpret_cast<void*>(&rec_GetTaskFighting),
      kM_death | kM_dmg},
@@ -967,6 +1002,14 @@ const Sink kSinks[] = {
     {"_ZN23CTaskComplexHitResponseC1Ei",
      "_ZN23CTaskComplexHitResponseC2Ei",
      reinterpret_cast<void*>(&rec_HitResponseCtor), kM_coll},
+    {"_ZNK16CPedIntelligence14FindTaskByTypeEi", nullptr,
+     reinterpret_cast<void*>(&rec_FindTaskByType), kM_coll},
+    {"_ZNK12CTaskManager20FindActiveTaskByTypeEi", nullptr,
+     reinterpret_cast<void*>(&rec_FindActiveTaskByType), kM_coll},
+    {"_ZNK16CPedIntelligence24GetMoveStateFromGoToTaskEv", nullptr,
+     reinterpret_cast<void*>(&rec_GetMoveState), kM_coll},
+    {"_ZN7CVector9NormaliseEv", nullptr,
+     reinterpret_cast<void*>(&rec_Normalise), kM_coll},
 };
 
 struct Fns {
@@ -1046,9 +1089,13 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             {"_ZN6CCheat15m_aCheatsActiveE", nullptr,
              (void*)F.cheats, kM_death},
             {"_ZN6CTimer22m_snTimeInMillisecondsE", nullptr,
-             (void*)&F.timerMs, kM_dmg},
+             (void*)&F.timerMs, kM_dmg | kM_coll},
             {"_ZN19CDecisionMakerTypes19m_pPedDecisionTypesE",
              nullptr, (void*)&F.decisionPtr, kM_resp},
+            {"_ZN25CEventPedCollisionWithPed21ms_fPedBrushKnockdownE",
+             nullptr, (void*)&F.brush, kM_coll},
+            {"_ZN24CTaskComplexGangFollower25ms_fDistFromLeaderCanStopE",
+             nullptr, (void*)&F.gangStop, kM_coll},
         };
         for (const Global& g : globals) {
             if (!(g.mask & want)) continue;
@@ -1172,13 +1219,15 @@ DT_TEST(wave97, w97_ev_resptype,
     script(c,
            {"GetEventType(event)->31",
             "ComputeEventSourceType(event,ped)->7",
-            "MakeDecision(decision,ped,31,7,0,-1,-1,-1,-1,0)"
+            "MakeDecision(decision,ped,31,7,0,-1,-1,-1,291,0)"
             "->task291/facial-5",
-            "MakeDecision(decision,ped,31,7,1,-1,-1,-1,-1,0)"
+            "MakeDecision(decision,ped,31,7,0,-1,-1,-1,292,0)"
+            "->task291/facial-5",
+            "MakeDecision(decision,ped,31,7,1,-1,-1,-1,291,0)"
             "->task291/facial-5",
             "GlobalNew(61952)->decisionArena",
             "DecisionMakerTypesCtor(decisionArena)",
-            "MakeDecision(decisionArena,ped,31,7,0,-1,-1,-1,-1,0)"
+            "MakeDecision(decisionArena,ped,31,7,0,-1,-1,-1,291,0)"
             "->task291/facial-5",
             "respType=1", "respType=0",
             "decisionPtr=decision", "decisionPtr=decisionArena"},
@@ -1413,7 +1462,7 @@ DT_TEST(wave97, w97_ev_dmganim,
             "dmg group=0 anim=28", "dmg group=9 anim=173",
             "dmg group=9 anim=182", "dmg group=9 anim=40",
             "dmg group=9 anim=37", "dmg group=9 anim=183",
-            "dmg group=9 anim=171", "dmg group=0 anim=12",
+            "dmg group=9 anim=171", "dmg group=0 anim=192",
             "ApplyMoveForce(ped,(3.535534,3.535534,5.000000))",
             "ApplyMoveForce(ped,(7.071068,7.071068,5.000000))",
             "pd34=125956", "pd34=125956",
@@ -1588,7 +1637,7 @@ DT_TEST(wave97, w97_ev_dmganim,
                g_pre.isPlayerPed = 1;
                wr<void*>(F.ped, 0x540, F.playerData);
                run(false);
-               // Abort akhir tak bisa -> anim12; bisa -> tetap.
+               // Abort akhir tak bisa -> anim192; bisa -> tetap.
                seed(10, 4, 1, true);
                g_pre.active = 1;
                g_pre.abortable = 0;
@@ -1606,27 +1655,57 @@ DT_TEST(wave97, w97_ev_pedcollped,
     if (!setup(c, sides, f, kM_coll)) return;
     using Fn = void (*)(void*, void*, void*, void*);
     script(c,
-           {"GetPedsGroup(ped)->grp", "GetPedsGroup(other)->grp2",
-            "GetLeader(grp)->other", "GetLeader(grp)->ped",
-            "otherFlags588=0x400", "pedFlags588=0x400",
-            "IsPlayer(other)->1",
-            "LookAt(ik,CompPedCollPedResp,ped,other,2000,5,null,"
-            "1,0.250000,500,3,0)",
+           {"GetSimplestActiveTask(intelB+0x8)->null",
+            "GetPedsGroup(ped)->grp", "GetPedsGroup(ped)->null",
+            "GetPedsGroup(other)->grp",
+            "GetPedsGroup(other)->grp2",
+            "GetPedsGroup(other)->null",
+            "GetLeader(grp+0x10)->other",
+            "GetLeader(grp+0x10)->ped",
+            "GetLeader(grp+0x10)->null",
+            "GetLeader(grp2+0x10)->null",
+            "otherFlags58c=0x80000000", "pedFlags58c=0x80000000",
+            "IsPlayer(other)->1", "IsPlayer(other)->0",
+            "GetMoveStateFromGoToTask(intel)->0",
+            "GetMoveStateFromGoToTask(intel)->1",
+            "FindTaskByType(intel,1207)->null",
+            "FindTaskByType(intel,1207)->taskA",
+            "FindActiveTaskByType(intel+0x8,917)->null",
+            "FindActiveTaskByType(intel+0x8,917)->entB",
+            "FindTaskByType(intel,900)->null",
+            "FindTaskByType(intel,900)->fight",
+            "FindTaskByType(intel,907)->null",
+            "FindTaskByType(intel,907)->useGun",
+            "Normalise((0.000000,-1.000000,0.000000))",
             "EvasiveStepCtor(arena0,other,(0.000000,-1.000000,"
             "0.000000))",
-            "arena0fields vtbl=vtblSay+16", "f10=-65508",
+            "EvasiveStepCtor(arena1,other,(0.000000,-1.000000,"
+            "0.000000))",
+            "LookAt(ik,CompPedCollPedResp,ped,other,2000,5,null,"
+            "1,0.250000,500,3,0)",
+            "arena0fields vtbl=vtblSay+16 f10=-65508 f14=0",
             "ComputeRouteRoundEntityBoundingBox(ped,other,"
             "(1.000000,2.000000,3.000000),0)",
-            "FollowPointRouteCtor(arena1,2,route[4660,5],0,"
+            "FollowPointRouteCtor(arena0,4,route[4660,5],0,"
             "1.750000,0.875000,0,1,1)",
+            "IsGoToTask(taskA)->1", "IsGoToTask(taskA)->0",
             "ComputeEntityHitSide(other,ped)->3",
             "FallAndGetUpCtor(arena0,3,0)",
             "HitResponseCtor(arena1,3)",
-            "rand()->0", "rand()->30000",
-            "state resp=sentinel", "state resp=arena0",
-            "state resp=arena1"},
+            "NewTask(40)->arena0", "NewTask(80)->arena0",
+            "NewTask(48)->arena0", "NewTask(48)->arena1",
+            "NewTask(32)->arena1", "TaskSimpleCtor(arena0)",
+            "TaskSimpleCtor(arena1)",
+            "rand()->0", "rand()->1000000000",
+            "rand()->1500000000",
+            "state resp=sentinel say=sentinel",
+            "state resp=null say=sentinel",
+            "state resp=null say=arena0",
+            "state resp=arena0 say=sentinel",
+            "state resp=arena0 say=arena1",
+            "state resp=arena1 say=arena0"},
            {"BadVirtual"},
-           "w97 pedcollped grup+move-matrix+fall+route",
+           "w97 pedcollped grup+gang+move-matrix+fall+route",
            [&](int side) {
                Fixture& F = g_fix[side];
                auto seed = [&](int32_t move, int32_t otherMove) {
@@ -1639,6 +1718,7 @@ DT_TEST(wave97, w97_ev_pedcollped,
                    wr<float>(F.taskA, 0x14, 1.0f);
                    wr<float>(F.taskA, 0x18, 2.0f);
                    wr<float>(F.taskA, 0x1C, 3.0f);
+                   wr<void*>(F.taskA, 0x20, F.entB);
                };
                auto geom = [&](float ox, float oy, float ofx,
                                float ofy) {
@@ -1652,114 +1732,129 @@ DT_TEST(wave97, w97_ev_pedcollped,
                        F.handler, F.event, nullptr, F.taskA);
                    dumpHandler();
                };
-               // Other null: diam.
+               // Other null: diam total.
                seed(2, 2);
                wr<void*>(F.event, 0x18, nullptr);
                run();
-               // Grup sama, other leader: flag other, evasive.
+               // Grup sama, other leader: flag other, gang
+               // check kosong, evasive.
                seed(1, 1);
                g_pre.groupPed = 1;
                g_pre.groupOther = 1;
                g_pre.leaderGrp = 2;
                run();
-               // Grup sama, ped leader: flag ped, return.
+               // Grup sama, ped leader, moveState!=1: flag
+               // ped, resp null.
                seed(1, 1);
                g_pre.groupPed = 1;
                g_pre.groupOther = 1;
                g_pre.leaderGrp = 1;
                run();
-               // Grup, other player: say saja.
+               // Grup sama ped leader moveState1 + gang
+               // dist-update penuh: resp null.
+               seed(1, 1);
+               g_pre.groupPed = 1;
+               g_pre.groupOther = 1;
+               g_pre.leaderGrp = 1;
+               g_pre.moveState = 1;
+               g_pre.findGang = 1;
+               g_pre.find917 = 1;
+               g_pre.find900 = 1;
+               g_pre.findSeek = 1;
+               run();
+               // Grup, other player: say saja resp null.
                seed(0, 0);
                g_pre.groupPed = 1;
                g_pre.isPlayerOther = 1;
                run();
                dumpArena(0);
-               // Grup, move keduanya != 1: return.
+               // Grup otherGrp null: move!=1 resp null;
+               // move1 evasive.
                seed(0, 0);
                g_pre.groupPed = 1;
                run();
-               // Grup beda rand: look / say / tanpa / gate.
                seed(1, 0);
                g_pre.groupPed = 1;
-               g_pre.groupOther = 2;
-               g_pre.randSeq[0] = 0;
-               g_pre.randSeq[1] = 0;
                run();
+               // Grup beda rand penuh: look / say / tanpa /
+               // gate pertama.
                seed(1, 0);
                g_pre.groupPed = 1;
                g_pre.groupOther = 2;
-               g_pre.randSeq[0] = 0;
-               g_pre.randSeq[1] = 30000;
                run();
                seed(1, 0);
                g_pre.groupPed = 1;
                g_pre.groupOther = 2;
-               g_pre.randSeq[0] = 0;
-               g_pre.randSeq[1] = 50000;
+               g_pre.randSeq[1] = 1000000000;
                run();
                seed(1, 0);
                g_pre.groupPed = 1;
                g_pre.groupOther = 2;
-               g_pre.randSeq[0] = 30000;
+               g_pre.randSeq[1] = 1500000000;
                run();
-               // Move2 other<=1: tak depan look+say; depan
-               // say+route goto; depan tanpa goto say saja.
-               seed(2, 1);
+               seed(1, 0);
+               g_pre.groupPed = 1;
+               g_pre.groupOther = 2;
+               g_pre.randSeq[0] = 1000000000;
                run();
-               seed(2, 1);
+               // Move4 other<=1: tak depan look+say;
+               // depan route goto; depan tanpa goto say.
+               seed(4, 1);
+               run();
+               seed(4, 0);
                geom(7.0f, 10.0f, 0.0f, -1.0f);
                g_pre.goTo = 1;
                run();
-               seed(2, 1);
+               seed(4, 1);
                geom(7.0f, 10.0f, 0.0f, -1.0f);
                run();
-               // Move2 other2: tak depan facing / tak facing /
-               // depan route.
-               seed(2, 2);
+               // Move4 other4: route+look+say; dotOther>0
+               // diam; tak depan facing look+say.
+               seed(4, 4);
+               geom(7.0f, 10.0f, 0.0f, -1.0f);
+               g_pre.goTo = 1;
+               run();
+               seed(4, 4);
+               run();
+               seed(4, 4);
                geom(7.0f, 6.0f, 0.0f, 1.0f);
                run();
-               seed(2, 2);
-               run();
-               seed(2, 2);
-               geom(7.0f, 10.0f, 0.0f, -1.0f);
-               g_pre.goTo = 1;
-               run();
-               // Move>=4: fall / hit / depan saja / diam.
-               seed(4, 4);
+               // Move6/7 other6/7: fall / say+look+hit /
+               // tak depan facing say+look / dua dot buruk
+               // diam.
+               seed(6, 7);
                geom(7.0f, 10.0f, 0.0f, -1.0f);
                wr<float>(F.pedStats, 0x2C, 2.0f);
-               wr<float>(F.otherStats, 0x2C, 1.0f);
+               wr<float>(F.otherStats, 0x2C, 3.0f);
                run();
-               seed(4, 4);
+               seed(6, 6);
                geom(7.0f, 10.0f, 0.0f, -1.0f);
                wr<float>(F.pedStats, 0x2C, 1.0f);
                run();
-               seed(4, 4);
-               geom(7.0f, 10.0f, 0.0f, 1.0f);
+               seed(7, 6);
+               geom(7.0f, 6.0f, 0.0f, 1.0f);
                run();
-               seed(4, 4);
+               seed(6, 7);
                run();
-               // Move<=1 other>=2 facing: fall/hit/other2.
-               seed(1, 4);
+               // Move<=1 other4/6/7 facing: fall / other4
+               // say+look / hit.
+               seed(1, 6);
                geom(7.0f, 6.0f, 0.0f, 1.0f);
                wr<float>(F.pedStats, 0x2C, 2.0f);
+               wr<float>(F.otherStats, 0x2C, 3.0f);
                run();
-               seed(1, 3);
+               seed(1, 4);
                geom(7.0f, 6.0f, 0.0f, 1.0f);
                run();
-               seed(1, 2);
+               seed(0, 7);
+               geom(7.0f, 6.0f, 0.0f, 1.0f);
+               wr<float>(F.pedStats, 0x2C, 1.0f);
+               run();
+               // Other<=1 move6 facing: say+look+hit.
+               seed(6, 0);
                geom(7.0f, 6.0f, 0.0f, 1.0f);
                run();
-               // Other<=1 move>=2 facing: hit/move2/tak facing.
-               seed(3, 1);
-               geom(7.0f, 6.0f, 0.0f, 1.0f);
-               run();
-               seed(2, 1);
-               geom(7.0f, 6.0f, 0.0f, 1.0f);
-               run();
-               seed(3, 1);
-               run();
-               // Default diam.
+               // Default diam resp null.
                seed(0, 0);
                run();
            });

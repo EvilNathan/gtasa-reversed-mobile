@@ -306,6 +306,9 @@ struct Fixture {
     alignas(16) unsigned char vtblKillMission[0x40];
     alignas(16) unsigned char vtblLeaveAny[0x40];
     alignas(16) unsigned char arena[8][0xA0];
+    alignas(16) unsigned char modelInfo[0x100];
+    alignas(16) unsigned char mobileSettings[0xC0];
+    alignas(16) unsigned char taskSequences[0x250];
     void* eventVtable[16];
     float smartDist;
     int32_t smartTime;
@@ -317,6 +320,8 @@ struct Fixture {
     int32_t fleeAnyShoot;
     int32_t fleeAnyRecover;
     float fleeAnySteal;
+    float headingFrac;
+    float headingTol;
 };
 Fixture g_fix[2];
 int g_side = 0;
@@ -695,6 +700,10 @@ void resetState(int side) {
     F.fleeAnyShoot = 111;
     F.fleeAnyRecover = 222;
     F.fleeAnySteal = 3.5f;
+    F.headingFrac = 0.25f;
+    F.headingTol = 0.75f;
+    wr<void*>(F.vehicle, 0x4A8, F.modelInfo);
+    wr<void*>(F.taskSequences, 5 * 0x70 + 0x20, F.entC);
 }
 void seedBase(int side) { resetState(side); }
 
@@ -892,7 +901,7 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_UseSequenceCtor), kM_vehdmg},
     {"_ZNK8CVehicle8IsDriverEPK4CPed", nullptr,
      reinterpret_cast<void*>(&rec_IsDriver),
-     kM_onfire | kM_vehdmg | kM_shot},
+     kM_entered | kM_onfire | kM_vehdmg | kM_shot},
     {"_ZN20CTaskComplexSequenceC1Ev",
      "_ZN20CTaskComplexSequenceC2Ev",
      reinterpret_cast<void*>(&rec_SequenceCtor), kM_onfire},
@@ -994,7 +1003,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
         Fixture& F = g_fix[side];
         const Global globals[] = {
             {"_ZN27CTaskComplexSmartFleeEntity16ms_fSafeDistanceE",
-             nullptr, (void*)&F.smartDist, kM_special | kM_shot},
+             nullptr, (void*)&F.smartDist, kM_all},
             {"_ZN27CTaskComplexSmartFleeEntity12ms_iFleeTimeE",
              nullptr, (void*)&F.smartTime, kM_all},
             {"_ZN27CTaskComplexSmartFleeEntity24ms_iEntityPosCheckPeriodE",
@@ -1026,6 +1035,14 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              (void*)F.vtblKillMission, kM_vehdmg},
             {"_ZTV23CTaskComplexLeaveAnyCar", nullptr,
              (void*)F.vtblLeaveAny, kM_onfire},
+            {"_ZN25CTaskSimpleAchieveHeading25ms_fHeadingChangeRateFracE",
+             nullptr, (void*)&F.headingFrac, kM_shot},
+            {"_ZN25CTaskSimpleAchieveHeading20ms_fHeadingToleranceE",
+             nullptr, (void*)&F.headingTol, kM_shot},
+            {"_ZN14MobileSettings8settingsE", nullptr,
+             (void*)F.mobileSettings, kM_vehdmg},
+            {"_ZN14CTaskSequences15ms_taskSequenceE", nullptr,
+             (void*)F.taskSequences, kM_vehdmg},
         };
         for (const Global& g : globals) {
             if (!(g.mask & want)) continue;
@@ -1105,9 +1122,10 @@ DT_TEST(wave94, w94_ev_entered,
     if (!setup(c, sides, f, kM_entered)) return;
     script(c,
            {"state resp=sentinel", "state resp=null",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
             "InterestingAdd(interesting,20,vehicle)",
+            "IsDriver(vehicle,ped)->0",
             "IsPlayer(driver)->1", "IsPlayer(driver)->0",
             "KillCriminalCtor(arena0,driver,0)",
             "DestroyCarCtor(arena0,vehicle,0,0,0)",
@@ -1120,6 +1138,7 @@ DT_TEST(wave94, w94_ev_entered,
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<void*>(F.event, 0x20, F.vehicle);
                    wr<int32_t>(F.event, 0x28, 3);
+                   wr<void*>(F.ped, 0x708, F.vehicle);
                    wr<uint32_t>(F.ped, 0x584, 1u << 8);
                };
                resetState(side);
@@ -1142,7 +1161,7 @@ DT_TEST(wave94, w94_ev_entered,
                dumpState();
                resetState(side);
                seedOk();
-               wr<int32_t>(F.vehicle, 0x734, 15);
+               wr<uint8_t>(F.modelInfo, 0xDE, 15);
                wr<int16_t>(F.event, 0x0E, 0x2C0);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
@@ -1168,7 +1187,7 @@ DT_TEST(wave94, w94_ev_entered,
                dumpState();
                resetState(side);
                seedOk();
-               wr<int16_t>(F.event, 0x0E, 0x2D8);
+               wr<int16_t>(F.event, 0x0E, 0x3EB);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
            });
@@ -1180,9 +1199,9 @@ DT_TEST(wave94, w94_ev_entered,
             "LeaveCarAndFleeCtor(arena0,vehicle,"
             "(1.000000,2.000000,3.000000),3,300,0)",
             "LeaveCarAndFleeCtor(arena0,vehicle,"
-            "(1.000000,2.000000,3.000000),3,599,0)",
+            "(1.000000,2.000000,3.000000),3,301,0)",
             "ScreamInCarCtor(arena0,vehicle,3)",
-            "LeaveCarCtor(arena0,vehicle,3,450,0,1)",
+            "LeaveCarCtor(arena0,vehicle,3,300,0,1)",
             "LeaveCarAndWanderCtor(arena0,vehicle,3,300,0)",
             "rand()->0", "rand()->299", "rand()->150",
             "IsPlayerOnAMission()->1",
@@ -1194,6 +1213,7 @@ DT_TEST(wave94, w94_ev_entered,
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<void*>(F.event, 0x20, F.vehicle);
                    wr<int32_t>(F.event, 0x28, 3);
+                   wr<void*>(F.ped, 0x708, F.vehicle);
                    wr<uint32_t>(F.ped, 0x584, 1u << 8);
                    wr<int8_t>(F.ped, 0x8DC, 0);
                    wr<int8_t>(F.driver, 0x8DC, 1);
@@ -1223,19 +1243,19 @@ DT_TEST(wave94, w94_ev_entered,
                g_pre.isPlayer = 1;
                g_pre.mission = 1;
                g_pre.randVal = 299;
-               wr<int16_t>(F.event, 0x0E, 0x3EB);
+               wr<int16_t>(F.event, 0x0E, 0x2C4);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
                seedOk();
                g_pre.isPlayer = 1;
                g_pre.mission = 0;
-               wr<int16_t>(F.event, 0x0E, 0x3EB);
+               wr<int16_t>(F.event, 0x0E, 0x2C4);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
                seedOk();
-               wr<int16_t>(F.event, 0x0E, 0x3EB);
+               wr<int16_t>(F.event, 0x0E, 0x2C4);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
@@ -1246,12 +1266,12 @@ DT_TEST(wave94, w94_ev_entered,
                dumpState();
                resetState(side);
                seedOk();
-               wr<int16_t>(F.event, 0x0E, 0x2D1);
+               wr<int16_t>(F.event, 0x0E, 0x2C2);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
                seedOk();
-               wr<int16_t>(F.event, 0x0E, 0x2D2);
+               wr<int16_t>(F.event, 0x0E, 0x2C3);
                f.resp[0][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
            });
@@ -1299,7 +1319,7 @@ DT_TEST(wave94, w94_ev_special,
             "LeaveCarAndFleeCtor(arena0,vehicle,"
             "(4.000000,5.000000,6.000000),0,0,0)",
             "LeaveCarAndWanderCtor(arena0,vehicle,0,0,1)",
-            "DriveMissionCtor(arena0,null,null,1,2,0.000000)",
+            "DriveMissionCtor(arena0,null,null,1,2,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16 f18=0 f1c=0 b20=0",
             "SmartFleePointCtor(arena0,"
             "(4.000000,5.000000,6.000000),0,1000.000000,100000)",
@@ -1314,7 +1334,7 @@ DT_TEST(wave94, w94_ev_special,
            {"AttractorCtorC1", "BadVirtual"},
            "w94 special flee+drive+kill+arrest", [&](int side) {
                Fixture& F = g_fix[side];
-               const int16_t types[] = {0x2D1, 0x2D2};
+               const int16_t types[] = {0x2C2, 0x2C3};
                for (int16_t t : types) {
                    resetState(side);
                    wr<int16_t>(F.event, 0x0E, t);
@@ -1359,15 +1379,15 @@ DT_TEST(wave94, w94_ev_onfire,
     if (!setup(c, sides, f, kM_onfire)) return;
     script(c,
            {"state resp=sentinel", "state resp=arena0",
-            "DieCtor(arena0,51,0,15,4.000000,0.000000,0,0,0,0)",
+            "DieCtor(arena0,0,0,15,4.000000,0.000000,0,0,0,0)",
             "TaskComplexCtor(arena0)",
-            "arena0fields vtbl=vtblLeaveAny+16 f18=0 f1c=0 b20=0",
-            "arena1fields vtbl=vtblLeaveAny+16 f18=0 f1c=0 b20=1",
+            "arena0fields vtbl=vtblLeaveAny+16 f18=0 f1c=256 b20=0",
+            "arena1fields vtbl=vtblLeaveAny+16 f18=0 f1c=256 b20=0",
             "SequenceCtor(arena0)", "SeqAdd(arena0,arena1)",
             "SeqAdd(arena0,arena2)",
             "SmartFleeCtor(arena2,vehicle,0,15.000000,4321,777,"
             "2.250000)",
-            "NewTask(56)->arena0", "NewTask(48)->arena0",
+            "NewTask(56)->arena0", "NewTask(32)->arena0",
             "NewTask(112)->arena0"},
            {"KnockOffFullCtor", "BadVirtual"},
            "w94 onfire guard+die+leaveany+sequence",
@@ -1376,7 +1396,7 @@ DT_TEST(wave94, w94_ev_onfire,
                auto seedOk = [&](float health, bool inVeh) {
                    wr<void*>(F.event, 0x18, F.vehicle);
                    wr<void*>(F.ped, 0x708, F.vehicle);
-                   wr<float>(F.vehicle, 0x4C0, health);
+                   wr<float>(F.vehicle, 0x634, health);
                    wr<uint32_t>(F.ped, 0x584,
                                 inVeh ? (1u << 8) : 0u);
                };
@@ -1399,13 +1419,13 @@ DT_TEST(wave94, w94_ev_onfire,
                dumpArena(0);
                resetState(side);
                seedOk(5.0f, true);
-               wr<int16_t>(F.event, 0x0E, 0x2D1);
+               wr<int16_t>(F.event, 0x0E, 0x2C2);
                f.resp[2][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                dumpArena(1);
                resetState(side);
                seedOk(5.0f, true);
-               wr<int16_t>(F.event, 0x0E, 0x2D2);
+               wr<int16_t>(F.event, 0x0E, 0x2C3);
                f.resp[2][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                dumpArena(1);
@@ -1417,17 +1437,15 @@ DT_TEST(wave94, w94_ev_onfire,
            });
     script(c,
            {"IsDriver(vehicle,ped)->1", "IsDriver(vehicle,ped)->0",
-            "DriveMissionCtor(arena0,vehicle,null,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,null,1,2,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16 f18=0 f1c=0 b20=0",
-            "SmartFleeCtor(arena0,vehicle,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,vehicle,0,61.500000,4321,777,"
             "2.250000)",
-            "SmartFleeCtor(arena0,null,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,null,0,61.500000,4321,777,"
             "2.250000)",
             "FleeCtor(arena0,vehicle,0,15.000000,3333,444,"
             "1.250000)",
             "SmartFleeCtor(arena0,vehicle,0,15.000000,4321,777,"
-            "2.250000)",
-            "SmartFleeCtor(arena0,null,0,15.000000,4321,777,"
             "2.250000)",
             "state resp=arena0"},
            {"DieCtor", "BadVirtual"},
@@ -1436,7 +1454,7 @@ DT_TEST(wave94, w94_ev_onfire,
                auto seedOk = [&]() {
                    wr<void*>(F.event, 0x18, F.vehicle);
                    wr<void*>(F.ped, 0x708, F.vehicle);
-                   wr<float>(F.vehicle, 0x4C0, 5.0f);
+                   wr<float>(F.vehicle, 0x634, 5.0f);
                    wr<uint32_t>(F.ped, 0x584, 1u << 8);
                };
                resetState(side);
@@ -1507,7 +1525,7 @@ DT_TEST(wave94, w94_ev_onfire,
                auto seedBike = [&](int32_t type734, int32_t type738) {
                    wr<void*>(F.event, 0x18, F.vehicle);
                    wr<void*>(F.ped, 0x708, F.vehicle);
-                   wr<float>(F.vehicle, 0x4C0, 0.0f);
+                   wr<float>(F.vehicle, 0x634, 0.0f);
                    wr<int32_t>(F.vehicle, 0x734, type734);
                    wr<int32_t>(F.vehicle, 0x738, type738);
                    wr<uint32_t>(F.ped, 0x584, (1u << 8) | 1u);
@@ -1570,9 +1588,9 @@ DT_TEST(wave94, w94_ev_vehdamage,
             "IsTypeMelee(ped+0x730)->1",
             "IsTypeMelee(driver+0x750)->0",
             "IsDriver(vehicle,ped)->1", "IsDriver(vehicle,ped)->0",
-            "DriveMissionCtor(arena0,vehicle,null,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,null,1,2,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16 f18=0 f1c=0 b20=0",
-            "SmartFleeCtor(arena0,vehicle,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,vehicle,0,61.500000,4321,777,"
             "2.250000)"},
            {"RoadRageCtor", "BadVirtual"},
            "w94 vehdmg guard+kill dispatch", [&](int side) {
@@ -1581,6 +1599,7 @@ DT_TEST(wave94, w94_ev_vehdamage,
                    wr<void*>(F.event, 0x18, F.vehicle);
                    wr<void*>(F.event, 0x20, F.driver);
                    wr<void*>(F.ped, 0x708, F.vehicle);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int8_t>(F.ped, 0x8DC, 0);
                    wr<int8_t>(F.driver, 0x8DC, 1);
                };
@@ -1631,7 +1650,7 @@ DT_TEST(wave94, w94_ev_vehdamage,
                resetState(side);
                seedOk();
                wr<void*>(F.event, 0x20, F.entB);
-               wr<uint8_t>(F.entB, 0x5A, 3);
+               wr<uint8_t>(F.entB, 0x5A, 2);
                wr<void*>(F.entB, 0x5A0, F.driver);
                wr<uint8_t>(F.ped, 0x548, 2);
                wr<int16_t>(F.event, 0x0E, 0x3E8);
@@ -1646,13 +1665,13 @@ DT_TEST(wave94, w94_ev_vehdamage,
             "GetSourceEntity(event)->entB",
             "FindPlayerPed(-1)->entA",
             "IsPlayerOnAMission()->1", "IsPlayerOnAMission()->0",
-            "DriveMissionCtor(arena0,vehicle,null,1,2,12.500000)",
-            "DriveMissionCtor(arena0,vehicle,driver,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,null,1,2,40.000000)",
+            "DriveMissionCtor(arena0,vehicle,driver,54,3,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16 f18=0 f1c=0 b20=0",
             "arena0fields vtbl=vtblKillMission+16 f18=0 f1c=0 b20=0",
             "LeaveCarAndFleeCtor(arena0,vehicle,"
-            "(7.000000,8.000000,9.000000),0,0,0)",
-            "SmartFleeCtor(arena0,vehicle,0,60.000000,4321,777,"
+            "(1.000000,2.000000,3.000000),0,0,0)",
+            "SmartFleeCtor(arena0,vehicle,0,61.500000,4321,777,"
             "2.250000)",
             "UseSequenceCtor(arena0,5)", "state resp=sentinel",
             "state resp=arena0"},
@@ -1664,6 +1683,7 @@ DT_TEST(wave94, w94_ev_vehdamage,
                    wr<void*>(F.event, 0x18, F.vehicle);
                    wr<void*>(F.event, 0x20, F.driver);
                    wr<void*>(F.ped, 0x708, F.vehicle);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                };
                resetState(side);
                seedOk();
@@ -1679,7 +1699,7 @@ DT_TEST(wave94, w94_ev_vehdamage,
                resetState(side);
                seedOk();
                wr<void*>(F.event, 0x20, F.entB);
-               wr<uint8_t>(F.entB, 0x5A, 3);
+               wr<uint8_t>(F.entB, 0x5A, 2);
                wr<int16_t>(F.event, 0x0E, 0x407);
                f.resp[3][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
@@ -1709,6 +1729,8 @@ DT_TEST(wave94, w94_ev_vehdamage,
                resetState(side);
                seedOk();
                g_pre.mission = 1;
+               wr<uint8_t>(F.ped, 0x548, 1);
+               wr<int32_t>(F.event, 0x28, 0x31);
                wr<int16_t>(F.event, 0x0E, 0x2D9);
                f.resp[3][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
@@ -1729,7 +1751,7 @@ DT_TEST(wave94, w94_ev_vehdamage,
                dumpArena(0);
                resetState(side);
                seedOk();
-               wr<int16_t>(F.event, 0x0E, 0x2D1);
+               wr<int16_t>(F.event, 0x0E, 0x2C2);
                f.resp[3][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
@@ -1745,14 +1767,14 @@ DT_TEST(wave94, w94_ev_vehdamage,
                dumpState();
                resetState(side);
                seedOk();
-               wr<int32_t>(F.intel, 0x164, -1);
-               wr<int16_t>(F.event, 0x0E, 0x2D7);
+               wr<int8_t>(F.intel, 0x17C, -1);
+               wr<int16_t>(F.event, 0x0E, 0xF4);
                f.resp[3][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
                resetState(side);
                seedOk();
-               wr<int32_t>(F.intel, 0x164, 5);
-               wr<int16_t>(F.event, 0x0E, 0x2D7);
+               wr<int8_t>(F.intel, 0x17C, 5);
+               wr<int16_t>(F.event, 0x0E, 0xF4);
                f.resp[3][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
            });
@@ -1767,13 +1789,13 @@ DT_TEST(wave94, w94_ev_shotfired,
     script(c,
            {"state resp=sentinel", "state resp=null",
             "state resp=arena0",
-            "TurnToFaceCtor(arena0,driver,0.500000,0.500000)",
+            "TurnToFaceCtor(arena0,driver,0.250000,0.750000)",
             "StealthKillCtor(arena0,driver)",
-            "DuckCtor(arena0,0,38527,-1)",
+            "DuckCtor(arena0,0,65535,-1)",
             "DuckCtor(arena0,0,3000,-1)",
             "GetTaskDuck(intel,1)->entC",
-            "GetTaskDuck(intel,1)->null", "NewTask(48)->arena0",
-            "NewTask(64)->arena0", "NewTask(56)->arena0"},
+            "GetTaskDuck(intel,1)->null", "NewTask(56)->arena0",
+            "NewTask(96)->arena0"},
            {"KillPedOnFootCtor", "BadVirtual"},
            "w94 shot guard+turn+stealth+duck", [&](int side) {
                Fixture& F = g_fix[side];
@@ -1785,7 +1807,7 @@ DT_TEST(wave94, w94_ev_shotfired,
                wr<int16_t>(F.event, 0x0E, 0x398);
                f.resp[4][side](F.handler, F.event, nullptr, nullptr);
                dumpState();
-               const int16_t types[] = {200, 0x123, 0x398, 0x403,
+               const int16_t types[] = {200, 0x123, 0x398, 0x404,
                                         0x1AB};
                for (int16_t t : types) {
                    resetState(side);
@@ -1809,17 +1831,13 @@ DT_TEST(wave94, w94_ev_shotfired,
            });
     script(c,
            {"KillPedOnFootCtor(arena0,driver,-1,0,0,0,1)",
-            "FleeAnyCtor(arena0,driver,1,61.500000,4321,111,222,"
-            "3.500000,777,2.250000)",
-            "DriveMissionCtor(arena0,vehicle,null,1,2,12.500000)",
+            "DriveMissionCtor(arena0,vehicle,null,1,2,40.000000)",
             "arena0fields vtbl=vtblFleeScene+16 f18=0 f1c=0 b20=0",
-            "SmartFleeCtor(arena0,driver,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,0,61.500000,4321,777,"
             "2.250000)",
-            "SmartFleeCtor(arena0,driver,1,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,driver,1,61.500000,4321,777,"
             "2.250000)",
-            "SmartFleeCtor(arena0,vehicle,0,60.000000,4321,777,"
-            "2.250000)",
-            "SmartFleeCtor(arena0,null,0,60.000000,4321,777,"
+            "SmartFleeCtor(arena0,null,0,61.500000,4321,777,"
             "2.250000)",
             "KillCriminalCtor(arena0,driver,0)",
             "IsPlayer(driver)->1", "IsPlayer(driver)->0",
@@ -1834,6 +1852,7 @@ DT_TEST(wave94, w94_ev_shotfired,
                    wr<void*>(F.event, 0x18, F.driver);
                    wr<int32_t>(F.ped, 0x720, 7);
                    wr<int32_t>(F.driver, 0x720, 8);
+                   wr<uint8_t>(F.driver, 0x5A, 3);
                    wr<int8_t>(F.ped, 0x8DC, 0);
                    wr<int8_t>(F.driver, 0x8DC, 1);
                };

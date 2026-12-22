@@ -1148,3 +1148,35 @@ Frontier batch67: hud crash 40/fail 15, vehicle crash 40,
 platform crash 60, animation crash 4/fail 4, renderware
 fail 16/crash 7, save fail 2, library 380, dorman
 wave85/94/95/96/97.
+
+## 2026-12-22 batch67 fix + rerun
+
+12 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman + audit unclaimed +
+misc-groups). Fix: hud pensiun 17 crash veto + mode28 _aw +
+source DrawHelpIcon intensity/alpha + CRGBA Radar dtor
+(1220/1248, crash 18 fail 10), vehicle pensiun 44 veto
+(529/529 tuntas, e354/e380 naik), platform pensiun 12 + mode10
+_ae 7 semua crash (320/375, crash 55), save pensiun 2 probe
+diagad (356/356 tuntas), animation HAnim/Skin open + seed
+command 0 (631/639, tak berubah), renderware normBuf tepat +
+ES2 vtable keluar gd + source TextureTexels/RQ bones (30/51,
+fail 16 crash 5), library AND envKey seed + alc alias +
+skipMemcpy128 + diagnostik echo (batch5 19/31, AND naik),
+coremath RwMatrixTag spec n + FNMSUB sign-flip occlusion +
+fakeTex dua sisi + SmoothZoom (batch3_coremath 8/8 tuntas,
+world2 131/131 tuntas, wave55 13/14), audio fixture 5 case
+(batch2 15/32, batch3 18/59), dorman rewrite EventHandler
+disasm wave85 2/8, wave94 2/5, wave95 0/5, wave96 0/5,
+wave97 3/6. Audit: sisa 2.186 = veto 17 + belum-pass 2.140 +
+tak-terklaim 29, plafon 18.236, dorman 1.818. Ped/wave15/
+save/vehicle/world2 tuntas. APK cases=14195 signer 4027eaca,
+install terverifikasi lastUpdateTime 2026-12-22 11:07:39 WIB
+(tunnel ADB restart), rerun SM-A5560 39 grup force-stop per
+grup. Apply veto 39 file: raised=37, verified
+16.079 -> 16.116/18.265 (88,23%); game 14.387, library 1.729.
+Vetoed 2. Hasil ~/workspace/gtasa-results/2026-12-22-batch67/.
+Frontier batch68: hud crash 18/fail 10, platform crash 55
+(_ae), animation crash 4/fail 4, renderware fail 16/crash 5,
+library 379, dorman wave85/94/95/96/97 + ped_wave12 89 +
+RenderWare dorman 214 + veto dorman 11 (audit batch67).

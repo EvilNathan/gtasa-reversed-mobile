@@ -203,7 +203,7 @@ void* CEventGroup__TickEvents(void*) asm("_ZN11CEventGroup10TickEventsEv"); // C
 void* CEventGroup__Reorganise(void*) asm("_ZN11CEventGroup10ReorganiseEv"); // CEventGroup::Reorganise()
 void* CTaskManager__StopTimers(void*, void*) asm("_ZN12CTaskManager10StopTimersEPK6CEvent"); // CTaskManager::StopTimers(CEvent const*)
 void* CTaskComplexStuckInAir__CTaskComplexStuckInAir(void*) asm("_ZN22CTaskComplexStuckInAirC1Ev"); // CTaskComplexStuckInAir::CTaskComplexStuckInAir()
-void* CTaskComplexHitPedWithCar__ComputeEvasiveStepMoveDir(void*, void*) asm("_ZN25CTaskComplexHitPedWithCar25ComputeEvasiveStepMoveDirERK4CPedP8CVehicle"); // CTaskComplexHitPedWithCar::ComputeEvasiveStepMoveDir(CPed const&, CVehicle*)
+Vec3 CTaskComplexHitPedWithCar__ComputeEvasiveStepMoveDir(void*, void*) asm("_ZN25CTaskComplexHitPedWithCar25ComputeEvasiveStepMoveDirERK4CPedP8CVehicle"); // CTaskComplexHitPedWithCar::ComputeEvasiveStepMoveDir(CPed const&, CVehicle*)
 void* CPedGeometryAnalyser__CanPedJumpObstacle_2(void*, void*) asm("_ZN20CPedGeometryAnalyser18CanPedJumpObstacleERK4CPedRK7CEntity"); // CPedGeometryAnalyser::CanPedJumpObstacle(CPed const&, CEntity const&)
 void* CPedGroupMembership__CountMembers(void*) asm("_ZNK19CPedGroupMembership12CountMembersEv"); // CPedGroupMembership::CountMembers() const
 void* CEventBuildingCollision__IsHeadOnCollision(void*, void*) asm("_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed"); // CEventBuildingCollision::IsHeadOnCollision(CPed const&) const
@@ -1464,10 +1464,13 @@ CTask* MakeLeaveCar(void* v, int32 door = 0, int32 a = 0, bool b = true,
     CTaskComplexLeaveCar__CTaskComplexLeaveCar(t, v, door, a, b, c);
     return static_cast<CTask*>(t);
 }
-CTask* MakeDriveMission(void* v, void* target, int32 style, bool kill) {
+CTask* MakeDriveMission(void* v, void* target, int32 style, bool kill,
+                        int32 mode = 2) {
     void* t = NewTask(0x48);
+    // Speed konstanta rodata 40.0f di semua situs yang diperiksa
+    // batch67 (TERAMATI disasm), bukan vehicle+0xB4.
     CTaskComplexCarDriveMission__CTaskComplexCarDriveMission(
-        t, v, target, style, 2, v ? At<float>(v, 0xB4) : 0.0f);
+        t, v, target, style, mode, 40.0f);
     At<void*>(t, 0) = (kill ? g_VtblKillPedMission : g_VtblFleeScene) + 0x10;
     return static_cast<CTask*>(t);
 }
@@ -1594,7 +1597,7 @@ void CEventHandler::ComputeSpecialResponse(CEvent* event, CTask*, CTask*) {
         if (vehicle)
             m_pTaskEventResponse = MakeLeaveCar(vehicle, 0, 0, true, false);
         break;
-    case 0x2D1: // leave car and flee
+    case 0x2C2: // leave car and flee
         if (vehicle) {
             Vec3 pos = PosOf(FindPlayerPed(-1));
             void* t = NewTask(0x38);
@@ -1603,7 +1606,7 @@ void CEventHandler::ComputeSpecialResponse(CEvent* event, CTask*, CTask*) {
             m_pTaskEventResponse = static_cast<CTask*>(t);
         }
         break;
-    case 0x2D2: // leave car and wander
+    case 0x2C3: // leave car and wander
         if (vehicle) {
             void* t = NewTask(0x30);
             CTaskComplexLeaveCarAndWander__CTaskComplexLeaveCarAndWander(
@@ -1826,73 +1829,104 @@ void CEventHandler::ComputeScriptCommandResponse(CEvent* event, CTask*,
 void CEventHandler::ComputeBuildingCollisionResponse(CEvent* event,
                                                      CTask* active,
                                                      CTask* simplest) {
+    // TERAMATI disasm 0x453930 batch67.
     void* building = At<void*>(event, 0x18);
-    int32 moveState = At<int16>(event, 0x10);
-    if (!active || !building || moveState == 0)
+    if (!active || !building)
         return;
-    void* tm = TaskMgr(m_pPed);
-    void* kill = CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x3E8);
-    void* seek = CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x3E9);
-    void* enterWait = CPedIntelligence__FindTaskByType(PedIntel(m_pPed),
-                                                       0x3EA);
-    (void)tm;
     bool headOn = reinterpret_cast<uintptr_t>(
                       CEventBuildingCollision__IsHeadOnCollision(event,
                                                                  m_pPed)) != 0;
+    int32 moveState = At<int16>(event, 0x10);
+    if (moveState == 1)
+        return;
+    void* kill = CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x3E8);
+    void* seek = CPedIntelligence__FindTaskByType(PedIntel(m_pPed), 0x38B);
+    void* enterWait = CPedIntelligence__FindTaskByType(PedIntel(m_pPed),
+                                                       0x2CE);
+    (void)VCall<int32>(active, 0x28);
+    (void)CTaskCategories__ComputeTaskCategory(active);
     Vec3* normal = VecAt(event, 0x20);
     Vec3* pos = VecAt(event, 0x2C);
     if (reinterpret_cast<uintptr_t>(
             CEventBuildingCollision__CanTreatBuildingAsObject(building))) {
         if (IsGoTo(simplest)) {
-            void* t = NewTask(0x40);
+            void* t = NewTask(0x68);
             CTaskComplexWalkRoundObject__CTaskComplexWalkRoundObject(
                 t, moveState, VecAt(simplest, 0x14), building);
             m_pTaskEventResponse = static_cast<CTask*>(t);
         }
         return;
     }
-    if (PedFlag(m_pPed, 0) && normal->z > g_BuildingNormalZ)
+    int32 randVal = std::rand();
+    bool goTo = IsGoTo(simplest);
+    if (PedFlag(m_pPed, 0) && normal->z > g_BuildingNormalZ) {
+        m_pTaskEventResponse = nullptr;
         return;
+    }
     void* killTarget = kill ? At<void*>(kill, 0x18) : nullptr;
-    if (!IsGoTo(simplest) && !killTarget) {
-        if (headOn &&
-            !reinterpret_cast<uintptr_t>(
-                CPedGeometryAnalyser__CanPedJumpObstacle(m_pPed, building,
-                                                         normal, pos)) &&
-            moveState > 2) {
-            void* t = NewTask(0x18);
-            CTaskSimpleHitHead__CTaskSimpleHitHead(t);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
+    Vec3 stackVec{};
+    bool w21 = false;
+    if (goTo) {
+        stackVec = At<Vec3>(simplest, 0x14);
+        if (kill) {
+            w21 = true;
+            if (killTarget)
+                stackVec = PosOf(killTarget);
+        }
+    } else if (!kill || !killTarget) {
+        if (!headOn) {
+            m_pTaskEventResponse = nullptr;
             return;
         }
-    }
-    auto walkRound = [&](void* around) {
-        void* t = NewTask(0x58);
-        if (around) {
-            Vec3 zero{0, 0, 0};
-            CTaskComplexWalkRoundBuildingAttempt__CTaskComplexWalkRoundBuildingAttempt(
-                t, moveState, around, &zero, pos, normal, headOn);
+        bool canJump = reinterpret_cast<uintptr_t>(
+                           CPedGeometryAnalyser__CanPedJumpObstacle(
+                               m_pPed, building, normal, pos)) != 0;
+        if (moveState < 5 || canJump) {
+            m_pTaskEventResponse = nullptr;
         } else {
-            CTaskComplexWalkRoundBuildingAttempt__CTaskComplexWalkRoundBuildingAttempt_2(
-                t, moveState, VecAt(simplest, 0x14), pos, normal, headOn);
+            void* t = NewTask(0x20);
+            CTaskSimpleHitHead__CTaskSimpleHitHead(t);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
         }
+        return;
+    } else {
+        w21 = true;
+        stackVec = PosOf(killTarget);
+    }
+    auto walkA = [&](void* around, bool ho) {
+        void* t = NewTask(0x68);
+        Vec3 zero{0, 0, 0};
+        CTaskComplexWalkRoundBuildingAttempt__CTaskComplexWalkRoundBuildingAttempt(
+            t, moveState, around, &zero, pos, normal, ho);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+    };
+    auto walkB = [&](Vec3* vec, bool ho) {
+        void* t = NewTask(0x68);
+        CTaskComplexWalkRoundBuildingAttempt__CTaskComplexWalkRoundBuildingAttempt_2(
+            t, moveState, vec, pos, normal, ho);
         m_pTaskEventResponse = static_cast<CTask*>(t);
     };
     if (!headOn) {
-        if (kill)
-            walkRound(killTarget);
-        else if (seek)
-            walkRound(At<void*>(seek, 0x18));
+        if (w21) {
+            if (killTarget) walkA(killTarget, false);
+            else walkB(&stackVec, false);
+        } else if (seek && At<void*>(seek, 0x18)) {
+            walkA(At<void*>(seek, 0x18), false);
+        } else {
+            walkB(VecAt(simplest, 0x14), false);
+        }
         return;
     }
-    if (!seek && !kill && !enterWait && (std::rand() % 15) != 0) {
-        walkRound(nullptr);
+    int32 nibble = static_cast<int32>((randVal & 0xFFFF) *
+                                      1.52587890625e-05f * 1024.0f) & 0xF;
+    if (nibble == 0 && !enterWait && !w21) {
+        walkB(&stackVec, true);
         return;
     }
     if (reinterpret_cast<uintptr_t>(CPedGeometryAnalyser__CanPedJumpObstacle(
             m_pPed, building, normal, pos))) {
-        if (moveState > 2) {
-            void* t = NewTask(0x20);
+        if (moveState >= 5) {
+            void* t = NewTask(0x18);
             CTaskComplexMoveBackAndJump__CTaskComplexMoveBackAndJump(t);
             m_pTaskEventResponse = static_cast<CTask*>(t);
         } else {
@@ -1902,22 +1936,27 @@ void CEventHandler::ComputeBuildingCollisionResponse(CEvent* event,
         }
         return;
     }
-    void* target = nullptr;
-    if (kill) {
-        if (!killTarget)
+    if (w21) {
+        if (!killTarget) {
+            m_pTaskEventResponse = nullptr;
             return;
+        }
         if (reinterpret_cast<uintptr_t>(
                 CPedGeometryAnalyser__CanPedTargetPed(m_pPed, killTarget,
-                                                      true)))
+                                                      true))) {
+            m_pTaskEventResponse = nullptr;
             return;
-        walkRound(killTarget);
+        }
+        walkA(killTarget, true);
         return;
     }
+    if (!seek && !enterWait) {
+        walkB(VecAt(simplest, 0x14), true);
+        return;
+    }
+    void* target = nullptr;
     if (seek) {
         target = At<void*>(seek, 0x18);
-    } else if (!enterWait) {
-        walkRound(nullptr);
-        return;
     } else if (void* car = At<void*>(enterWait, 0x18)) {
         target = At<void*>(car, 0x5A0);
     }
@@ -1931,79 +1970,153 @@ void CEventHandler::ComputeBuildingCollisionResponse(CEvent* event,
         if (void* ent = CTaskSimpleClimb__TestForClimb(m_pPed, &climbPos,
                                                        &heading, &surface,
                                                        true)) {
-            void* t = NewTask(0x38);
+            void* t = NewTask(0x48);
             int8 mode = (climbPos.z - PosOf(m_pPed).z < g_ClimbMinStretch)
-                            ? 0
-                            : 1;
+                            ? 3
+                            : 0;
             CTaskSimpleClimb__CTaskSimpleClimb(t, ent, &climbPos, heading,
                                                surface, mode, true);
             m_pTaskEventResponse = static_cast<CTask*>(t);
             return;
         }
     }
-    if (!reinterpret_cast<uintptr_t>(
-            IKChainManager_c__IsLooking(g_ikChainMan, m_pPed)))
-        LookAt(const_cast<char*>("CompBldgCollResp"), m_pPed, target, 3000,
-               5);
-    walkRound(target);
+    if ((At<uint8>(target, 0x5A) & 7) == 3) {
+        if (!reinterpret_cast<uintptr_t>(
+                IKChainManager_c__IsLooking(g_ikChainMan, m_pPed)))
+            LookAt(const_cast<char*>("CompBldgCollResp"), m_pPed, target,
+                   3000, 5);
+        (void)CTaskManager__GetTaskSecondary(TaskMgr(m_pPed), 2);
+    }
+    walkA(target, true);
 }
 
 void CEventHandler::ComputeVehicleCollisionResponse(CEvent* event, CTask*,
                                                     CTask* simplest) {
+    // TERAMATI disasm 0x451B7C batch67.
     void* vehicle = At<void*>(event, 0x18);
     if (!vehicle)
         return;
-    // bPushedAlongByCar clear/set in ped flags word +0x588 (approx bit).
-    At<uint32>(m_pPed, 0x588) &= ~0x800u;
-    if (At<uint8>(event, 0x10)) { // forceReaction / evade by hit side
-        Vec3 dir{};
-        CTaskComplexHitPedWithCar__ComputeEvasiveStepMoveDir(m_pPed, vehicle);
+    At<uint64>(m_pPed, 0x584) &= ~0x0800000000000000ULL;
+    auto tail = [&]() {
+        if (!m_pTaskEventResponse)
+            return;
+        if (VCall<int32>(m_pTaskEventResponse, 0x28) != 0x1F9)
+            return;
+        void* driver = At<void*>(vehicle, 0x5A0);
+        if (!driver || !IsPlayer(driver))
+            return;
+        void* intel = PedIntel(m_pPed);
+        if (!At<uint8>(intel, 0x2BC))
+            return;
+        int32 now = static_cast<int32>(g_TimerMs);
+        if (now - At<int32>(intel, 0x2B0) > 3000) {
+            At<int32>(intel, 0x2B0) = now;
+            At<int32>(intel, 0x2B4) = 1;
+            At<int32>(intel, 0x2B8) = 0;
+            At<uint8>(intel, 0x2BC) = 0;
+            At<uint8>(intel, 0x2BD) = 1;
+        } else if (now - At<int32>(intel, 0x2B8) > 1000) {
+            At<int32>(intel, 0x2B8) = now;
+            At<int32>(intel, 0x2B4)++;
+            if (At<int32>(intel, 0x2B4) >= 3) {
+                At<uint8>(intel, 0x2BC) = 0;
+                At<uint8>(intel, 0x2BD) = 1;
+            }
+        }
+    };
+    if (At<uint16>(event, 0x10) == 1) {
         void* t = NewTask(0x30);
+        Vec3 dir = CTaskComplexHitPedWithCar__ComputeEvasiveStepMoveDir(
+            m_pPed, vehicle);
         CTaskComplexEvasiveStep__CTaskComplexEvasiveStep(t, vehicle, &dir);
         m_pTaskEventResponse = static_cast<CTask*>(t);
+        tail();
         return;
     }
     Vec3 vel = At<Vec3>(vehicle, 0x68);
-    float velSq = vel.x * vel.x + vel.y * vel.y + vel.z * vel.z;
+    float speed = std::sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
     float impulse = At<float>(event, 0x14);
-    if (velSq >= 0.25f) {
-        At<uint32>(m_pPed, 0x588) |= 0x800u;
-        if (IsPlayer(m_pPed) && impulse > g_VehCollMaxPlayerImpulse)
-            impulse = g_VehCollMaxPlayerImpulse;
-        void* t = NewTask(0x38);
-        CTaskComplexHitPedWithCar__CTaskComplexHitPedWithCar(t, vehicle,
-                                                             impulse);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
+    bool player = IsPlayer(m_pPed);
+    if (speed > g_VehCollDamageSpeed) {
+        if (player && PedFlag(m_pPed, 0)) {
+            void* mat = At<void*>(m_pPed, 0x18);
+            float scale = At<float>(m_pPed, 0x638);
+            Vec3 fwd = At<Vec3>(mat, 0x10);
+            Vec3 ev = At<Vec3>(event, 0x20);
+            float dot = scale * (fwd.x * ev.x + fwd.y * ev.y + fwd.z * ev.z);
+            if (dot < 0) {
+                impulse += dot * At<float>(m_pPed, 0xB0);
+                if (impulse < 0)
+                    impulse = 0;
+            }
+        }
+        if (IsPlayer(m_pPed)) {
+            if (impulse > g_VehCollMaxPlayerImpulse)
+                impulse = g_VehCollMaxPlayerImpulse;
+            void* t = NewTask(0x38);
+            CTaskComplexHitPedWithCar__CTaskComplexHitPedWithCar(t, vehicle,
+                                                                 impulse);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+        } else {
+            void* t = NewTask(0x38);
+            CTaskComplexHitPedWithCar__CTaskComplexHitPedWithCar(t, vehicle,
+                                                                 impulse);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+            if (At<void*>(m_pPed, 0x180) != vehicle)
+                At<uint64>(m_pPed, 0x584) |= 0x0800000000000000ULL;
+        }
+        tail();
         return;
     }
-    if ((!IsPlayer(m_pPed) || At<void*>(TaskMgr(m_pPed), 0)) &&
-        IsGoTo(simplest)) {
-        if (reinterpret_cast<uintptr_t>(
-                CPedGeometryAnalyser__CanPedJumpObstacle_2(m_pPed, vehicle)) &&
-            At<void*>(m_pPed, 0x6F0) == vehicle) {
-            void* t = NewTask(0x20);
-            CTaskComplexJump__CTaskComplexJump(t, 0);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
+    bool goToPath = false;
+    if (player && At<void*>(PedIntel(m_pPed), 0x20)) {
+        goToPath = simplest != nullptr;
+    } else {
+        bool player2 = IsPlayer(m_pPed);
+        goToPath = simplest && !player2;
+    }
+    if (goToPath && IsGoTo(simplest)) {
+        if (At<void*>(m_pPed, 0x6D8) == vehicle) {
+            float diff = At<float>(m_pPed, 0x6C4) - At<float>(m_pPed, 0x6C8);
+            if (diff < 0)
+                diff = -diff;
+            if (diff >= 0.01f) {
+                tail();
+                return;
+            }
+            if (reinterpret_cast<uintptr_t>(
+                    CPedGeometryAnalyser__CanPedJumpObstacle_2(m_pPed,
+                                                               vehicle))) {
+                void* t = NewTask(0x20);
+                CTaskComplexJump__CTaskComplexJump(t, 0);
+                m_pTaskEventResponse = static_cast<CTask*>(t);
+            }
+            tail();
             return;
         }
         int32 moveState = At<int8>(event, 0x38);
-        if (CPedGroups__GetPedsGroup(m_pPed))
-            moveState = 4;
+        if (moveState == 1)
+            return;
+        if (!CPedGroups__GetPedsGroup(m_pPed))
+            moveState = 6;
         bool going = reinterpret_cast<uintptr_t>(
                          CPedIntelligence__IsPedGoingForCarDoor(
                              PedIntel(m_pPed))) != 0;
-        void* t = NewTask(0x48);
+        void* t = NewTask(0x70);
         CTaskComplexWalkRoundCar__CTaskComplexWalkRoundCar(
             t, moveState, VecAt(simplest, 0x14), vehicle, going,
             At<int8>(event, 0x39));
         m_pTaskEventResponse = static_cast<CTask*>(t);
+        tail();
         return;
     }
     if (IsPlayer(m_pPed) && !PedFlag(m_pPed, 9)) {
+        void* playerData = At<void*>(m_pPed, 0x540);
         void* driver = At<void*>(vehicle, 0x5A0);
-        if (!driver) {
+        if (At<float>(playerData, 0x20) != 0.0f || !driver) {
             LookAt(const_cast<char*>("CompVehicleCollResp"), m_pPed, vehicle,
                    800, -1);
+            tail();
             return;
         }
         CPlayerPed__AnnoyPlayerPed(m_pPed, false);
@@ -2012,19 +2125,39 @@ void CEventHandler::ComputeVehicleCollisionResponse(CEvent* event, CTask*,
         int32 weapon = At<int32>(reinterpret_cast<char*>(m_pPed) + 0x730 +
                                      At<int8>(m_pPed, 0x8DC) * 0x20,
                                  0);
-        if (weapon <= 1 || weapon == 4 || weapon == 5) {
+        bool shake = weapon == 0;
+        if (!shake) {
+            int32 slot = static_cast<int32>(reinterpret_cast<uintptr_t>(
+                CPed__GetWeaponSlot(m_pPed, weapon)));
+            if (slot == 2) {
+                shake = true;
+            } else {
+                slot = static_cast<int32>(reinterpret_cast<uintptr_t>(
+                    CPed__GetWeaponSlot(m_pPed, weapon)));
+                if (slot == 4) {
+                    shake = true;
+                } else {
+                    slot = static_cast<int32>(reinterpret_cast<uintptr_t>(
+                        CPed__GetWeaponSlot(m_pPed, weapon)));
+                    shake = slot == 1;
+                }
+            }
+        }
+        if (shake) {
             void* t = NewTask(0x20);
             CTaskSimpleShakeFist__CTaskSimpleShakeFist(t);
             m_pTaskSecondaryPartialAnim = reinterpret_cast<CTaskSimple*>(t);
         }
+        tail();
         return;
     }
-    if (velSq >= 1e-6f) {
+    if (speed > 0.001f) {
         void* t = NewTask(0x38);
         CTaskComplexHitPedWithCar__CTaskComplexHitPedWithCar(t, vehicle,
                                                              impulse);
         m_pTaskEventResponse = static_cast<CTask*>(t);
     }
+    tail();
 }
 
 void CEventHandler::ComputeVehicleOnFireResponse(CEvent* event, CTask* active,
@@ -2033,41 +2166,44 @@ void CEventHandler::ComputeVehicleOnFireResponse(CEvent* event, CTask* active,
     if (!vehicle)
         return;
     void* myVehicle = At<void*>(m_pPed, 0x708);
-    if (At<float>(vehicle, 0x4C0) <= 0.0f && PedFlag(m_pPed, 8)) {
-        if (myVehicle && (At<int32>(myVehicle, 0x734) == 9 ||
-                          At<int32>(myVehicle, 0x738) == 2)) {
+    // TERAMATI disasm batch67: byte vehicle+0x5A kelas 0x28 atau
+    // health vehicle+0x634 <= 0, dan ped di kendaraan itu.
+    bool deadVehicle = ((At<uint8>(vehicle, 0x5A) & 0xF8) == 0x28) ||
+                       At<float>(vehicle, 0x634) <= 0.0f;
+    if (deadVehicle && PedFlag(m_pPed, 8) && myVehicle == vehicle) {
+        if (At<int32>(vehicle, 0x734) == 9 ||
+            At<int32>(vehicle, 0x738) == 2) {
             ComputeKnockOffBikeResponse(event, active, simplest);
             return;
         }
         void* t = NewTask(0x38);
-        CTaskComplexDie__CTaskComplexDie(t, 0x33, 0, 15, 4.0f, 0.0f, false,
+        CTaskComplexDie__CTaskComplexDie(t, 0, 0, 15, 4.0f, 0.0f, false,
                                          false, 0, false);
         m_pTaskEventResponse = static_cast<CTask*>(t);
         return;
     }
-    auto leaveAny = [&](bool flee) {
-        void* t = NewTask(0x30);
+    auto leaveAny = [&]() {
+        void* t = NewTask(0x20);
         CTaskComplex__CTaskComplex(t);
         At<void*>(t, 0) = g_VtblLeaveAnyCar + 0x10;
         At<int32>(t, 0x18) = 0;
-        At<int32>(t, 0x1C) = 0;
-        At<uint8>(t, 0x20) = flee ? 1 : 0;
+        At<int16>(t, 0x1C) = 0x100;
         return static_cast<CTask*>(t);
     };
     switch (TaskTypeOf(event)) {
     case 0x2C0:
-        m_pTaskEventResponse = leaveAny(false);
+        m_pTaskEventResponse = leaveAny();
         break;
-    case 0x2D1: {
+    case 0x2C2: {
         CTask* seq = MakeSequence();
-        SeqAdd(seq, leaveAny(true));
+        SeqAdd(seq, leaveAny());
         SeqAdd(seq, MakeSmartFlee(vehicle, false, 15.0f));
         m_pTaskEventResponse = seq;
         break;
     }
-    case 0x2D2: {
+    case 0x2C3: {
         CTask* seq = MakeSequence();
-        SeqAdd(seq, leaveAny(false));
+        SeqAdd(seq, leaveAny());
         m_pTaskEventResponse = seq;
         break;
     }
@@ -2077,13 +2213,14 @@ void CEventHandler::ComputeVehicleOnFireResponse(CEvent* event, CTask* active,
             m_pTaskEventResponse = MakeDriveMission(myVehicle, nullptr, 1,
                                                     false);
         else
-            m_pTaskEventResponse = MakeSmartFlee(myVehicle, false, 60.0f);
+            m_pTaskEventResponse =
+                MakeSmartFlee(myVehicle, false, g_SmartFleeSafeDist);
         break;
     case 0x38D:
         m_pTaskEventResponse = MakeFlee(vehicle, false, 15.0f);
         break;
     case 0x38F:
-        m_pTaskEventResponse = MakeSmartFlee(myVehicle, false, 15.0f);
+        m_pTaskEventResponse = MakeSmartFlee(vehicle, false, 15.0f);
         break;
     default:
         break;
@@ -2093,11 +2230,15 @@ void CEventHandler::ComputeVehicleOnFireResponse(CEvent* event, CTask* active,
 void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent* event,
                                                              CTask*,
                                                              CTask*) {
+    // TERAMATI disasm 0x455220 batch67.
     void* vehicle = At<void*>(event, 0x18);
     if (!vehicle || PedFlag(m_pPed, 8))
         return;
+    int16 modelId = At<int16>(vehicle, 0x32);
+    void* modelInfo = g_ModelInfoPtrs[modelId];
+    void* colModel = At<void*>(modelInfo, 0x30);
     Vec3 pedPos = PosOf(m_pPed);
-    Vec3 corners[4]{};
+    Vec3 corners[8]{};
     Vec3 planes[4]{};
     float dots[4]{};
     CPedGeometryAnalyser__ComputeEntityBoundingBoxCorners(pedPos.z, vehicle,
@@ -2106,62 +2247,170 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent* event,
                                                          planes, dots);
     Vec3 dir{};
     CPedGeometryAnalyser__ComputeMoveDirToAvoidEntity(m_pPed, vehicle, &dir);
+    Vec3 centerA{(corners[0].x + corners[3].x) * 0.5f,
+                 (corners[0].y + corners[3].y) * 0.5f,
+                 (corners[0].z + corners[3].z) * 0.5f};
+    Vec3 centerB{(corners[1].x + corners[2].x) * 0.5f,
+                 (corners[1].y + corners[2].y) * 0.5f,
+                 (corners[1].z + corners[2].z) * 0.5f};
+    void* vehMat = At<void*>(vehicle, 0x18);
+    Vec3 vehRight = At<Vec3>(vehMat, 0x00);
+    Vec3 vehFwd = At<Vec3>(vehMat, 0x10);
     Vec3 vel = At<Vec3>(vehicle, 0x68);
-    float speedSq = vel.x * vel.x + vel.y * vel.y;
-    if (IsPlayer(m_pPed)) {
-        if (Dist2D(m_pPed, vehicle) < 3.0f &&
-            !reinterpret_cast<uintptr_t>(
-                IKChainManager_c__IsLooking(g_ikChainMan, m_pPed))) {
-            CPlayerPed__AnnoyPlayerPed(m_pPed, false);
-            LookAt(const_cast<char*>("CompVhclPotCollResp"), m_pPed, vehicle,
-                   1500, -1);
-            if (WeaponMelee(m_pPed)) {
-                void* t = NewTask(0x20);
-                CTaskSimpleShakeFist__CTaskSimpleShakeFist(t);
-                m_pTaskSecondaryPartialAnim = reinterpret_cast<CTaskSimple*>(t);
-            }
-        }
-        return;
-    }
-    if (speedSq <= 0.0025f)
-        return;
-    float rnd = (std::rand() & 0xFFFF) * 1.52587890625e-05f;
-    float evadeChance = speedSq <= 0.09f ? 0.1f : 0.2f;
-    if (rnd < evadeChance) {
+    float forwardSpeed = vehFwd.x * vel.x + vehFwd.y * vel.y +
+                         vehFwd.z * vel.z;
+    Vec3 center = forwardSpeed > 0 ? centerA : centerB;
+    Vec3 toPed{pedPos.x - center.x, pedPos.y - center.y,
+               pedPos.z - center.z};
+    float dot = vehFwd.x * toPed.x + vehFwd.y * toPed.y +
+                vehFwd.z * toPed.z;
+    auto headingToPed = [&]() {
+        Vec3 vp = PosOf(vehicle);
+        return CGeneral__LimitRadianAngle(
+            CGeneral__GetRadianAngleBetweenPoints(vp.x, vp.y, pedPos.x,
+                                                  pedPos.y));
+    };
+    auto shakeResp = [&]() {
+        At<float>(m_pPed, 0x6C8) = headingToPed();
+        void* t = NewTask(0x20);
+        CTaskSimpleShakeFist__CTaskSimpleShakeFist(t);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+    };
+    auto handsUpResp = [&]() {
+        float heading = headingToPed();
+        At<float>(m_pPed, 0x6C8) = heading;
+        At<float>(m_pPed, 0x6C4) = heading;
+        if (void* mat = At<void*>(m_pPed, 0x18))
+            CMatrix__SetRotateZOnly(mat, heading);
+        else
+            At<float>(m_pPed, 0x14) = heading;
         m_pTaskEventResponse = MakeHandsUp(3000);
-    } else if (rnd < 0.5f) {
+    };
+    auto evasiveResp = [&]() {
         void* t = NewTask(0x30);
         CTaskComplexEvasiveStep__CTaskComplexEvasiveStep(t, vehicle, &dir);
         m_pTaskEventResponse = static_cast<CTask*>(t);
-    } else {
+    };
+    auto diveResp = [&]() {
         void* t = NewTask(0x38);
         CTaskComplexEvasiveDiveAndGetUp__CTaskComplexEvasiveDiveAndGetUp_2(
             t, vehicle, 0, &dir, true);
         m_pTaskEventResponse = static_cast<CTask*>(t);
-    }
-    // Horn / player-driver branch (TERAMATI calls): flee or shake fist.
-    if (!m_pTaskEventResponse && At<int32>(vehicle, 0x5B0) != 0) {
-        int32 r = std::rand() % 1000;
-        if (r < 25) {
-            m_pTaskEventResponse = MakeFlee(vehicle, false, 60.0f);
-        } else if (r < 100) {
-            CTask* seq = MakeSequence();
-            Vec3 vp = PosOf(vehicle);
-            float heading = CGeneral__LimitRadianAngle(
-                CGeneral__GetRadianAngleBetweenPoints(vp.x, vp.y, pedPos.x,
-                                                      pedPos.y));
-            void* h = NewTask(0x28);
-            CTaskSimpleAchieveHeading__CTaskSimpleAchieveHeading(
-                h, heading, g_HeadingTolerance, g_HeadingChangeRateFrac);
-            SeqAdd(seq, static_cast<CTask*>(h));
-            void* s = NewTask(0x20);
-            CTaskSimpleShakeFist__CTaskSimpleShakeFist(s);
-            SeqAdd(seq, static_cast<CTask*>(s));
-            m_pTaskEventResponse = seq;
-        } else if (r < 400) {
-            LookAt(const_cast<char*>("CompVhclPotCollResp"), m_pPed, vehicle,
-                   1300, -1);
+    };
+    if (IsPlayer(m_pPed)) {
+        if (std::fabs(dot) >= 3.0f)
+            return;
+        if (std::fabs(dot) <= std::fabs(forwardSpeed * 50.0f))
+            return;
+        void* playerData = At<void*>(m_pPed, 0x540);
+        if (At<float>(playerData, 0x20) >= 1.0f)
+            return;
+        if (reinterpret_cast<uintptr_t>(
+                IKChainManager_c__IsLooking(g_ikChainMan, m_pPed)) & 0xFF)
+            return;
+        CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+        LookAt(const_cast<char*>("CompVhclPotCollResp"), m_pPed, vehicle,
+               1500, -1);
+        int32 slot = At<int8>(m_pPed, 0x8DC);
+        int32 weapon = At<int32>(m_pPed, 0x730 + slot * 0x20);
+        if (weapon >= 0 && weapon <= 28 &&
+            ((0x10C00021u >> weapon) & 1u)) {
+            void* t = NewTask(0x20);
+            CTaskSimpleShakeFist__CTaskSimpleShakeFist(t);
+            m_pTaskSecondaryPartialAnim = reinterpret_cast<CTaskSimple*>(t);
         }
+        return;
+    }
+    if (std::fabs(dot) <
+        std::fabs(forwardSpeed * 50.0f * g_VehThreatMultiplier)) {
+        float rnd = std::rand() * 4.656612873077393e-10f;
+        float speed = std::fabs(forwardSpeed);
+        float c0, c1, c2, c3;
+        if (speed > g_VehMinAvoidScaredSpeed) {
+            c3 = 0.1f; c2 = 0.175f; c1 = 0.2f; c0 = 0.05f;
+        } else if (speed > g_VehMinAvoidSpeed) {
+            c3 = 0.05f; c2 = 0.7f; c0 = 0.02f; c1 = 0.1f;
+        } else {
+            return;
+        }
+        Vec3 pedFwd = At<Vec3>(At<void*>(m_pPed, 0x18), 0x10);
+        Vec3 vehPos = PosOf(vehicle);
+        float dotPedVeh = pedFwd.x * (vehPos.x - pedPos.x) +
+                          pedFwd.y * (vehPos.y - pedPos.y) +
+                          pedFwd.z * (vehPos.z - pedPos.z);
+        if (dotPedVeh > 0) {
+            float lateral = std::fabs(vehRight.x * toPed.x +
+                                      vehRight.y * toPed.y +
+                                      vehRight.z * toPed.z);
+            if (lateral <= At<float>(colModel, 0xC) - c2) {
+                if (rnd < c1) handsUpResp(); else diveResp();
+            } else if (rnd < c1 * 0.5f) {
+                shakeResp();
+            } else {
+                evasiveResp();
+            }
+        } else {
+            if (rnd > c3 && At<int32>(vehicle, 0x6A4) == 0)
+                m_pTaskEventResponse = nullptr;
+            else if (rnd <= c0)
+                diveResp();
+            else
+                evasiveResp();
+        }
+        return;
+    }
+    // Horn / player-driver branch.
+    if (At<uint8>(vehicle, 0x5A) > 7)
+        return;
+    if (At<uint8>(m_pPed, 0x548) != 1)
+        return;
+    void* intel = PedIntel(m_pPed);
+    void* task = At<void*>(intel, 0x80);
+    if (!task)
+        task = At<void*>(intel, 0x78);
+    if (At<int32>(vehicle, 0x6A4) == 0)
+        return;
+    if (task && EventType(*reinterpret_cast<CEvent*>(task)) == 12)
+        return;
+    int32 r = static_cast<int32>((std::rand() & 0xFFFF) *
+                                 1.52587890625e-05f * 1000.0f);
+    auto seqHeadingShake = [&]() {
+        CTask* seq = MakeSequence();
+        m_pTaskEventResponse = seq;
+        float heading = headingToPed();
+        void* h = NewTask(0x20);
+        CTaskSimpleAchieveHeading__CTaskSimpleAchieveHeading(
+            h, heading, g_HeadingChangeRateFrac, g_HeadingTolerance);
+        SeqAdd(seq, static_cast<CTask*>(h));
+        void* sh = NewTask(0x20);
+        CTaskSimpleShakeFist__CTaskSimpleShakeFist(sh);
+        SeqAdd(seq, static_cast<CTask*>(sh));
+    };
+    if (r <= 24) {
+        if (At<int32>(m_pPed, 0x720) == 6) {
+            seqHeadingShake();
+        } else {
+            int32 fleeTime = 750 + static_cast<int32>(
+                (std::rand() & 0xFFFF) * 1.52587890625e-05f * 500.0f);
+            void* t = NewTask(0x50);
+            CTaskComplexFleeEntity__CTaskComplexFleeEntity(
+                t, vehicle, false, g_FleeSafeDist, fleeTime,
+                g_FleeCheckPeriod, g_FleeThreshold);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+        }
+    } else if (r <= 99) {
+        seqHeadingShake();
+    } else if (r <= 199) {
+        float heading = headingToPed();
+        void* h = NewTask(0x20);
+        CTaskSimpleAchieveHeading__CTaskSimpleAchieveHeading(
+            h, heading, g_HeadingChangeRateFrac, g_HeadingTolerance);
+        m_pTaskEventResponse = static_cast<CTask*>(h);
+        LookAt(const_cast<char*>("CompVhclPotCollResp"), m_pPed, vehicle,
+               1300, -1);
+    } else if (r <= 399) {
+        LookAt(const_cast<char*>("CompVhclPotCollResp"), m_pPed, vehicle,
+               1300, -1);
     }
 }
 
@@ -2176,16 +2425,14 @@ CTask* MakeRouteRound(void* ped, void* other, CTask* simplest) {
     char route[0x80]{};
     CPedGeometryAnalyser__ComputeRouteRoundEntityBoundingBox(
         ped, other, VecAt(simplest, 0x14), route, 0);
-    void* t = NewTask(0x70);
+    void* t = NewTask(0x50);
     CTaskComplexFollowPointRoute__CTaskComplexFollowPointRoute(
-        t, 2, route, 0, g_FollowTargetRadius, g_FollowSlowDownDist, false,
+        t, 4, route, 0, g_FollowTargetRadius, g_FollowSlowDownDist, false,
         true, true);
     return static_cast<CTask*>(t);
 }
 CTask* MakeEvasive(void* other, Vec3 dir) {
-    float m = std::sqrt(dir.x * dir.x + dir.y * dir.y);
-    if (m > 0) { dir.x /= m; dir.y /= m; }
-    dir.z = 0;
+    CVector__Normalise(&dir);
     void* t = NewTask(0x30);
     CTaskComplexEvasiveStep__CTaskComplexEvasiveStep(t, other, &dir);
     return static_cast<CTask*>(t);
@@ -2199,209 +2446,512 @@ bool FallOver(void* ped, void* other) {
 
 void CEventHandler::ComputePedCollisionWithPedResponse(CEvent* event, CTask*,
                                                        CTask* simplest) {
+    // TERAMATI disasm 0x452030 batch67.
     void* other = At<void*>(event, 0x18);
     if (!other)
         return;
+    // Result discarded in orig (call kept for parity).
+    CTaskManager__GetSimplestActiveTask(
+        static_cast<char*>(PedIntel(other)) + 8);
     Vec3 a = PosOf(m_pPed), b = PosOf(other);
     Vec3 to{b.x - a.x, b.y - a.y, 0};
     Vec3 fwd = ForwardOf(m_pPed), ofwd = ForwardOf(other);
-    bool inFront = to.x * fwd.x + to.y * fwd.y >= 0;
-    bool facing = to.x * ofwd.x + to.y * ofwd.y <= 0;
+    float dotPed = to.x * fwd.x + to.y * fwd.y;
+    float dotOther = to.x * ofwd.x + to.y * ofwd.y;
     int32 move = At<int16>(event, 0x38);
     int32 otherMove = At<int16>(event, 0x3A);
     auto say = [&] {
         m_pTaskSecondarySay =
-            reinterpret_cast<CTaskSimple*>(MakeSay(0xFFFF001C, -1));
+            reinterpret_cast<CTaskSimple*>(MakeSay(-65508, 0));
     };
     auto look = [&] {
         LookAt(const_cast<char*>("CompPedCollPedResp"), m_pPed, other, 2000,
                5);
     };
+    auto hitSide = [&] {
+        return static_cast<int32>(reinterpret_cast<uintptr_t>(
+            CPedGeometryAnalyser__ComputeEntityHitSide(other, m_pPed)));
+    };
+    auto tail = [&] {
+        if (!m_pTaskEventResponse)
+            return;
+        if (!IsPlayer(other))
+            return;
+        void* intel = PedIntel(m_pPed);
+        if (!At<uint8>(intel, 0x2BC))
+            return;
+        uint32 w10;
+        if (At<uint8>(intel, 0x2BD)) {
+            At<uint8>(intel, 0x2BD) = 0;
+            w10 = g_TimerMs;
+            At<uint32>(intel, 0x2B4) = g_TimerMs;
+        } else {
+            w10 = At<uint32>(intel, 0x2B4);
+        }
+        if (w10 + At<uint32>(intel, 0x2B8) > g_TimerMs)
+            return;
+        At<uint32>(intel, 0x2B4) = g_TimerMs;
+        At<uint32>(intel, 0x2B8) = 3000;
+        At<uint8>(intel, 0x2BC) = 1;
+        At<uint8>(intel, 0x2B0) =
+            static_cast<uint8>(At<uint8>(intel, 0x2B0) + 1);
+    };
+    auto fallCheck = [&]() -> bool {
+        float fallPed = At<float>(At<void*>(m_pPed, 0x728), 0x2C);
+        if (fallPed <= g_PedBrushKnockdown)
+            return false;
+        float fallOther = At<float>(At<void*>(other, 0x728), 0x2C);
+        return fallOther > g_PedBrushKnockdown && fallPed <= fallOther;
+    };
+    auto makeFall = [&] {
+        int32 side = hitSide();
+        void* t = NewTask(0x28);
+        CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp(t, side, 0);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        tail();
+    };
+    auto makeHit = [&] {
+        int32 side = hitSide();
+        void* t = NewTask(0x20);
+        CTaskComplexHitResponse__CTaskComplexHitResponse(t, side);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        tail();
+    };
     if (void* grp = CPedGroups__GetPedsGroup(m_pPed)) {
-        void* leader = CPedGroupMembership__GetLeader(grp);
+        void* leader = CPedGroupMembership__GetLeader(
+            static_cast<char*>(grp) + 0x10);
         void* otherGrp = CPedGroups__GetPedsGroup(other);
-        void* otherLeader =
-            otherGrp ? CPedGroupMembership__GetLeader(otherGrp) : nullptr;
-        bool same = grp == otherGrp;
+        void* otherLeader = nullptr;
+        bool same = false;
+        if (otherGrp) {
+            otherLeader = CPedGroupMembership__GetLeader(
+                static_cast<char*>(otherGrp) + 0x10);
+            same = grp == otherGrp;
+        }
         if (same) {
             if (other == leader)
-                At<uint32>(other, 0x588) |= 0x400u;
+                At<uint32>(other, 0x58C) |= 0x80000000u;
             if (m_pPed == leader)
-                At<uint32>(m_pPed, 0x588) |= 0x400u;
+                At<uint32>(m_pPed, 0x58C) |= 0x80000000u;
         }
         if (IsPlayer(other)) {
             say();
+            m_pTaskEventResponse = nullptr;
             return;
         }
-        if (move != 1 && otherMove != 1)
+        bool moveOne = move == 1 || otherMove == 1;
+        if (!otherGrp) {
+            if (!moveOne) {
+                m_pTaskEventResponse = nullptr;
+                return;
+            }
+            m_pTaskEventResponse =
+                MakeEvasive(other, {fwd.x, -fwd.y, 0});
+            tail();
             return;
-        if (otherGrp && !same) {
-            if ((std::rand() & 0xFFFF) * 1.52587890625e-05f < 0.25f) {
-                float r = (std::rand() & 0xFFFF) * 1.52587890625e-05f;
+        }
+        if (!moveOne) {
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        if (!same) {
+            if (std::rand() * 4.656612873077393e-10f < 0.25f) {
+                float r = std::rand() * 4.656612873077393e-10f;
                 if (r < 0.33f)
                     look();
                 else if (r < 0.66f)
                     say();
             }
-        } else if (same && other != otherLeader && leader) {
+        } else if (other != otherLeader) {
+            if (!leader) {
+                m_pTaskEventResponse = nullptr;
+                return;
+            }
+            int32 ms = static_cast<int32>(reinterpret_cast<uintptr_t>(
+                CPedIntelligence__GetMoveStateFromGoToTask(
+                    PedIntel(leader))));
+            if (ms != 1) {
+                m_pTaskEventResponse = nullptr;
+                return;
+            }
+        }
+        // Gang dist-update check (452874), else evasive.
+        void* intel = PedIntel(m_pPed);
+        void* gang = CPedIntelligence__FindTaskByType(intel, 0x4B7);
+        void* task917 = CTaskManager__FindActiveTaskByType(
+            static_cast<char*>(intel) + 8, 0x395);
+        void* task900 = CPedIntelligence__FindTaskByType(intel, 0x384);
+        void* seek = CPedIntelligence__FindTaskByType(intel, 0x38B);
+        if (same && gang && seek && At<void*>(gang, 0x20) &&
+            (task917 || task900)) {
+            void* target = At<void*>(gang, 0x20);
+            Vec3 tp = PosOf(target);
+            float dx = a.x - tp.x, dy = a.y - tp.y;
+            float dist = std::sqrt(dx * dx + dy * dy);
+            if (task917)
+                At<uint8>(task917, 0x6C) |= 2;
+            if (task900)
+                At<float>(task900, 0x20) = dist + 0.1f;
+            if (At<float>(seek, 0x28) != dist + 0.1f) {
+                At<float>(seek, 0x28) = dist + 0.1f;
+                At<uint8>(seek, 0x40) = 1;
+                At<int32>(seek, 0x38) = static_cast<int32>(g_TimerMs);
+                At<int32>(seek, 0x3C) = 0;
+            }
+            if (dist < g_GangFollowerStopDist) {
+                At<float>(gang, 0x34) = dx;
+                At<float>(gang, 0x38) = dy;
+                At<float>(gang, 0x3C) = 0;
+            }
+            m_pTaskEventResponse = nullptr;
             return;
         }
         m_pTaskEventResponse = MakeEvasive(other, {fwd.x, -fwd.y, 0});
+        tail();
         return;
     }
-    auto hitSide = [&] {
-        return static_cast<int32>(reinterpret_cast<uintptr_t>(
-            CPedGeometryAnalyser__ComputeEntityHitSide(other, m_pPed)));
-    };
-    if (move == 2) {
-        if (otherMove <= 1) {
-            if (!inFront) { look(); say(); return; }
+    // Non-group move matrix.
+    if (move == 4 && static_cast<uint16>(otherMove) <= 1) {
+        if (dotPed < 0) {
+            look();
             say();
-            if (IsGoTo(simplest))
-                m_pTaskEventResponse = MakeRouteRound(m_pPed, other, simplest);
+            m_pTaskEventResponse = nullptr;
             return;
         }
-        if (otherMove == 2) {
-            if (!inFront) {
-                if (facing) { look(); say(); }
-                return;
-            }
-            look(); say();
-            if (IsGoTo(simplest))
-                m_pTaskEventResponse = MakeRouteRound(m_pPed, other, simplest);
-            return;
-        }
-    } else if (move >= 4 && otherMove >= 4) {
-        if (inFront && facing) {
-            if (FallOver(m_pPed, other)) {
-                void* t = NewTask(0x28);
-                CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp(t, hitSide(),
-                                                                   0);
-                m_pTaskEventResponse = static_cast<CTask*>(t);
-                return;
-            }
-            say(); look();
-            void* t = NewTask(0x20);
-            CTaskComplexHitResponse__CTaskComplexHitResponse(t, hitSide());
-            m_pTaskEventResponse = static_cast<CTask*>(t);
-            return;
-        }
-        if (inFront || facing) { say(); look(); }
-        return;
-    } else if (move <= 1 && otherMove >= 2 && facing) {
-        if (otherMove >= 4 && FallOver(m_pPed, other)) {
-            void* t = NewTask(0x28);
-            CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp(t, hitSide(), 0);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
-            return;
-        }
-        say(); look();
-        if (otherMove != 2) {
-            void* t = NewTask(0x20);
-            CTaskComplexHitResponse__CTaskComplexHitResponse(t, hitSide());
-            m_pTaskEventResponse = static_cast<CTask*>(t);
-        }
+        CTask* resp = nullptr;
+        if (simplest && IsGoTo(simplest))
+            resp = MakeRouteRound(m_pPed, other, simplest);
+        say();
+        m_pTaskEventResponse = resp;
+        tail();
         return;
     }
-    if (otherMove <= 1 && move >= 2 && facing) {
-        say(); look();
-        if (move != 2) {
-            void* t = NewTask(0x20);
-            CTaskComplexHitResponse__CTaskComplexHitResponse(t, hitSide());
-            m_pTaskEventResponse = static_cast<CTask*>(t);
+    if (move == 4 && otherMove == 4) {
+        if (dotPed < 0) {
+            if (dotOther > 0) {
+                m_pTaskEventResponse = nullptr;
+                return;
+            }
+            look();
+            say();
+            m_pTaskEventResponse = nullptr;
+            return;
         }
+        CTask* resp = nullptr;
+        if (IsGoTo(simplest))
+            resp = MakeRouteRound(m_pPed, other, simplest);
+        look();
+        say();
+        m_pTaskEventResponse = resp;
+        tail();
+        return;
     }
+    if ((move == 6 || move == 7) &&
+        (otherMove == 6 || otherMove == 7)) {
+        if (dotPed < 0 || dotOther > 0) {
+            if (dotPed < 0 && dotOther > 0) {
+                m_pTaskEventResponse = nullptr;
+                return;
+            }
+            say();
+            look();
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        if (fallCheck()) {
+            makeFall();
+            return;
+        }
+        say();
+        look();
+        makeHit();
+        return;
+    }
+    if (static_cast<uint16>(move) <= 1 &&
+        (otherMove == 4 || otherMove == 6 || otherMove == 7)) {
+        if (dotOther > 0) {
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        if ((otherMove == 6 || otherMove == 7) && fallCheck()) {
+            makeFall();
+            return;
+        }
+        say();
+        look();
+        if (otherMove != 4)
+            makeHit();
+        else
+            m_pTaskEventResponse = nullptr;
+        return;
+    }
+    if (static_cast<uint16>(otherMove) <= 1 &&
+        (move == 4 || move == 6 || move == 7)) {
+        if (dotOther > 0) {
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        say();
+        look();
+        if (move != 4)
+            makeHit();
+        else
+            m_pTaskEventResponse = nullptr;
+        return;
+    }
+    m_pTaskEventResponse = nullptr;
 }
 
 void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent* event,
                                                           CTask* active,
                                                           CTask* simplest) {
+    // TERAMATI disasm 0x452ADC batch67.
     void* other = At<void*>(event, 0x18);
     if (!other)
         return;
+    void* intel = PedIntel(m_pPed);
+    int32 otherMoveState = At<int32>(other, 0x550);
+    bool otherMove46 = otherMoveState == 4 || otherMoveState == 6;
+    bool otherMove7 = otherMoveState == 7;
+    void* gang = CPedIntelligence__FindTaskByType(intel, 0x4B7);
+    void* task917 = CTaskManager__FindActiveTaskByType(
+        static_cast<char*>(intel) + 8, 0x395);
+    void* task900 = CPedIntelligence__FindTaskByType(intel, 0x384);
+    void* seek = CPedIntelligence__FindTaskByType(intel, 0x38B);
+    void* task243 = CPedIntelligence__FindTaskByType(intel, 0xF3);
+    bool flag = false;
+    if (task243 && At<int32>(task243, 0x18) == 0) {
+        int32 count = static_cast<int32>(reinterpret_cast<uintptr_t>(
+            CPedGroupMembership__CountMembers(g_PedGroups + 0x10)));
+        if (count < 3)
+            return;
+        flag = true;
+    }
     Vec3 a = PosOf(m_pPed), b = PosOf(other);
-    Vec3 to{b.x - a.x, b.y - a.y, 0};
+    Vec3 to{b.x - a.x, b.y - a.y, b.z - a.z};
     Vec3 fwd = ForwardOf(m_pPed), ofwd = ForwardOf(other);
-    bool inFront = to.x * fwd.x + to.y * fwd.y >= 0;
-    bool facing = to.x * ofwd.x + to.y * ofwd.y <= 0;
+    float dotPed = to.x * fwd.x + to.y * fwd.y + to.z * fwd.z;
+    float dotOther = to.x * ofwd.x + to.y * ofwd.y + to.z * ofwd.z;
+    bool inFront = dotPed >= 0;
     CPed__Say(m_pPed, 0x1C, 0, 1.0f, 0, 0, 0);
     auto say = [&] {
         m_pTaskSecondarySay =
-            reinterpret_cast<CTaskSimple*>(MakeSay(0xFFFF001C, -1));
+            reinterpret_cast<CTaskSimple*>(MakeSay(-65508, 0));
     };
     auto look = [&] {
         LookAt(const_cast<char*>("CompPedCollPlayerResp"), m_pPed, other,
                2000, 5);
     };
-    if (active && VCall<int32>(active, 0x28) == 0x3E9) {
-        if (IsPlayer(other))
-            say();
-        else if ((std::rand() & 0xFFFF) * 1.52587890625e-05f < 0.25f) {
-            float r = (std::rand() & 0xFFFF) * 1.52587890625e-05f;
-            if (r < 0.33f) look();
-            else if (r < 0.66f) say();
+    auto distUpdate = [&]() {
+        void* target = At<void*>(gang, 0x20);
+        Vec3 tp = PosOf(target);
+        float dx = a.x - tp.x, dy = a.y - tp.y;
+        float dist = std::sqrt(dx * dx + dy * dy);
+        if (task917)
+            At<uint8>(task917, 0x6C) |= 2;
+        else if (task900)
+            At<float>(task900, 0x20) = dist + 0.1f;
+        if (At<float>(seek, 0x28) != dist + 0.1f) {
+            At<float>(seek, 0x28) = dist + 0.1f;
+            At<uint8>(seek, 0x40) = 1;
+            At<int32>(seek, 0x38) = static_cast<int32>(g_TimerMs);
+            At<int32>(seek, 0x3C) = 0;
         }
-        if (facing)
-            m_pTaskEventResponse = MakeEvasive(other, {-ofwd.y, ofwd.x, 0});
+        if (dist < g_GangFollowerStopDist) {
+            At<float>(gang, 0x34) = a.x - tp.x;
+            At<float>(gang, 0x38) = a.y - tp.y;
+            At<float>(gang, 0x3C) = 0;
+        }
+    };
+    auto evasiveCheck = [&]() {
+        if (gang && seek && (task917 || task900) && flag &&
+            (otherMove46 || otherMove7)) {
+            distUpdate();
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        if (gang && flag && (otherMove46 || otherMove7)) {
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        m_pTaskEventResponse =
+            MakeEvasive(other, {-ofwd.y, ofwd.x, 0});
+    };
+    if (active && VCall<int32>(active, 0x28) == 0x391) {
+        if (IsPlayer(other)) {
+            say();
+        } else {
+            void* otherIntel = PedIntel(other);
+            void* otherActive = CTaskManager__GetActiveTask(
+                static_cast<char*>(otherIntel) + 8);
+            bool other913 = false;
+            if (otherActive) {
+                otherActive = CTaskManager__GetActiveTask(
+                    static_cast<char*>(otherIntel) + 8);
+                other913 = VCall<int32>(otherActive, 0x28) == 0x391;
+            }
+            if (other913 &&
+                std::rand() * 4.656612873077393e-10f < 0.25f) {
+                float r = std::rand() * 4.656612873077393e-10f;
+                if (r < 0.33f) look();
+                else if (r < 0.66f) say();
+            }
+        }
+        if (dotOther > 0 || At<void*>(active, 0x20) == other || flag)
+            evasiveCheck();
+        else
+            m_pTaskEventResponse = nullptr;
         return;
     }
     int32 move = At<int16>(event, 0x38);
-    if (inFront && move >= 2 && IsGoTo(simplest)) {
+    bool moveOk = move == 4 || move == 6 || move == 7;
+    if ((!inFront || dotOther > 0) && !(dotOther > 0 && inFront)) {
         say(); look();
-        m_pTaskEventResponse = MakeRouteRound(m_pPed, other, simplest);
+        if (flag) evasiveCheck();
+        else m_pTaskEventResponse = nullptr;
         return;
     }
-    if (facing || inFront) {
+    if (!moveOk) {
         say(); look();
-        m_pTaskEventResponse = MakeEvasive(other, {-ofwd.y, ofwd.x, 0});
+        if (flag || otherMove7) evasiveCheck();
+        else m_pTaskEventResponse = nullptr;
+        return;
     }
+    if (gang && seek && (task917 || task900) && flag &&
+        (otherMove46 || otherMove7)) {
+        distUpdate();
+        say(); look();
+        m_pTaskEventResponse = nullptr;
+        return;
+    }
+    if (gang && flag && simplest && (otherMove46 || otherMove7)) {
+        // route logic below
+    } else if (gang && flag) {
+        say(); look();
+        evasiveCheck();
+        return;
+    }
+    if (simplest && IsGoTo(simplest)) {
+        m_pTaskEventResponse = MakeRouteRound(m_pPed, other, simplest);
+        say(); look();
+        return;
+    }
+    m_pTaskEventResponse = nullptr;
+    say(); look();
+    if (flag)
+        evasiveCheck();
 }
 
 void CEventHandler::ComputePlayerCollisionWithPedResponse(CEvent* event,
                                                           CTask*,
                                                           CTask*) {
+    // TERAMATI disasm 0x4532C0 batch67.
     void* other = At<void*>(event, 0x18);
     if (!other)
         return;
     Vec3 a = PosOf(m_pPed), b = PosOf(other);
-    Vec3 to{b.x - a.x, b.y - a.y, 0};
+    Vec3 to{b.x - a.x, b.y - a.y, b.z - a.z};
     Vec3 fwd = ForwardOf(m_pPed), ofwd = ForwardOf(other);
-    bool inFront = to.x * fwd.x + to.y * fwd.y >= 0;
-    bool facing = to.x * ofwd.x + to.y * ofwd.y <= 0;
+    float dotPed = to.x * fwd.x + to.y * fwd.y + to.z * fwd.z;
+    float dotOther = to.x * ofwd.x + to.y * ofwd.y + to.z * ofwd.z;
+    bool inFront = dotPed >= 0;
+    bool facing = dotOther <= 0;
     int32 move = At<int16>(event, 0x38);
     int32 otherMove = At<int16>(event, 0x3A);
     auto say = [&] {
         m_pTaskSecondarySay =
-            reinterpret_cast<CTaskSimple*>(MakeSay(0xFFFF001C, -1));
+            reinterpret_cast<CTaskSimple*>(MakeSay(-65508, 0));
     };
-    auto look = [&] {
+    auto look = [&](int32 dur) {
         LookAt(const_cast<char*>("CompPlayerCollPedResp"), m_pPed, other,
-               2000, 5);
+               dur, 5);
     };
     auto hitSide = [&] {
         return static_cast<int32>(reinterpret_cast<uintptr_t>(
             CPedGeometryAnalyser__ComputeEntityHitSide(other, m_pPed)));
     };
-    if (otherMove >= 4 && FallOver(m_pPed, other)) {
-        void* t = NewTask(0x28);
-        CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp(t, hitSide(), 0);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
+    void* otherIntel = PedIntel(other);
+    if (CTaskManager__GetActiveTask(static_cast<char*>(otherIntel) + 8)) {
+        void* active = CTaskManager__GetActiveTask(
+            static_cast<char*>(otherIntel) + 8);
+        if (VCall<int32>(active, 0x28) == 0x391) {
+            say();
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+    }
+    auto brushSet = [](int32 m) {
+        return m == 4 || m == 6 || m == 7;
+    };
+    if (move == 4 && otherMove == 4) {
+        if (inFront) {
+            look(2000); say();
+        } else if (facing) {
+            look(2000); say();
+            CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+        }
+        m_pTaskEventResponse = nullptr;
         return;
     }
-    if (inFront || facing) {
-        say(); look();
+    if ((move == 6 || move == 7) && brushSet(otherMove)) {
+        if (!inFront || !facing) {
+            if (inFront) {
+                say(); look(2000);
+            } else if (facing) {
+                say(); look(2000);
+                CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+            }
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        if (otherMove != 4) {
+            float fallPed = At<float>(At<void*>(m_pPed, 0x728), 0x2C);
+            float fallOther = At<float>(At<void*>(other, 0x728), 0x2C);
+            if (fallPed > g_PedBrushKnockdown &&
+                fallOther > g_PedBrushKnockdown && fallPed <= fallOther) {
+                int32 side = hitSide();
+                void* t = NewTask(0x28);
+                CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp(t, side, 0);
+                m_pTaskEventResponse = static_cast<CTask*>(t);
+                CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+                return;
+            }
+        }
+        say(); look(2000);
+        if (move == 7) {
+            int32 side = hitSide();
+            void* t = NewTask(0x20);
+            CTaskComplexHitResponse__CTaskComplexHitResponse(t, side);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+        } else {
+            m_pTaskEventResponse = nullptr;
+        }
         CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+        return;
     }
-    if (move >= 4 || otherMove >= 4) {
-        void* t = NewTask(0x20);
-        CTaskComplexHitResponse__CTaskComplexHitResponse(t, hitSide());
-        m_pTaskEventResponse = static_cast<CTask*>(t);
+    if (static_cast<uint16>(move) <= 1 && brushSet(otherMove) && facing) {
+        int32 side = hitSide();
+        CTask* resp = nullptr;
+        if (otherMove != 4) {
+            void* t = NewTask(0x20);
+            CTaskComplexHitResponse__CTaskComplexHitResponse(t, side);
+            resp = static_cast<CTask*>(t);
+        }
+        say(); look(2000);
+        CPlayerPed__AnnoyPlayerPed(m_pPed, false);
+        m_pTaskEventResponse = resp;
+        return;
     }
+    if (brushSet(move) && static_cast<uint16>(otherMove) <= 1 && inFront &&
+        move == 7) {
+        look(1000); say();
+    }
+    m_pTaskEventResponse = nullptr;
 }
 
 namespace {
 CTask* MakeStealth(void* ped) {
-    void* t = NewTask(0x40);
+    void* t = NewTask(0x60);
     CTaskComplexKillPedOnFootStealth__CTaskComplexKillPedOnFootStealth(t, ped);
     return static_cast<CTask*>(t);
 }
@@ -2411,7 +2961,7 @@ CTask* MakeDestroyCar(void* v) {
     return static_cast<CTask*>(t);
 }
 bool IsCop(void* ped) { return ped && At<int32>(ped, 0x720) == 6; }
-bool WantedByPolice(void* ped) { return At<uint8>(ped, 0x589) & 0x10; }
+bool WantedByPolice(void* ped) { return At<uint8>(ped, 0x591) & 0x8; }
 CTask* KillOrFlee(CEventHandler* h, void* ped, CEvent* e, bool driveFlee) {
     if (h->IsKillTaskAppropriate(
             reinterpret_cast<CPed*>(At<void*>(h, 0)),
@@ -2424,67 +2974,78 @@ CTask* KillOrFlee(CEventHandler* h, void* ped, CEvent* e, bool driveFlee) {
     if (driveFlee && PedFlag(myPed, 8) && v &&
         reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, myPed)))
         return MakeDriveMission(v, nullptr, 1, false);
-    return MakeSmartFlee(ped, false, 60.0f);
+    return MakeSmartFlee(ped, false, g_SmartFleeSafeDist);
 }
 } // namespace
 
 void CEventHandler::ComputeDraggedOutCarResponse(CEvent* event, CTask*,
                                                  CTask*) {
+    // TERAMATI disasm 0x453E4C batch67.
     void* jacker = At<void*>(event, 0x18);
     void* vehicle = At<void*>(event, 0x20);
     bool wasDriver = At<uint8>(event, 0x28) != 0;
     if (IsPlayer(m_pPed) || !vehicle)
         return;
-    if (At<int32>(vehicle, 0x734) == 15) { // coach anim group approx
-        m_pTaskEventResponse = MakeSmartFlee(jacker, false, g_SmartFleeSafeDist);
+    void* modelInfo = At<void*>(vehicle, 0x4A8);
+    if (At<uint8>(modelInfo, 0xDE) == 15) {
+        m_pTaskEventResponse =
+            MakeSmartFlee(jacker, false, g_SmartFleeSafeDist);
         return;
     }
+    CTask* leave = nullptr;
+    if (At<void*>(vehicle, 0x5A0) == m_pPed ||
+        At<void*>(vehicle, 0x5A8) == m_pPed)
+        leave = MakeLeaveCar(vehicle, 0, 0, false, true);
     auto finalSeq = [&](CTask* response) -> CTask* {
-        bool isDriver = reinterpret_cast<uintptr_t>(
-                            CVehicle__IsDriver(vehicle, m_pPed)) != 0;
-        CTask* leave = (isDriver || At<void*>(vehicle, 0x5A8) == m_pPed)
-                           ? MakeLeaveCar(vehicle, 0, 0, false, true)
-                           : nullptr;
-        if (leave && response) {
-            CTask* seq = MakeSequence();
-            SeqAdd(seq, leave);
-            SeqAdd(seq, response);
-            return seq;
-        }
-        return leave ? leave : response;
-    };
-    auto stealBack = [&](bool drag, bool kill) -> CTask* {
+        if (!leave)
+            return response;
         CTask* seq = MakeSequence();
-        if (std::rand() & 1) {
-            int32 pause = 500 + (std::rand() & 0xFFFF) * 1000 / 65536;
+        SeqAdd(seq, leave);
+        SeqAdd(seq, response);
+        return seq;
+    };
+    auto stealBack = [&](int32 mode) -> CTask* {
+        // mode 0: steal/drag+enter; 1: kill+enter; 2: jacker-null steal
+        CTask* seq = MakeSequence();
+        if ((std::rand() & 0x3FF) < 0x201) {
+            int32 pause = 500 + static_cast<int32>(
+                (std::rand() & 0xFFFF) * 1.52587890625e-05f * 1000.0f);
             SeqAdd(seq, MakePause(pause));
         } else {
             Vec3 a = PosOf(m_pPed), b = PosOf(jacker);
             float heading = CGeneral__LimitRadianAngle(
                 CGeneral__GetRadianAngleBetweenPoints(b.x, b.y, a.x, a.y));
-            void* h = NewTask(0x28);
+            void* h = NewTask(0x20);
             CTaskSimpleAchieveHeading__CTaskSimpleAchieveHeading(
-                h, heading, g_HeadingTolerance, g_HeadingChangeRateFrac);
+                h, heading, g_HeadingChangeRateFrac, g_HeadingTolerance);
             SeqAdd(seq, static_cast<CTask*>(h));
-            void* s = NewTask(0x20);
-            CTaskSimpleShakeFist__CTaskSimpleShakeFist(s);
-            SeqAdd(seq, static_cast<CTask*>(s));
+            void* sh = NewTask(0x20);
+            CTaskSimpleShakeFist__CTaskSimpleShakeFist(sh);
+            SeqAdd(seq, static_cast<CTask*>(sh));
         }
-        if (kill)
+        if (mode == 1)
             SeqAdd(seq, MakeKill(jacker));
-        CPed__Say(m_pPed, 0x40, 0, 1.0f, 0, 0, 0);
-        if (wasDriver) {
+        if (mode != 2)
+            CPed__Say(m_pPed, 0x78, 0, 1.0f, 0, 0, 0);
+        if (mode == 1) {
+            void* t = wasDriver ? NewTask(0x70) : NewTask(0x70);
+            if (wasDriver)
+                CTaskComplexEnterCarAsDriver__CTaskComplexEnterCarAsDriver(
+                    t, vehicle);
+            else
+                CTaskComplexEnterCarAsPassenger__CTaskComplexEnterCarAsPassenger(
+                    t, vehicle, 0, false);
+            SeqAdd(seq, static_cast<CTask*>(t));
+        } else if (wasDriver) {
             void* t = NewTask(0x38);
             CTaskComplexStealCar__CTaskComplexStealCar(t, vehicle);
             SeqAdd(seq, static_cast<CTask*>(t));
         } else {
-            if (drag) {
-                void* t = NewTask(0x30);
-                CTaskComplexDragPedFromCar__CTaskComplexDragPedFromCar(
-                    t, jacker, 0);
-                SeqAdd(seq, static_cast<CTask*>(t));
-            }
-            void* t = NewTask(0x40);
+            void* d = NewTask(0x78);
+            CTaskComplexDragPedFromCar__CTaskComplexDragPedFromCar(
+                d, jacker, 0);
+            SeqAdd(seq, static_cast<CTask*>(d));
+            void* t = NewTask(0x70);
             CTaskComplexEnterCarAsPassenger__CTaskComplexEnterCarAsPassenger(
                 t, vehicle, 0, false);
             SeqAdd(seq, static_cast<CTask*>(t));
@@ -2495,22 +3056,46 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEvent* event, CTask*,
     case 200:
         m_pTaskEventResponse = finalSeq(nullptr);
         break;
-    case 0x19E: { // hit head / re-enter
-        void* t;
-        if (wasDriver) {
-            t = NewTask(0x38);
-            CTaskComplexEnterCarAsDriver__CTaskComplexEnterCarAsDriver(t,
-                                                                       vehicle);
-        } else {
-            t = NewTask(0x40);
+    case 0x2BC: {
+        void* t = NewTask(0x70);
+        if (wasDriver)
+            CTaskComplexEnterCarAsDriver__CTaskComplexEnterCarAsDriver(
+                t, vehicle);
+        else
             CTaskComplexEnterCarAsPassenger__CTaskComplexEnterCarAsPassenger(
                 t, vehicle, 0, false);
-        }
         m_pTaskEventResponse = finalSeq(static_cast<CTask*>(t));
         break;
     }
-    case 0x201:
-        m_pTaskEventResponse = stealBack(false, true);
+    case 0x2BE:
+        m_pTaskEventResponse = stealBack(0);
+        break;
+    case 0x38F:
+        if (!jacker) {
+            if (!At<void*>(vehicle, 0x5A0)) {
+                void* t = NewTask(0x38);
+                CTaskComplexStealCar__CTaskComplexStealCar(t, vehicle);
+                m_pTaskEventResponse = finalSeq(static_cast<CTask*>(t));
+            } else {
+                m_pTaskEventResponse = finalSeq(nullptr);
+            }
+        } else {
+            m_pTaskEventResponse = finalSeq(
+                MakeSmartFlee(jacker, false, g_SmartFleeSafeDist));
+        }
+        break;
+    case 0x3E8:
+        if (!jacker)
+            m_pTaskEventResponse = stealBack(2);
+        else if (IsKillTaskAppropriate(
+                     m_pPed, reinterpret_cast<CPed*>(jacker), *event))
+            m_pTaskEventResponse = stealBack(1);
+        else
+            m_pTaskEventResponse = finalSeq(
+                MakeSmartFlee(jacker, false, g_SmartFleeSafeDist));
+        break;
+    case 0x3EB:
+        m_pTaskEventResponse = finalSeq(MakeDestroyCar(vehicle));
         break;
     case 0x451:
         if (!jacker || IsPlayer(jacker))
@@ -2518,54 +3103,57 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEvent* event, CTask*,
         else
             m_pTaskEventResponse = finalSeq(MakeKillCriminal(jacker));
         break;
-    case 0x2D8:
-        m_pTaskEventResponse = finalSeq(MakeDestroyCar(vehicle));
-        break;
-    case 0x3E8:
-        if (jacker && IsKillTaskAppropriate(
-                          m_pPed, reinterpret_cast<CPed*>(jacker), *event))
-            m_pTaskEventResponse = stealBack(true, false);
-        else
-            m_pTaskEventResponse =
-                finalSeq(MakeSmartFlee(jacker, true, 100000.0f));
-        break;
     default:
+        m_pTaskEventResponse = finalSeq(nullptr);
         break;
     }
 }
 
 void CEventHandler::ComputeGunAimedAtResponse(CEvent* event, CTask* active,
-                                              CTask* simplest) {
+                                              CTask*) {
+    // TERAMATI disasm 0x456F84 batch67.
     void* aggressor = At<void*>(event, 0x18);
-    if (IsPlayer(m_pPed) || !aggressor)
+    if (IsPlayer(m_pPed))
         return;
-    auto isFlee = [](CTask* t) {
-        return t && (VCall<int32>(t, 0x28) == 0x38F ||
-                     VCall<int32>(t, 0x28) == 0x38E);
-    };
-    if (isFlee(active) || isFlee(simplest)) {
-        m_pTaskEventResponse = MakeSmartFlee(aggressor, false, g_SmartFleeSafeDist);
-        return;
+    if (active) {
+        int32 type = VCall<int32>(active, 0x28);
+        if (type == 0x38D || VCall<int32>(active, 0x28) == 0x38C) {
+            m_pTaskEventResponse = MakeFlee(aggressor, false);
+            return;
+        }
+        if (VCall<int32>(active, 0x28) == 0x38F ||
+            VCall<int32>(active, 0x28) == 0x38E) {
+            m_pTaskEventResponse =
+                MakeSmartFlee(aggressor, false, g_SmartFleeSafeDist);
+            return;
+        }
     }
     int32 tt = TaskTypeOf(event);
-    if (!PedFlag(m_pPed, 8) && !WeaponMelee(m_pPed) &&
-        IsPlayer(aggressor) &&
+    if (At<uint8>(m_pPed, 0x548) == 1 && !PedFlag(m_pPed, 8) &&
+        !WeaponMelee(m_pPed) && aggressor && IsPlayer(aggressor) &&
         !reinterpret_cast<uintptr_t>(CPedIntelligence__IsFriendlyWith(
-            PedIntel(m_pPed), aggressor)))
+            PedIntel(m_pPed), aggressor))) {
         tt = 0x3E8;
+        At<int16>(event, 0xE) = static_cast<int16>(tt);
+    }
+    auto killAppropriate = [&]() {
+        if (At<uint8>(m_pPed, 0x548) == 2)
+            return true;
+        if (!WeaponMelee(m_pPed))
+            return true;
+        return WeaponMelee(aggressor);
+    };
     switch (tt) {
     case 200: m_pTaskEventResponse = nullptr; break;
     case 0x102: case 0x105: case 0x106:
         m_pTaskEventResponse = MakeAttractor(tt); break;
     case 0x19C: m_pTaskEventResponse = MakeCower(); break;
     case 0x19D: m_pTaskEventResponse = MakeHandsUp(5000); break;
-    case 0x19F: {
-        void* d = CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), false);
-        m_pTaskEventResponse = d ? static_cast<CTask*>(d)
-                                 : MakeDuck(0, 5000, -1);
+    case 0x19F:
+        if (!CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true))
+            m_pTaskEventResponse = MakeDuck(0, 3000, -1);
         break;
-    }
-    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0x967F, -1); break;
+    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0xFFFF, -1); break;
     case 0x258: {
         void* t = NewTask(0x30);
         CTaskComplexReactToGunAimedAt__CTaskComplexReactToGunAimedAt(
@@ -2573,12 +3161,17 @@ void CEventHandler::ComputeGunAimedAtResponse(CEvent* event, CTask* active,
         m_pTaskEventResponse = static_cast<CTask*>(t);
         break;
     }
-    case 0x403: m_pTaskEventResponse = MakeStealth(aggressor); break;
-    case 0x451: m_pTaskEventResponse = MakeKillCriminal(aggressor); break;
+    case 0x404: m_pTaskEventResponse = MakeStealth(aggressor); break;
+    case 0x451:
+        if (IsPlayer(aggressor))
+            m_pTaskEventResponse = nullptr;
+        else if (killAppropriate())
+            m_pTaskEventResponse = MakeKillCriminal(aggressor);
+        else
+            m_pTaskEventResponse = MakeFlee(aggressor, false);
+        break;
     case 0x3E8:
-        m_pTaskEventResponse = IsKillTaskAppropriate(
-                                   m_pPed, reinterpret_cast<CPed*>(aggressor),
-                                   *event)
+        m_pTaskEventResponse = killAppropriate()
                                    ? MakeKill(aggressor)
                                    : MakeFlee(aggressor, false);
         break;
@@ -2590,14 +3183,16 @@ void CEventHandler::ComputeGunAimedAtResponse(CEvent* event, CTask* active,
         else if (WantedByPolice(m_pPed) && IsCop(aggressor))
             m_pTaskEventResponse = MakeFleeAny(aggressor);
         else
-            m_pTaskEventResponse = MakeFlee(aggressor, false);
+            m_pTaskEventResponse =
+                MakeSmartFlee(aggressor, false, g_SmartFleeSafeDist);
         break;
     }
     case 0x38D: m_pTaskEventResponse = MakeFlee(aggressor, false); break;
     case 0x38F:
         m_pTaskEventResponse = (WantedByPolice(m_pPed) && IsCop(aggressor))
                                    ? MakeFleeAny(aggressor)
-                                   : MakeFlee(aggressor, false);
+                                   : MakeSmartFlee(aggressor, false,
+                                                   g_SmartFleeSafeDist);
         break;
     default: break;
     }
@@ -2609,43 +3204,72 @@ void CEventHandler::ComputeShotFiredResponse(CEvent* event, CTask*, CTask*) {
         return;
     switch (TaskTypeOf(event)) {
     case 200: m_pTaskEventResponse = nullptr; break;
-    case 0x398: {
-        void* t = NewTask(0x30);
-        CTaskComplexTurnToFaceEntityOrCoord__CTaskComplexTurnToFaceEntityOrCoord(
-            t, firedBy, 0.5f, 0.5f);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
+    case 0x19F:
+        if (!CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true))
+            m_pTaskEventResponse = MakeDuck(0, 3000, -1);
         break;
-    }
-    case 0x3E8:
-        if (At<int32>(firedBy, 0x720) == At<int32>(m_pPed, 0x720))
-            return;
-        m_pTaskEventResponse = KillOrFlee(this, firedBy, event, true);
-        break;
-    case 0x403: m_pTaskEventResponse = MakeStealth(firedBy); break;
-    case 0x451:
-        if (At<int32>(firedBy, 0x720) == At<int32>(m_pPed, 0x720) ||
-            IsPlayer(firedBy))
-            return;
-        m_pTaskEventResponse =
-            IsKillTaskAppropriate(m_pPed, reinterpret_cast<CPed*>(firedBy),
-                                  *event)
-                ? MakeKillCriminal(firedBy)
-                : MakeSmartFlee(firedBy, false, 60.0f);
-        break;
-    case 0x38F: m_pTaskEventResponse = MakeSmartFlee(firedBy, true, 60.0f); break;
+    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0xFFFF, -1); break;
     case 0x2D6: {
         void* v = At<void*>(m_pPed, 0x708);
         if (v && reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
             m_pTaskEventResponse = MakeDriveMission(v, nullptr, 1, false);
         else
-            m_pTaskEventResponse = MakeSmartFlee(v, false, 60.0f);
+            m_pTaskEventResponse =
+                MakeSmartFlee(v, false, g_SmartFleeSafeDist);
         break;
     }
-    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0x967F, -1); break;
-    case 0x19F:
-        if (CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true))
-            m_pTaskEventResponse = MakeDuck(0, 3000, -1);
+    case 0x38F:
+        m_pTaskEventResponse =
+            MakeSmartFlee(firedBy, true, g_SmartFleeSafeDist);
         break;
+    case 0x398: {
+        void* t = NewTask(0x38);
+        CTaskComplexTurnToFaceEntityOrCoord__CTaskComplexTurnToFaceEntityOrCoord(
+            t, firedBy, g_HeadingChangeRateFrac, g_HeadingTolerance);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        break;
+    }
+    case 0x3E8: {
+        if ((At<uint8>(firedBy, 0x5A) & 7) != 3)
+            return;
+        if (At<int32>(firedBy, 0x720) == At<int32>(m_pPed, 0x720))
+            return;
+        if (IsKillTaskAppropriate(m_pPed,
+                                  reinterpret_cast<CPed*>(firedBy), *event)) {
+            m_pTaskEventResponse = MakeKill(firedBy);
+            break;
+        }
+        void* v = At<void*>(m_pPed, 0x708);
+        if (PedFlag(m_pPed, 8) && v &&
+            reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
+            m_pTaskEventResponse = MakeDriveMission(v, nullptr, 1, false);
+        else if (PedFlag(m_pPed, 8) && v && At<void*>(v, 0x5A0))
+            m_pTaskEventResponse = nullptr;
+        else
+            m_pTaskEventResponse =
+                MakeSmartFlee(firedBy, false, g_SmartFleeSafeDist);
+        break;
+    }
+    case 0x404: m_pTaskEventResponse = MakeStealth(firedBy); break;
+    case 0x451: {
+        if ((At<uint8>(firedBy, 0x5A) & 7) != 3)
+            return;
+        if (At<int32>(firedBy, 0x720) == At<int32>(m_pPed, 0x720))
+            return;
+        if (IsPlayer(firedBy)) {
+            m_pTaskEventResponse = nullptr;
+            break;
+        }
+        if (IsKillTaskAppropriate(m_pPed,
+                                  reinterpret_cast<CPed*>(firedBy), *event))
+            m_pTaskEventResponse = MakeKillCriminal(firedBy);
+        else {
+            m_pTaskEventResponse =
+                MakeSmartFlee(firedBy, false, g_SmartFleeSafeDist);
+            At<int32>(m_pTaskEventResponse, 0x40) = 4;
+        }
+        break;
+    }
     default: break;
     }
 }
@@ -2657,25 +3281,49 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent* event, CTask*,
     int32 door = At<int32>(event, 0x28);
     if (!vehicle || !entered || !PedFlag(m_pPed, 8))
         return;
-    if (At<int32>(vehicle, 0x734) == 15) {
-        m_pTaskEventResponse = MakeSmartFlee(entered, false, 60.0f);
+    // Orig memanggil IsDriver(pedVehicle, ped) dan mengabaikan hasil.
+    CVehicle__IsDriver(At<void*>(m_pPed, 0x708), m_pPed);
+    void* modelInfo = At<void*>(vehicle, 0x4A8);
+    if (At<uint8>(modelInfo, 0xDE) == 15) {
+        m_pTaskEventResponse =
+            MakeSmartFlee(entered, false, g_SmartFleeSafeDist);
         return;
     }
     CInterestingEvents__Add(g_InterestingEvents, 20, vehicle);
+    int32 delay = 300 + static_cast<int32>((std::rand() & 0xFFFF) *
+                                           1.52587890625e-05f * 300.0f);
     auto leaveFlee = [&]() -> CTask* {
         Vec3 pos = PosOf(vehicle);
         void* t = NewTask(0x38);
         CTaskComplexLeaveCarAndFlee__CTaskComplexLeaveCarAndFlee(
-            t, vehicle, &pos, door, 300 + (std::rand() % 300), false);
+            t, vehicle, &pos, door, delay, false);
         return static_cast<CTask*>(t);
     };
     switch (TaskTypeOf(event)) {
     case 200: m_pTaskEventResponse = nullptr; break;
-    case 0x451:
-        if (!IsPlayer(entered))
-            m_pTaskEventResponse = MakeKillCriminal(entered);
+    case 0x2C0:
+        m_pTaskEventResponse =
+            MakeLeaveCar(vehicle, door, delay, false, true);
         break;
-    case 0x2D8: m_pTaskEventResponse = MakeDestroyCar(vehicle); break;
+    case 0x2C2: m_pTaskEventResponse = leaveFlee(); break;
+    case 0x2C3: {
+        void* t = NewTask(0x30);
+        CTaskComplexLeaveCarAndWander__CTaskComplexLeaveCarAndWander(
+            t, vehicle, door, delay, false);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        break;
+    }
+    case 0x2C4:
+        if (IsPlayer(entered) &&
+            reinterpret_cast<uintptr_t>(CTheScripts__IsPlayerOnAMission()))
+            m_pTaskEventResponse = leaveFlee();
+        else {
+            void* t = NewTask(0x30);
+            CTaskComplexScreamInCarThenLeave__CTaskComplexScreamInCarThenLeave(
+                t, vehicle, door);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+        }
+        break;
     case 0x3E8:
         m_pTaskEventResponse = IsKillTaskAppropriate(
                                    m_pPed, reinterpret_cast<CPed*>(entered),
@@ -2683,111 +3331,189 @@ void CEventHandler::ComputePedEnteredVehicleResponse(CEvent* event, CTask*,
                                    ? MakeKill(entered)
                                    : leaveFlee();
         break;
-    case 0x3EB:
-        if (IsPlayer(entered) &&
-            reinterpret_cast<uintptr_t>(CTheScripts__IsPlayerOnAMission()))
-            m_pTaskEventResponse = leaveFlee();
-        else {
-            void* t = NewTask(0x38);
-            CTaskComplexScreamInCarThenLeave__CTaskComplexScreamInCarThenLeave(
-                t, vehicle, door);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
-        }
+    case 0x3EB: m_pTaskEventResponse = MakeDestroyCar(vehicle); break;
+    case 0x451:
+        if (IsPlayer(entered))
+            m_pTaskEventResponse = nullptr;
+        else
+            m_pTaskEventResponse = MakeKillCriminal(entered);
         break;
-    case 0x2C0:
-        m_pTaskEventResponse =
-            MakeLeaveCar(vehicle, door, 300 + (std::rand() % 300), false,
-                         true);
-        break;
-    case 0x2D1: m_pTaskEventResponse = leaveFlee(); break;
-    case 0x2D2: {
-        void* t = NewTask(0x30);
-        CTaskComplexLeaveCarAndWander__CTaskComplexLeaveCarAndWander(
-            t, vehicle, door, 300 + (std::rand() % 300), false);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
-        break;
-    }
     default: break;
     }
 }
 
 void CEventHandler::ComputePedThreatResponse(CEvent* event, CTask*, CTask*) {
+    // TERAMATI disasm 0x45781C batch67.
     void* other = At<void*>(event, 0x18);
     if (!other)
         return;
     int32 tt = TaskTypeOf(event);
+    auto killAppropriate = [&]() {
+        if (At<uint8>(m_pPed, 0x548) == 2)
+            return true;
+        if (!WeaponMelee(m_pPed))
+            return true;
+        return WeaponMelee(other);
+    };
+    auto fleeOrSmart = [&](bool drive) -> CTask* {
+        if (WantedByPolice(m_pPed) && IsCop(other))
+            return MakeFleeAny(other);
+        void* v = At<void*>(m_pPed, 0x708);
+        if (drive && PedFlag(m_pPed, 8) && v &&
+            reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
+            return MakeDriveMission(v, nullptr, 1, false);
+        return MakeSmartFlee(other, false, g_SmartFleeSafeDist);
+    };
     switch (tt) {
     case 200: m_pTaskEventResponse = nullptr; break;
     case 0x102: case 0x105: case 0x106:
         m_pTaskEventResponse = MakeAttractor(tt); break;
     case 0x19C: m_pTaskEventResponse = MakeCower(); break;
     case 0x19D: m_pTaskEventResponse = MakeHandsUp(5000); break;
-    case 0x19F: {
-        void* d = CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), false);
-        m_pTaskEventResponse = d ? static_cast<CTask*>(d)
-                                 : MakeDuck(0, 5000, -1);
+    case 0x19F:
+        if (!CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true))
+            m_pTaskEventResponse = MakeDuck(0, 5000, -1);
         break;
-    }
-    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0x967F, -1); break;
-    case 0x2BF: {
-        void* t = NewTask(0x38);
-        CTaskComplexSeekEntityAiming__CTaskComplexSeekEntityAiming(t, other,
-                                                                   10.0f,
-                                                                   5.0f);
+    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0xFFFF, -1); break;
+    case 0xF4: {
+        int32 idx = At<int8>(PedIntel(m_pPed), 0x17C);
+        if (idx < 0)
+            return;
+        if (!At<void*>(g_TaskSequences, idx * 0x70 + 0x20))
+            return;
+        void* t = NewTask(0x28);
+        CTaskComplexUseSequence__CTaskComplexUseSequence(t, idx);
         m_pTaskEventResponse = static_cast<CTask*>(t);
         break;
     }
-    case 0x3E8: case 0x404:
-        m_pTaskEventResponse = KillOrFlee(this, other, event, true);
+    case 0x2C0: {
+        void* v = At<void*>(m_pPed, 0x708);
+        if (!v || !PedFlag(m_pPed, 8))
+            return;
+        m_pTaskEventResponse = MakeLeaveCar(v, 0, 0, false, true);
         break;
-    case 0x403: m_pTaskEventResponse = MakeStealth(other); break;
+    }
+    case 0x38D:
+        m_pTaskEventResponse = MakeFlee(other, false);
+        break;
+    case 0x38F:
+        if (WantedByPolice(m_pPed) && IsCop(other)) {
+            m_pTaskEventResponse = MakeFleeAny(other);
+        } else {
+            m_pTaskEventResponse =
+                MakeSmartFlee(other, false, g_SmartFleeSafeDist);
+            if (EventType(*event) == 0x25)
+                At<int32>(m_pTaskEventResponse, 0x40) = 4;
+        }
+        break;
+    case 0x39F:
+        m_pTaskEventResponse = MakeFleeAny(other);
+        break;
+    case 0x3A5: {
+        void* t = NewTask(0x28);
+        CTaskComplexSeekEntityAiming__CTaskComplexSeekEntityAiming(
+            t, other, 10.0f, 5.0f);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        break;
+    }
+    case 0x3AC:
+        m_pTaskEventResponse =
+            MakeSmartFlee(other, false, g_SmartFleeSafeDist);
+        At<int32>(m_pTaskEventResponse, 0x40) = 4;
+        break;
+    case 0x3E8:
+        m_pTaskEventResponse =
+            killAppropriate() ? MakeKill(other) : fleeOrSmart(true);
+        break;
+    case 0x3FC: {
+        void* t = NewTask(0x50);
+        CTaskSimpleGunControl__CTaskSimpleGunControl(
+            t, other, nullptr, nullptr, 0, 1, 10000);
+        m_pTaskSecondaryAim = reinterpret_cast<CTaskSimple*>(t);
+        break;
+    }
+    case 0x3FE: {
+        void* v = At<void*>(m_pPed, 0x708);
+        if (!PedFlag(m_pPed, 8) || !v)
+            return;
+        if (reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
+            return;
+        if (!CTaskManager__FindActiveTaskByType(TaskMgr(m_pPed), 0x2C5))
+            return;
+        int32 slot = At<int8>(m_pPed, 0x8DC);
+        int32 weapon = At<int32>(m_pPed, 0x730 + slot * 0x20);
+        void* info = CWeaponInfo__GetWeaponInfo(weapon, 1);
+        if (At<int32>(info, 0) != 1)
+            return;
+        info = CWeaponInfo__GetWeaponInfo(weapon, 1);
+        float range = At<float>(info, 4);
+        void* intel = PedIntel(m_pPed);
+        float limit = std::fmax(At<float>(intel, 0x168),
+                                At<float>(intel, 0x16C)) + 5.0f;
+        if (range < limit)
+            range = limit;
+        Vec3 a = PosOf(m_pPed), b = PosOf(other);
+        float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist >= range) {
+            m_pTaskEventResponse = nullptr;
+            return;
+        }
+        void* t = NewTask(0x60);
+        CTaskSimpleGangDriveBy__CTaskSimpleGangDriveBy(
+            t, other, nullptr, At<float>(info, 4), 90, 8, false);
+        m_pTaskSecondaryAim = reinterpret_cast<CTaskSimple*>(t);
+        break;
+    }
+    case 0x3FF:
+        if (killAppropriate()) {
+            void* t = NewTask(0x50);
+            CTaskComplexKillPedOnFoot__CTaskComplexKillPedOnFoot(
+                t, other, 10000, 0, 0, 0, 1);
+            m_pTaskEventResponse = static_cast<CTask*>(t);
+        } else {
+            m_pTaskEventResponse = fleeOrSmart(false);
+        }
+        break;
+    case 0x400:
+        if (killAppropriate()) {
+            At<uint64>(m_pPed, 0x584) |= (1ULL << 21);
+            m_pTaskEventResponse = MakeKill(other);
+        } else {
+            m_pTaskEventResponse = fleeOrSmart(false);
+        }
+        break;
+    case 0x404: m_pTaskEventResponse = MakeStealth(other); break;
+    case 0x405:
+        if (killAppropriate()) {
+            At<uint64>(m_pPed, 0x584) |= (1ULL << 22);
+            m_pTaskEventResponse = MakeKill(other);
+        } else {
+            m_pTaskEventResponse = fleeOrSmart(false);
+        }
+        break;
+    case 0x406: {
+        void* v = At<void*>(m_pPed, 0x708);
+        if (!v) {
+            m_pTaskEventResponse = MakeKill(other);
+        } else {
+            CTask* seq = MakeSequence();
+            SeqAdd(seq, MakeKill(other));
+            void* t = NewTask(0x38);
+            CTaskComplexCarDriveWander__CTaskComplexCarDriveWander(
+                t, v, 0, 10.0f);
+            SeqAdd(seq, static_cast<CTask*>(t));
+            m_pTaskEventResponse = seq;
+        }
+        break;
+    }
     case 0x451:
-        if (!IsPlayer(other))
+        if (IsPlayer(other))
+            m_pTaskEventResponse = nullptr;
+        else
             m_pTaskEventResponse = MakeKillCriminal(other, true);
         break;
-    case 0x39E: m_pTaskEventResponse = MakeFleeAny(other); break;
-    case 0x38D: m_pTaskEventResponse = MakeSmartFlee(other, false, 60.0f); break;
-    case 0x38F:
-        m_pTaskEventResponse = (WantedByPolice(m_pPed) && IsCop(other))
-                                   ? MakeSmartFlee(other, false, 60.0f)
-                                   : MakeFleeAny(other);
-        break;
-    case 0x2C0:
-        m_pTaskEventResponse =
-            MakeLeaveCar(At<void*>(m_pPed, 0x708), 0, 0, false, true);
-        break;
-    case 0x2D7: { // sequence
-        int32 idx = At<int32>(PedIntel(m_pPed), 0x164);
-        if (idx >= 0) {
-            void* t = NewTask(0x28);
-            CTaskComplexUseSequence__CTaskComplexUseSequence(t, idx);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
-        }
-        break;
-    }
-    case 0x3A7: {
-        Vec3 pos = PosOf(other);
-        void* t = NewTask(0x40);
-        CTaskComplexInvestigateDisturbance__CTaskComplexInvestigateDisturbance(
-            t, &pos, other);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
-        break;
-    }
-    default:
-        // Gun control / gang driveby / kill-and-reenter ranges.
-        if (tt == 0x2E0) {
-            void* t = NewTask(0x40);
-            CTaskSimpleGunControl__CTaskSimpleGunControl(t, other, nullptr,
-                                                         nullptr, 0, 1,
-                                                         10000);
-            m_pTaskSecondaryAim = reinterpret_cast<CTaskSimple*>(t);
-        } else if (tt == 0x2E1) {
-            void* t = NewTask(0x40);
-            CTaskSimpleGangDriveBy__CTaskSimpleGangDriveBy(
-                t, other, nullptr, 60.0f, 90, 0, false);
-            m_pTaskSecondaryAim = reinterpret_cast<CTaskSimple*>(t);
-        }
-        break;
+    default: break;
     }
 }
 
@@ -2798,64 +3524,87 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent* event, CTask*,
     void* myVehicle = At<void*>(m_pPed, 0x708);
     if (!myVehicle || myVehicle != vehicle)
         return;
-    void* attackerPed = attacker;
-    if (attacker && At<uint8>(attacker, 0x5A) == 3) // vehicle type approx
-        attackerPed = At<void*>(attacker, 0x5A0);
+    auto driveOrFlee = [&]() -> CTask* {
+        return reinterpret_cast<uintptr_t>(
+                   CVehicle__IsDriver(myVehicle, m_pPed))
+                   ? MakeDriveMission(myVehicle, nullptr, 1, false)
+                   : MakeSmartFlee(myVehicle, false, g_SmartFleeSafeDist);
+    };
     switch (TaskTypeOf(event)) {
-    case 0x3E8:
-        if (!attacker) return;
-        m_pTaskEventResponse =
-            (attackerPed && IsKillTaskAppropriate(
-                                m_pPed, reinterpret_cast<CPed*>(attackerPed),
-                                *event))
-                ? MakeKill(attackerPed)
-                : (reinterpret_cast<uintptr_t>(
-                       CVehicle__IsDriver(myVehicle, m_pPed))
-                       ? MakeDriveMission(myVehicle, nullptr, 1, false)
-                       : MakeSmartFlee(myVehicle, false, 60.0f));
-        break;
-    case 0x407: {
-        if (!attacker) return;
-        void* t = NewTask(0x38);
-        CTaskComplexRoadRage__CTaskComplexRoadRage(t, attackerPed);
+    case 0xF4: {
+        int32 idx = At<int8>(PedIntel(m_pPed), 0x17C);
+        if (idx < 0)
+            return;
+        if (!At<void*>(g_TaskSequences, idx * 0x70 + 0x20))
+            return;
+        void* t = NewTask(0x28);
+        CTaskComplexUseSequence__CTaskComplexUseSequence(t, idx);
         m_pTaskEventResponse = static_cast<CTask*>(t);
         break;
     }
-    case 0x451:
-        if (attackerPed && !IsPlayer(attackerPed))
-            m_pTaskEventResponse = MakeKillCriminal(attackerPed);
-        break;
-    case 0x2D9:
-        if (!attacker) return;
-        if (VCall<void*>(event, 0x58) == FindPlayerPed(-1) &&
-            reinterpret_cast<uintptr_t>(CTheScripts__IsPlayerOnAMission()))
-            m_pTaskEventResponse = MakeDriveMission(myVehicle, nullptr, 1,
-                                                    false);
-        else
-            m_pTaskEventResponse = MakeDriveMission(myVehicle, attacker, 1,
-                                                    true);
-        break;
-    case 0x2D1: {
-        Vec3 pos = PosOf(m_pPed);
+    case 0x2C2: {
+        Vec3 pos = PosOf(myVehicle);
         void* t = NewTask(0x38);
         CTaskComplexLeaveCarAndFlee__CTaskComplexLeaveCarAndFlee(
             t, myVehicle, &pos, 0, 0, false);
         m_pTaskEventResponse = static_cast<CTask*>(t);
         break;
     }
-    case 0x2D6:
+    case 0x2D6: m_pTaskEventResponse = driveOrFlee(); break;
+    case 0x2D9: {
+        if (!attacker)
+            return;
+        if ((At<uint8>(attacker, 0x5A) & 6) != 2)
+            return;
+        bool flee = At<int32>(g_MobileSettings, 0xB0) != 0;
+        if (!flee && VCall<void*>(event, 0x58) == FindPlayerPed(-1) &&
+            reinterpret_cast<uintptr_t>(CTheScripts__IsPlayerOnAMission()) &&
+            At<uint8>(m_pPed, 0x548) == 1 &&
+            At<int32>(event, 0x28) == 0x31)
+            flee = true;
         m_pTaskEventResponse =
-            reinterpret_cast<uintptr_t>(CVehicle__IsDriver(myVehicle, m_pPed))
-                ? MakeDriveMission(myVehicle, nullptr, 1, false)
-                : MakeSmartFlee(myVehicle, false, 60.0f);
+            flee ? MakeDriveMission(myVehicle, nullptr, 1, false)
+                 : MakeDriveMission(myVehicle, attacker, 54, true, 3);
         break;
-    case 0x2D7: {
-        int32 idx = At<int32>(PedIntel(m_pPed), 0x164);
-        if (idx >= 0) {
-            void* t = NewTask(0x28);
-            CTaskComplexUseSequence__CTaskComplexUseSequence(t, idx);
-            m_pTaskEventResponse = static_cast<CTask*>(t);
+    }
+    case 0x3E8: {
+        if (!attacker)
+            return;
+        int32 type = At<uint8>(attacker, 0x5A) & 7;
+        if (type == 3 && !IsKillTaskAppropriate(
+                              m_pPed, reinterpret_cast<CPed*>(attacker),
+                              *event)) {
+            m_pTaskEventResponse = driveOrFlee();
+        } else if (type == 2) {
+            m_pTaskEventResponse = MakeKill(At<void*>(attacker, 0x5A0));
+        } else if (type == 3) {
+            m_pTaskEventResponse = MakeKill(attacker);
         }
+        break;
+    }
+    case 0x407: {
+        if (!attacker)
+            return;
+        int32 type = At<uint8>(attacker, 0x5A) & 7;
+        if (type != 2 && type != 3)
+            return;
+        void* target = type == 2 ? At<void*>(attacker, 0x5A0) : attacker;
+        void* t = NewTask(0x20);
+        CTaskComplexRoadRage__CTaskComplexRoadRage(t, target);
+        m_pTaskEventResponse = static_cast<CTask*>(t);
+        break;
+    }
+    case 0x451: {
+        if (!attacker)
+            return;
+        int32 type = At<uint8>(attacker, 0x5A) & 7;
+        if (type != 2 && type != 3)
+            return;
+        void* target = type == 2 ? At<void*>(attacker, 0x5A0) : attacker;
+        if (!target || !IsPlayer(target))
+            m_pTaskEventResponse = MakeKillCriminal(target);
+        else
+            m_pTaskEventResponse = nullptr;
         break;
     }
     default: break;
@@ -2864,53 +3613,38 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent* event, CTask*,
 
 void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage* event,
                                                        CEntity* inflictor) {
+    // TERAMATI disasm 0x459C90 batch67. Resp tidak dibersihkan di awal.
     void* src = inflictor;
-    // Cleared before the null-inflictor return (r5 handler_6:
-    // orig drops the response task, rev kept it).
-    m_pTaskEventResponse = nullptr;
-    if (!src)
-        return;
     int32 tt = At<int16>(event, 0xE);
+    auto killAppropriate = [&]() {
+        if (At<uint8>(m_pPed, 0x548) == 2)
+            return true;
+        if (!WeaponMelee(m_pPed))
+            return true;
+        return WeaponMelee(src);
+    };
+    auto fleeAnySay = [&]() {
+        m_pTaskEventResponse = MakeFleeAny(src);
+        CPed__Say(m_pPed, 0xB2, 0, 1.0f, 0, 0, 0);
+    };
+    auto smartOrFleeAny = [&]() -> CTask* {
+        if (WantedByPolice(m_pPed) && IsCop(src))
+            return MakeFleeAny(src);
+        return MakeSmartFlee(src, false, g_SmartFleeSafeDist);
+    };
     switch (tt) {
     case 200: m_pTaskEventResponse = nullptr; break;
     case 0x102: case 0x105: case 0x106:
         m_pTaskEventResponse = MakeAttractor(tt); break;
-    case 0x403: m_pTaskEventResponse = MakeStealth(src); break;
-    case 0x451:
-        if (IsPlayer(src)) return;
-        m_pTaskEventResponse =
-            IsKillTaskAppropriate(m_pPed, reinterpret_cast<CPed*>(src),
-                                  *reinterpret_cast<CEvent*>(event))
-                ? MakeKillCriminal(src)
-                : MakeSmartFlee(src, false, 60.0f);
+    case 0x19F:
+        if (!CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), true)) {
+            int32 dur = 2000 + static_cast<int32>(
+                (std::rand() & 0xFFFF) * 1.52587890625e-05f * 3000.0f);
+            m_pTaskEventResponse =
+                MakeDuck(0, static_cast<uint16>(dur), -1);
+        }
         break;
-    case 0x3E8:
-        m_pTaskEventResponse = KillOrFlee(
-            this, src, reinterpret_cast<CEvent*>(event), true);
-        break;
-    case 0x39E: m_pTaskEventResponse = MakeFleeAny(src); break;
-    case 0x38F:
-        CPed__Say(m_pPed, 0x30, 0, 1.0f, 0, 0, 0);
-        [[fallthrough]];
-    case 0x38D:
-        m_pTaskEventResponse = (WantedByPolice(m_pPed) && IsCop(src))
-                                   ? MakeFleeAny(src)
-                                   : MakeSmartFlee(src, false, 60.0f);
-        break;
-    case 0x2D9: {
-        void* v = At<void*>(m_pPed, 0x708);
-        m_pTaskEventResponse = PedFlag(m_pPed, 8) && v
-                                   ? MakeDriveMission(v, src, 1, true)
-                                   : MakeKill(src);
-        break;
-    }
-    case 0x2D6: {
-        void* v = At<void*>(m_pPed, 0x708);
-        m_pTaskEventResponse = PedFlag(m_pPed, 8) && v
-                                   ? MakeDriveMission(v, src, 1, true)
-                                   : MakeFleeAny(src);
-        break;
-    }
+    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0xFFFF, -1); break;
     case 0x201: {
         void* t = NewTask(0x38);
         Vec3 zero{0, 0, 0};
@@ -2920,41 +3654,97 @@ void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage* event,
         m_pTaskEventResponse = static_cast<CTask*>(t);
         break;
     }
-    case 0x1AB: m_pTaskEventResponse = MakeDuck(0, 0xE0FF, -1); break;
-    case 0x19F: {
-        void* d = CPedIntelligence__GetTaskDuck(PedIntel(m_pPed), false);
-        m_pTaskEventResponse =
-            d ? static_cast<CTask*>(d)
-              : MakeDuck(0, static_cast<uint16>(2000 + (std::rand() % 3000)),
-                         -1);
+    case 0x2D6: {
+        void* v = At<void*>(m_pPed, 0x708);
+        if (v && reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
+            m_pTaskEventResponse = MakeDriveMission(v, nullptr, 1, false);
+        else
+            m_pTaskEventResponse = smartOrFleeAny();
         break;
     }
+    case 0x2D9: {
+        void* v = At<void*>(m_pPed, 0x708);
+        if (PedFlag(m_pPed, 8) && v)
+            m_pTaskEventResponse = MakeDriveMission(v, src, 54, true, 3);
+        else
+            m_pTaskEventResponse = MakeKill(src);
+        break;
+    }
+    case 0x38D:
+        if (WantedByPolice(m_pPed)) {
+            fleeAnySay();
+        } else {
+            m_pTaskEventResponse = MakeFlee(src, false);
+            CPed__Say(m_pPed, 0xB2, 0, 1.0f, 0, 0, 0);
+        }
+        break;
+    case 0x38F:
+        if (WantedByPolice(m_pPed) && IsCop(src)) {
+            fleeAnySay();
+        } else {
+            m_pTaskEventResponse =
+                MakeSmartFlee(src, false, g_SmartFleeSafeDist);
+            CPed__Say(m_pPed, 0xB2, 0, 1.0f, 0, 0, 0);
+        }
+        break;
+    case 0x39F: fleeAnySay(); break;
+    case 0x3E8:
+        if (killAppropriate()) {
+            m_pTaskEventResponse = MakeKill(src);
+        } else if (WantedByPolice(m_pPed) && IsCop(src)) {
+            m_pTaskEventResponse = MakeFleeAny(src);
+        } else {
+            void* v = At<void*>(m_pPed, 0x708);
+            if (PedFlag(m_pPed, 8) && v &&
+                reinterpret_cast<uintptr_t>(CVehicle__IsDriver(v, m_pPed)))
+                m_pTaskEventResponse =
+                    MakeDriveMission(v, nullptr, 1, false);
+            else
+                m_pTaskEventResponse =
+                    MakeSmartFlee(src, false, g_SmartFleeSafeDist);
+        }
+        break;
+    case 0x404: m_pTaskEventResponse = MakeStealth(src); break;
+    case 0x451:
+        if (IsPlayer(src))
+            m_pTaskEventResponse = nullptr;
+        else if (killAppropriate())
+            m_pTaskEventResponse = MakeKillCriminal(src);
+        else
+            m_pTaskEventResponse = smartOrFleeAny();
+        break;
     default: break;
     }
 }
 
 void CEventHandler::ComputeKnockOffBikeResponse(CEvent* event, CTask*,
                                                 CTask*) {
-    // Stack events mirroring original (sizes from DWARF layouts).
+    // TERAMATI disasm 0x4568B4 batch67.
     alignas(8) char createdBuf[0x50]{};
+    alignas(8) char tempBuf[0x50]{};
     alignas(8) char damageBuf[0x50]{};
-    void* knock = nullptr;
-    int32 type = EventType(*event);
+    CEventKnockOffBike__CEventKnockOffBike(createdBuf);
+    void* knock = createdBuf;
     void* myVehicle = At<void*>(m_pPed, 0x708);
     auto makeCreated = [&](uint8 knockType, uint8 dir) {
-        CEventKnockOffBike__CEventKnockOffBike(createdBuf);
         Vec3 vel = myVehicle ? At<Vec3>(myVehicle, 0x68) : Vec3{};
         vel.x *= 0.75f; vel.y *= 0.75f; vel.z *= 0.75f;
-        Vec3 fwd = ForwardOf(m_pPed);
-        Vec3 normal = dir == 0 ? Vec3{-fwd.x, -fwd.y, 0}
-                      : dir == 2 ? fwd
-                                 : Vec3{-fwd.y, fwd.x, 0};
+        void* mat = At<void*>(m_pPed, 0x18);
+        Vec3 row0 = At<Vec3>(mat, 0x00);
+        Vec3 fwd = At<Vec3>(mat, 0x10);
+        Vec3 normal{};
+        if (dir == 0) normal = {-fwd.x, -fwd.y, -fwd.z};
+        else if (dir == 1) normal = row0;
+        else if (dir == 2) normal = fwd;
+        else normal = {-row0.x, -row0.y, -row0.z};
         CEventKnockOffBike__CEventKnockOffBike_2(
-            createdBuf, myVehicle, &vel, &normal, 50.0f, 0.0f, knockType,
+            tempBuf, myVehicle, &vel, &normal, 50.0f, 0.0f, knockType,
             static_cast<int8>(dir), 0, nullptr, false, false);
+        CEventKnockOffBike__operator_(createdBuf, tempBuf);
+        CEventKnockOffBike___CEventKnockOffBike(tempBuf);
         return static_cast<void*>(createdBuf);
     };
-    if (type == 8) { // EVENT_KNOCK_OFF_BIKE
+    if (EventType(*event) == 8) {
         knock = event;
         void* vehicle = At<void*>(event, 0x48);
         CEventDamage__CEventDamage(damageBuf, vehicle,
@@ -2964,44 +3754,47 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent* event, CTask*,
                 CEventDamage__AffectsPed(damageBuf, m_pPed))) {
             alignas(8) char calcBuf[0x40]{};
             CPedDamageResponseCalculator__CPedDamageResponseCalculator(
-                calcBuf, vehicle, At<float>(event, 0x28), 0x36, 3, true);
+                calcBuf, vehicle, At<float>(event, 0x2C), 0x36, 3, true);
             CPedDamageResponseCalculator__ComputeDamageResponse(
                 calcBuf, m_pPed, static_cast<char*>(damageBuf) + 0x40, true);
             CPedDamageResponseCalculator___CPedDamageResponseCalculator(
                 calcBuf);
         }
         CEventDamage___CEventDamage(damageBuf);
-    } else if (type == 9) { // EVENT_DAMAGE
+    } else if (EventType(*event) == 9) {
         knock = makeCreated(static_cast<uint8>(At<int32>(event, 0x24)),
                             At<uint8>(event, 0x2C));
-    } else { // vehicle died / on fire
-        uint8 dir = static_cast<uint8>((std::rand() & 0x7FFF) * 4 / 32768);
+    } else {
+        if (EventType(*event) != 0x23)
+            (void)EventType(*event);
+        uint8 dir = static_cast<uint8>(static_cast<int32>(
+            (std::rand() & 0xFFFF) * 1.52587890625e-05f * 4.0f));
         knock = makeCreated(0x33, dir);
     }
     void* vehicle = At<void*>(knock, 0x48);
-    if (!vehicle)
-        goto done;
-    if (At<void*>(vehicle, 0x5A0) != m_pPed &&
-        At<void*>(vehicle, 0x5A8) != m_pPed &&
-        At<void*>(vehicle, 0x5B0) != m_pPed &&
-        At<void*>(vehicle, 0x5B8) != m_pPed)
-        goto done;
-    CInterestingEvents__Add(g_InterestingEvents, 16, m_pPed);
-    if (!reinterpret_cast<uintptr_t>(
-            CEventKnockOffBike__SetPedSafePosition(knock, m_pPed))) {
-        if (PedFlag(m_pPed, 8))
-            At<uint32>(m_pPed, 0x28) &= ~1u; // uses collision off approx
-        goto done;
-    }
-    CEventKnockOffBike__SetPedOutCar(knock, m_pPed);
-    {
+    if (vehicle &&
+        (At<void*>(vehicle, 0x5A0) == m_pPed ||
+         At<void*>(vehicle, 0x5A8) == m_pPed ||
+         At<void*>(vehicle, 0x5B0) == m_pPed ||
+         At<void*>(vehicle, 0x5B8) == m_pPed)) {
+        int32 groupId = At<int32>(knock, 0x30);
+        CInterestingEvents__Add(g_InterestingEvents, 16, vehicle);
+        if (!reinterpret_cast<uintptr_t>(
+                CEventKnockOffBike__SetPedSafePosition(knock, m_pPed))) {
+            if (PedFlag(m_pPed, 8))
+                At<uint32>(m_pPed, 0x28) &= ~1u;
+            goto done;
+        }
+        CEventKnockOffBike__SetPedOutCar(knock, m_pPed);
         int32 fallAnim = static_cast<int32>(reinterpret_cast<uintptr_t>(
             CEventKnockOffBike__CalcForcesAndAnims(knock, m_pPed)));
         uint8 knockType = At<uint8>(knock, 0x42);
         float health = At<float>(m_pPed, 0x6AC);
-        if (knockType == 0x36) { // fall
-            At<uint32>(m_pPed, 0x584) &= ~0x3u;
-            At<uint32>(m_pPed, 0x584) |= (1u << 9);
+        if (knockType == 0x35) {
+            At<uint64>(m_pPed, 0x584) &= ~0x3ULL;
+            At<uint64>(m_pPed, 0x584) |= (1ULL << 9);
+            At<uint32>(m_pPed, 0x64) |= 0x100u;
+            At<uint32>(m_pPed, 0x64) |= 0x08000000u;
             if (health > 0) {
                 void* t = NewTask(0x20);
                 CTaskComplexInAirAndLand__CTaskComplexInAirAndLand(t, false,
@@ -3009,33 +3802,37 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent* event, CTask*,
                 m_pTaskEventResponse = static_cast<CTask*>(t);
             } else {
                 void* t = NewTask(0x38);
-                CTaskComplexDie__CTaskComplexDie(t, knockType, 0, fallAnim,
-                                                 4.0f, 0.0f, false, false, 0,
-                                                 false);
+                CTaskComplexDie__CTaskComplexDie(
+                    t, static_cast<int8>(knockType), 0, fallAnim, 4.0f, 0.0f,
+                    false, false, 0, false);
                 m_pTaskEventResponse = static_cast<CTask*>(t);
             }
         } else if (health <= 0) {
             int32 anim = fallAnim;
-            if (anim == 0) {
+            if (anim == 0xBF) {
+                static const int32 kTable[4] = {106, 25, 25, 27};
                 uint8 dir = At<uint8>(knock, 0x40);
-                anim = dir == 0 ? 0xC0 : (dir == 3 ? 0xC2 : 0xC1);
+                anim = dir <= 3 ? kTable[dir] : 0xBF;
             }
             void* t = NewTask(0x38);
-            CTaskComplexDie__CTaskComplexDie(t, knockType, 0, anim, 4.0f,
-                                             0.0f, false, false, 0, false);
+            CTaskComplexDie__CTaskComplexDie(
+                t, static_cast<int8>(knockType), 0, anim, 4.0f, 0.0f, false,
+                false, 0, false);
             m_pTaskEventResponse = static_cast<CTask*>(t);
-            At<uint32>(m_pPed, 0x584) &= ~1u;
-            goto done;
+            At<uint64>(m_pPed, 0x584) &= ~1ULL;
+            goto dragging;
         } else if (knockType != 0) {
             void* t = NewTask(0x28);
             CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp_2(
-                t, fallAnim, 0, At<int32>(knock, 0x30));
+                t, fallAnim, 0, groupId);
             m_pTaskEventResponse = static_cast<CTask*>(t);
             if (void* grp = CPedGroups__GetPedsGroup(m_pPed)) {
+                void* membership = static_cast<char*>(grp) + 0x10;
                 bool leader = reinterpret_cast<uintptr_t>(
-                                  CPedGroupMembership__IsLeader(grp, m_pPed)) != 0;
+                                  CPedGroupMembership__IsLeader(membership,
+                                                                m_pPed)) != 0;
                 if (!leader && !At<uint8>(knock, 0x41)) {
-                    void* lead = CPedGroupMembership__GetLeader(grp);
+                    void* lead = CPedGroupMembership__GetLeader(membership);
                     if (lead && PedFlag(lead, 8) &&
                         !CEventGroup__GetEventOfType(
                             static_cast<char*>(PedIntel(lead)) + 0xC8, 8)) {
@@ -3048,152 +3845,383 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent* event, CTask*,
                         m_pTaskEventResponse = seq;
                     }
                 } else if (leader) {
-                    alignas(8) char groupEventBuf[0x28]{};
-                    void* leaderEvent = CEvent__operator_new(0x18);
-                    CEventEditableResponse__CEventEditableResponse(leaderEvent);
-                    At<void*>(leaderEvent, 0) = g_VtblLeaderExited + 0x10;
-                    CEventGroupEvent__CEventGroupEvent(groupEventBuf, m_pPed,
-                                                       leaderEvent);
-                    void* groupIntel = static_cast<char*>(grp) + 0x2B0;
-                    CPedGroupIntelligence__AddEvent(groupIntel, groupEventBuf);
-                    CEventGroupEvent___CEventGroupEvent(groupEventBuf);
+                    // Orig memanggil IsLeader sekali lagi di jalur ini.
+                    if (reinterpret_cast<uintptr_t>(
+                            CPedGroupMembership__IsLeader(membership,
+                                                          m_pPed))) {
+                        alignas(8) char groupEventBuf[0x28]{};
+                        void* leaderEvent = CEvent__operator_new(0x18);
+                        CEventEditableResponse__CEventEditableResponse(
+                            leaderEvent);
+                        At<void*>(leaderEvent, 0) = g_VtblLeaderExited + 0x10;
+                        CEventGroupEvent__CEventGroupEvent(groupEventBuf,
+                                                           m_pPed,
+                                                           leaderEvent);
+                        void* groupIntel = static_cast<char*>(grp) + 0x60;
+                        CPedGroupIntelligence__AddEvent(groupIntel,
+                                                        groupEventBuf);
+                        CEventGroupEvent___CEventGroupEvent(groupEventBuf);
+                    }
                 }
             }
-            At<uint32>(m_pPed, 0x584) &= ~1u;
+            At<uint64>(m_pPed, 0x584) &= ~1ULL;
         }
+    dragging:
         if (void* dragging = At<void*>(knock, 0x38)) {
             alignas(8) char draggedBuf[0x30]{};
             CEventDraggedOutCar__CEventDraggedOutCar(
                 draggedBuf, vehicle, dragging, At<uint8>(knock, 0x41) != 0);
             CEventGroup__Add(static_cast<char*>(PedIntel(m_pPed)) + 0xC8,
                              draggedBuf, true);
+            if (At<int32>(vehicle, 0x734) == 9)
+                At<uint8>(vehicle, 0x800) |= 0x10;
             CEventDraggedOutCar___CEventDraggedOutCar(draggedBuf);
+            goto done;
         }
+        if (At<int32>(vehicle, 0x734) == 9)
+            At<uint8>(vehicle, 0x800) &= ~0x10;
     }
 done:
-    if (knock == createdBuf)
-        CEventKnockOffBike___CEventKnockOffBike(createdBuf);
+    CEventKnockOffBike___CEventKnockOffBike(createdBuf);
 }
 
 void CEventHandler::ComputeDamageResponse(CEvent* event, CTask* active,
                                           CTask* simplest, CTask*) {
-    void* inflictor = At<void*>(event, 0x18);
-    int32 weapon = At<int32>(event, 0x24);
-    bool fallDown = At<uint8>(event, 0x2D) & 1;
-    auto personality = [&]() {
-        CEvent* curr = m_history.GetCurrentEvent();
-        if (!curr || EventType(*curr) != 9 ||
-            !reinterpret_cast<uintptr_t>(
-                CEventDamage__IsSameEventForAI(event, curr))) {
-            if (!At<void*>(TaskMgr(m_pPed), 0x18) && !IsPlayer(m_pPed) &&
-                inflictor)
-                ComputePersonalityResponseToDamage(
-                    reinterpret_cast<CEventDamage*>(event),
-                    reinterpret_cast<CEntity*>(inflictor));
-        }
-    };
-    if (!(At<uint8>(event, 0x2D) & 2)) { // bAddToEventGroup approx
-        personality();
+    // TERAMATI disasm 0x4545F0 batch67.
+    if (!reinterpret_cast<uintptr_t>(CPed__IsAlive(m_pPed)))
         return;
-    }
-    CEventDamage__ProcessDamage(event, m_pPed);
-    if (weapon == 0x31 || weapon == 0x32)
-        CInterestingEvents__Add(g_InterestingEvents, 15, m_pPed);
-    void* vehicle = At<void*>(m_pPed, 0x708);
-    bool onBike = PedFlag(m_pPed, 8) && vehicle &&
-                  (At<int32>(vehicle, 0x734) == 9 ||
-                   At<int32>(vehicle, 0x738) == 2);
-    float health = At<float>(m_pPed, 0x6AC);
-    if (onBike) {
-        if (!fallDown && health >= 1.0f)
+    void* inflictor = At<void*>(event, 0x18);
+    int32 fallInt = 0;
+    bool fallBool = false;
+    auto currentEvent = [&]() -> void* {
+        void* curr = At<void*>(this, 0x18);
+        if (!curr)
+            curr = At<void*>(this, 0x10);
+        return curr;
+    };
+    auto personalityGate = [&](bool initial) {
+        void* curr = currentEvent();
+        bool same = false;
+        if (curr && EventType(*reinterpret_cast<CEvent*>(curr)) == 9)
+            same = reinterpret_cast<uintptr_t>(
+                       CEventDamage__IsSameEventForAI(event, curr)) != 0;
+        if (CTaskManager__FindActiveTaskByType(TaskMgr(m_pPed), 0x3EE))
+            return;
+        if (initial) {
+            bool ok = inflictor && !same;
+            if (!ok || IsPlayer(m_pPed))
+                return;
+            if ((At<uint8>(inflictor, 0x5A) & 7) != 3)
+                return;
             ComputePersonalityResponseToDamage(
                 reinterpret_cast<CEventDamage*>(event),
                 reinterpret_cast<CEntity*>(inflictor));
-        else
+        } else {
+            if (IsPlayer(m_pPed) || same)
+                return;
+            void* source = VCall<void*>(event, 0x58);
+            if (!source)
+                return;
+            source = VCall<void*>(event, 0x58);
+            if ((At<uint8>(source, 0x5A) & 7) != 3)
+                return;
+            source = VCall<void*>(event, 0x58);
+            ComputePersonalityResponseToDamage(
+                reinterpret_cast<CEventDamage*>(event),
+                reinterpret_cast<CEntity*>(source));
+        }
+    };
+    if (At<uint8>(event, 0xD) == 0) {
+        personalityGate(true);
+        return;
+    }
+    int32 weapon = At<int32>(event, 0x24);
+    CEventDamage__ProcessDamage(event, m_pPed);
+    if (weapon == 0x31 || weapon == 0x32)
+        CInterestingEvents__Add(g_InterestingEvents, 15, m_pPed);
+    auto onBike = [&]() {
+        void* v = At<void*>(m_pPed, 0x708);
+        return PedFlag(m_pPed, 8) && v &&
+               (At<int32>(v, 0x734) == 9 || At<int32>(v, 0x738) == 2);
+    };
+    if (onBike()) {
+        if ((At<uint8>(event, 0x2D) & 2) ||
+            (At<uint8>(event, 0x48) && At<uint8>(event, 0xD))) {
             ComputeKnockOffBikeResponse(event, active, simplest);
+        } else if (inflictor && (At<uint8>(inflictor, 0x5A) & 7) == 3) {
+            ComputePersonalityResponseToDamage(
+                reinterpret_cast<CEventDamage*>(event),
+                reinterpret_cast<CEntity*>(inflictor));
+        }
         return;
     }
-    if (health < 1.0f || (PedFlag(m_pPed, 8) && fallDown)) {
-        bool stealth = active && VCall<int32>(active, 0x28) == 0x403;
-        CInterestingEvents__Add(g_InterestingEvents, 28, m_pPed);
-        if (At<void*>(TaskMgr(m_pPed), 0x18))
-            CPedIntelligence__AddTaskPhysResponse(PedIntel(m_pPed), nullptr,
-                                                  true);
-        if (inflictor) {
-            bool headShot = false;
-            CEventDamage__ComputeHeadShot(event, &headShot);
-            RegisterKill(m_pPed, reinterpret_cast<CEntity*>(inflictor),
-                         static_cast<eWeaponType>(weapon), headShot);
-        }
-        int32 animId = At<int32>(event, 0x34);
-        if (animId == 0)
-            CEventDamage__ComputeDeathAnim(event, m_pPed, false);
-        void* t = NewTask(0x38);
-        CTaskComplexDie__CTaskComplexDie(
-            t, weapon, At<int32>(event, 0x30), At<int32>(event, 0x34),
-            At<float>(event, 0x38), At<float>(event, 0x3C), stealth, false, 0,
-            false);
-        m_pTaskEventResponse = static_cast<CTask*>(t);
-        return;
-    }
-    if (!inflictor)
-        return;
-    if (weapon >= 0 && weapon <= 0x2F) { // weapon type range approx
-        if (PedFlag(m_pPed, 8)) {
-            personality();
-            return;
-        }
-        if (At<int32>(event, 0x34) == 0)
-            CEventDamage__ComputeDamageAnim(event, m_pPed, false);
-        if (weapon == 0x29 || weapon == 0x2A || weapon == 0x2B) {
-            void* gun = CPedIntelligence__GetTaskUseGun(PedIntel(inflictor));
-            if (!gun) {
-                void* phys = At<void*>(TaskMgr(m_pPed), 0x18);
-                if (phys && VCall<int32>(phys, 0x28) == 0x1A0)
-                    CTaskSimpleChoking__UpdateChoke(phys, m_pPed, inflictor,
-                                                    weapon == 0x2B);
-                else {
-                    void* t = NewTask(0x28);
+    bool deathPath = false;
+    if (At<uint8>(event, 0x48) && At<uint8>(event, 0xD))
+        deathPath = true;
+    else if (At<float>(m_pPed, 0x6AC) < 1.0f)
+        deathPath = true;
+    if (!deathPath) {
+        // Alive branch.
+        if (PedFlag(m_pPed, 8) && (At<uint8>(event, 0x2D) & 2)) {
+            deathPath = true;
+        } else {
+            if (!inflictor)
+                return;
+            if (weapon > 46) {
+                // Fall-by-car.
+                if (PedFlag(m_pPed, 8))
+                    return;
+                int32 anim = At<int32>(event, 0x34);
+                if (anim >= 191 && anim <= 193)
+                    return;
+                if (weapon > 54 ||
+                    !((0x46000000000000ULL >> weapon) & 1ULL))
+                    return;
+                void* t = NewTask(0x28);
+                CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp_2(
+                    t, anim, At<int32>(event, 0x30),
+                    At<void*>(m_pPed, 0x540) ? 500 : 1000);
+                m_pTaskPhysResponse = static_cast<CTask*>(t);
+                int32 type = At<uint8>(inflictor, 0x5A) & 7;
+                void* veh = nullptr;
+                if (type == 3) {
+                    if (!PedFlag(inflictor, 8))
+                        return;
+                    veh = At<void*>(inflictor, 0x708);
+                } else if (type == 2) {
+                    veh = inflictor;
+                } else {
+                    return;
+                }
+                if (!veh)
+                    return;
+                alignas(8) char buf[0x28]{};
+                CEventGotKnockedOverByCar__CEventGotKnockedOverByCar(buf,
+                                                                     veh);
+                CEventGroup__Add(
+                    static_cast<char*>(PedIntel(m_pPed)) + 0xC8, buf,
+                    false);
+                CEventGotKnockedOverByCar___CEventGotKnockedOverByCar(buf);
+                return;
+            }
+            if (!PedFlag(m_pPed, 8) &&
+                (At<uint8>(inflictor, 0x5A) & 7) == 3) {
+                void* tm = static_cast<char*>(PedIntel(inflictor)) + 8;
+                if (CTaskManager__GetActiveTask(tm)) {
+                    void* act = CTaskManager__GetActiveTask(tm);
+                    if (VCall<int32>(act, 0x28) == 0x403) {
+                        void* t = NewTask(0x38);
+                        void* act2 = CTaskManager__GetActiveTask(tm);
+                        CTaskSimpleStealthKill__CTaskSimpleStealthKill(
+                            t, false, inflictor, At<int32>(act2, 0x20));
+                        m_pTaskPhysResponse = static_cast<CTask*>(t);
+                        CPed__SetPedState(m_pPed, 0x38);
+                        return;
+                    }
+                }
+            } else if (PedFlag(m_pPed, 8)) {
+                personalityGate(false);
+                return;
+            }
+            if (At<int32>(event, 0x34) == 191)
+                CEventDamage__ComputeDamageAnim(event, m_pPed, false);
+            bool chokingWeapon = weapon >= 0 && weapon <= 42 &&
+                (((0x60020000ULL >> weapon) & 1ULL) != 0);
+            if (chokingWeapon) {
+                void* gun = CPedIntelligence__GetTaskUseGun(
+                    PedIntel(inflictor));
+                if (!gun) {
+                    goto choking;
+                }
+                gun = CPedIntelligence__GetTaskUseGun(
+                    PedIntel(inflictor));
+                if (At<uint8>(gun, 0x18) != 5)
+                    goto choking;
+            }
+            if (At<uint8>(event, 0x2D) & 2) {
+                void* t = NewTask(0x28);
+                float byteVal = At<uint8>(m_pPed, 0x8DD);
+                int32 dur = static_cast<int32>(
+                    1000.0f / (byteVal / 40.0f));
+                CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp_2(
+                    t, At<int32>(event, 0x34), At<int32>(event, 0x30),
+                    dur);
+                m_pTaskPhysResponse = static_cast<CTask*>(t);
+                personalityGate(false);
+                return;
+            }
+            {
+                int32 anim = At<int32>(event, 0x34);
+                if (anim >= 191 && anim <= 193) {
+                    personalityGate(false);
+                    return;
+                }
+                void* assoc = CAnimManager__GetAnimAssociation(
+                    At<int32>(event, 0x30), anim);
+                if ((At<uint8>(assoc, 0xF) & 4)) {
+                    if (At<uint8>(event, 0x2D) & 4) {
+                        personalityGate(false);
+                        return;
+                    }
+                    void* clump = At<void*>(m_pPed, 0x20);
+                    void* animAssoc = nullptr;
+                    if ((anim & ~3) == 0x1C) {
+                        animAssoc = RpAnimBlendClumpGetAssociation(
+                            clump, static_cast<uint32>(anim));
+                        if (!animAssoc)
+                            animAssoc = CAnimManager__AddAnimation(
+                                clump, At<int32>(event, 0x30), anim);
+                        At<int32>(animAssoc, 0x30) = 0;
+                        At<int32>(animAssoc, 0x34) =
+                            At<int32>(event, 0x38);
+                    } else {
+                        animAssoc = CAnimManager__BlendAnimation(
+                            clump, At<int32>(event, 0x30), anim,
+                            At<float>(event, 0x38));
+                    }
+                    At<int32>(animAssoc, 0x3C) = At<int32>(event, 0x3C);
+                    CAnimBlendAssociation__SetCurrentTime(animAssoc, 0.0f);
+                    At<uint8>(event, 0x2D) |= 4;
+                    personalityGate(false);
+                    return;
+                }
+                void* t = NewTask(0x38);
+                int32 dmg = static_cast<int32>(At<float>(event, 0x40) +
+                                               At<float>(event, 0x44));
+                CTaskSimpleBeHit__CTaskSimpleBeHit(
+                    t, inflictor, At<int32>(event, 0x28),
+                    At<uint8>(event, 0x2C), dmg);
+                m_pTaskPhysResponse = static_cast<CTask*>(t);
+                At<int32>(t, 0x1C) = At<int32>(event, 0x34);
+                At<int32>(t, 0x20) = At<int32>(event, 0x30);
+                At<uint8>(t, 0x19) =
+                    static_cast<uint8>((At<uint8>(event, 0x2D) >> 2) & 1);
+                personalityGate(false);
+                return;
+            }
+        choking: {
+                void* primary = At<void*>(TaskMgr(m_pPed), 0);
+                if (primary && VCall<int32>(primary, 0x28) == 0x107) {
+                    CTaskSimpleChoking__UpdateChoke(
+                        primary, m_pPed, inflictor, weapon == 17);
+                } else {
+                    void* t = NewTask(0x30);
                     CTaskSimpleChoking__CTaskSimpleChoking(
-                        t, inflictor, weapon == 0x2B);
+                        t, inflictor, weapon == 17);
                     m_pTaskPhysResponse = static_cast<CTask*>(t);
                 }
-                personality();
+                personalityGate(false);
                 return;
             }
         }
-        if (!fallDown && At<int32>(event, 0x34) != 0) {
-            void* t = NewTask(0x30);
-            CTaskSimpleBeHit__CTaskSimpleBeHit(
-                t, inflictor, At<int32>(event, 0x28), At<uint8>(event, 0x2C),
-                static_cast<int32>(At<float>(event, 0x44)));
-            m_pTaskPhysResponse = static_cast<CTask*>(t);
-        } else if (fallDown) {
-            void* t = NewTask(0x28);
-            CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp_2(
-                t, At<int32>(event, 0x34), At<int32>(event, 0x30), 1000);
-            m_pTaskPhysResponse = static_cast<CTask*>(t);
-        }
-        personality();
+    }
+    // Death / knockoff check.
+    if (onBike()) {
+        ComputeKnockOffBikeResponse(event, active, simplest);
         return;
     }
-    if (!PedFlag(m_pPed, 8) && At<int32>(event, 0x34) != 0 &&
-        (weapon == 0x31 || weapon == 0x32 || weapon == 0x36)) {
-        void* t = NewTask(0x28);
-        CTaskComplexFallAndGetUp__CTaskComplexFallAndGetUp_2(
-            t, At<int32>(event, 0x34), At<int32>(event, 0x30),
-            IsPlayer(m_pPed) ? 500 : 1000);
-        m_pTaskPhysResponse = static_cast<CTask*>(t);
-        void* veh = At<void*>(inflictor, 0x708);
-        if (veh) {
-            alignas(8) char buf[0x28]{};
-            CEventGotKnockedOverByCar__CEventGotKnockedOverByCar(buf, veh);
-            CEventGroup__Add(static_cast<char*>(PedIntel(m_pPed)) + 0xC8, buf,
-                             false);
-            CEventGotKnockedOverByCar___CEventGotKnockedOverByCar(buf);
+    int32 anim = At<int32>(event, 0x34);
+    bool anim191 = anim == 191 || anim == 192;
+    bool skipDeathAnim = false;
+    if (anim191 && simplest) {
+        int32 stype = VCall<int32>(simplest, 0x28);
+        if (stype == 0xCF) {
+            if (weapon == 54 &&
+                At<float>(event, 0x40) + At<float>(event, 0x44) > 20.0f) {
+                for (int i = 0; i < 10; ++i) {
+                    Vec3 pos = PosOf(m_pPed);
+                    pos.x += std::rand() * 4.656612873077393e-10f - 0.5f;
+                    pos.y += std::rand() * 4.656612873077393e-10f - 0.5f;
+                    Vec3 dir{0, 0, 2.0f};
+                    Fx_c__AddBlood(g_fx, &pos, &dir, 10,
+                                   At<float>(m_pPed, 0x188));
+                }
+            }
+            void* assoc = At<void*>(simplest, 0x20);
+            bool ok = assoc && At<float>(assoc, 0x30) > 0.5f &&
+                      At<float>(assoc, 0x34) >= 0 &&
+                      At<float>(assoc, 0x38) <
+                          At<float>(At<void*>(assoc, 0x28), 0x18);
+            if (ok) {
+                At<int32>(event, 0x30) = At<int16>(assoc, 0x1A);
+                At<int32>(event, 0x34) = At<int16>(assoc, 0x44);
+                At<float>(event, 0x38) = 1.0f;
+                At<float>(event, 0x3C) = 4.0f;
+                skipDeathAnim = true;
+            } else if (At<uint8>(simplest, 0x10)) {
+                void* first = RpAnimBlendClumpGetFirstAssociation(
+                    At<void*>(m_pPed, 0x20), 0x800);
+                At<int32>(event, 0x30) = 0;
+                At<int32>(event, 0x34) = first ? 39 : 36;
+                At<float>(event, 0x38) = 1.0f;
+                At<float>(event, 0x3C) = 4.0f;
+                skipDeathAnim = true;
+            }
+        } else if (stype == 0xCD) {
+            void* assoc = At<void*>(simplest, 0x18);
+            bool ok = false;
+            if (assoc) {
+                float ratio = At<float>(assoc, 0x38) /
+                              At<float>(At<void*>(assoc, 0x28), 0x18);
+                ok = ratio < 0.5f;
+            }
+            if (ok) {
+                At<int32>(event, 0x30) = 0;
+                At<int32>(event, 0x34) =
+                    At<uint16>(assoc, 0x44) == 0x73 ? 39 : 36;
+                At<float>(event, 0x38) = 1.0f;
+                At<float>(event, 0x3C) = 4.0f;
+                skipDeathAnim = true;
+            } else if (!At<uint8>(simplest, 0x10)) {
+                void* first = RpAnimBlendClumpGetFirstAssociation(
+                    At<void*>(m_pPed, 0x20), 0x800);
+                At<int32>(event, 0x30) = 0;
+                At<int32>(event, 0x34) = first ? 39 : 36;
+                At<float>(event, 0x38) = 1.0f;
+                At<float>(event, 0x3C) = 4.0f;
+                skipDeathAnim = true;
+            }
         }
     }
-    (void)simplest;
+    if (!skipDeathAnim && anim191)
+        CEventDamage__ComputeDeathAnim(event, m_pPed, false);
+    bool fall = false;
+    {
+        bool weaponOk = (weapon < 22 || weapon > 33) && weapon != 38;
+        // Orig: (weapon-22)>11 unsigned dan weapon!=38, lalu
+        // IsPlayer(ped) dipanggil selalu di titik ini.
+        bool pedPlayer = IsPlayer(m_pPed);
+        if (weaponOk && inflictor && !pedPlayer &&
+            (At<uint8>(inflictor, 0x5A) & 7) == 3 &&
+            (IsPlayer(inflictor) || At<uint8>(inflictor, 0x548) == 2)) {
+            fall = reinterpret_cast<uintptr_t>(
+                       CTaskComplexFallToDeath__CalcFall(
+                           m_pPed, &fallInt, &fallBool)) != 0;
+        }
+    }
+    bool stealth = false;
+    if (active && VCall<int32>(active, 0x28) == 0x403)
+        stealth = At<uint8>(active, 0x10) == 0;
+    void* t = NewTask(0x38);
+    CTaskComplexDie__CTaskComplexDie(
+        t, weapon, At<int32>(event, 0x30), At<int32>(event, 0x34),
+        At<float>(event, 0x38), At<float>(event, 0x3C), stealth, fall,
+        fallInt, fallBool);
+    m_pTaskEventResponse = static_cast<CTask*>(t);
+    CInterestingEvents__Add(g_InterestingEvents, 28, m_pPed);
+    void* primary = At<void*>(TaskMgr(m_pPed), 0);
+    bool skipPhys = false;
+    if (primary && VCall<int32>(primary, 0x28) == 0x107 && weapon <= 42 &&
+        (((0x60020000ULL >> weapon) & 1ULL) != 0))
+        skipPhys = true;
+    if (!skipPhys)
+        CPedIntelligence__AddTaskPhysResponse(PedIntel(m_pPed), nullptr,
+                                              false);
+    bool headShot = false;
+    CEventDamage__ComputeHeadShot(event, &headShot);
+    if (inflictor)
+        RegisterKill(m_pPed, reinterpret_cast<CEntity*>(inflictor),
+                     static_cast<eWeaponType>(weapon), headShot);
 }
 
 void CEventHandler::ComputeEventResponseTask(CEvent* event,

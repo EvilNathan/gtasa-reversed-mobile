@@ -166,6 +166,7 @@ bool g_inClaim = false;
 bool g_inRecorder = false;
 bool g_skipMemcpy256 = false; // batch65 read_markers; batch66 +vram
 bool g_skipMemcpy8 = false;   // batch66 comp saja
+bool g_skipMemcpy128 = false; // batch67 get_dqt quantval
 
 // Passthrough cluster A (batch36, pola batch35
 // test_batch_library.cpp): sink libc di-patch di kedua DSO,
@@ -813,6 +814,7 @@ void* rec_memcpy(void* dst, const void* src, size_t n) {
     // rev copy yang sama di-inline, output len/hash akhir
     // sudah cocok batch65. Skip sempit per-script saja.
     if (!((g_skipMemcpy256 && n == 256) ||
+          (g_skipMemcpy128 && n == 128) ||
           (g_skipMemcpy8 && n == 8)))
     recOut("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
            ",n=" + num((long long)n) + ",srcHash=" +
@@ -2307,6 +2309,20 @@ void case_batch5_echo(dt::Ctx& c, int onlyKind) {
             at<float>(props, 0xe0) = 0.8f;
             g_pre.mutateMode = 984;
             g_mutateHook = [&](int) { at<float>(props, 0xe0) = 0.4f; };
+            // Batch67 diagnostik crash: kind5 tanpa call
+            // (fixture/patch saja), kind6 orig saja,
+            // kind7 rev saja. Log kind6/7 sengaja beda
+            // antar-sisi (fail, bukan pass) bila sisi yang
+            // dipanggil tidak crash; crash = sisi itu.
+            if (kind == 5) {
+                out("echo kind=5 nocall");
+                return;
+            }
+            if ((kind == 6 && side == 1) ||
+                (kind == 7 && side == 0)) {
+                out("echo kind=" + num(kind) + " skipped");
+                return;
+            }
             callClaimVoid([&] { fn[side](state, dev, props); });
             std::string gains;
             for (int i = 0; i < 18; ++i)
@@ -2320,8 +2336,13 @@ void case_batch5_echo(dt::Ctx& c, int onlyKind) {
                 f32q(atc<float>(state, 0x8c)) + " gains=" + gains);
         };
     };
-    script(c, {"echo kind=" + num(onlyKind), "cosf("}, {},
-           "EchoUpdate " + num(onlyKind), scr(onlyKind));
+    script(c, onlyKind >= 5
+                  ? std::vector<std::string>{"echo kind=" +
+                                             num(onlyKind)}
+                  : std::vector<std::string>{"echo kind=" +
+                                                 num(onlyKind),
+                                             "cosf("},
+           {}, "EchoUpdate " + num(onlyKind), scr(onlyKind));
 }
 
 // ---------------------------------------------------------- backend kecil
@@ -3045,6 +3066,14 @@ void case_batch5_system(dt::Ctx& c, int family) {
                         "definedDevice", defined, guard);
     ok &= resolveGlobal(c, 0x8BD7E8, {"rev_staticBuildinfo"}, 768,
                         "staticBuildinfo", buildinfo, guard);
+    // Batch67: s_envKey (orig 0x8bd528) belum di-seed di
+    // case system (batch63 hanya osnv); batch66 and
+    // pthread_getspecific key orig ...663 vs rev ...664
+    // = alokasi kunci proses beda 1 antar-DSO. Seed sama.
+    GlobalSlot envKey;
+    ok &= resolveGlobal(c, 0x8BD528,
+                        {"rev__ZN12_GLOBAL__N_18s_envKeyE"}, 4,
+                        "s_envKey", envKey, guard);
     if (!ok) return;
     auto seedCapsFiles = [&](Fab& fab) {
         g_ss.imageFab = fab.zeroObj(16);
@@ -3111,6 +3140,7 @@ void case_batch5_system(dt::Ctx& c, int family) {
             seedCapsFiles(fab);
             void* env = makeJniEnv(fab);
             g_pre.specific = env;
+            envKey.v<unsigned>(side) = 0xB2; // batch67
             thiz.v<void*>(side) = fab.zeroObj(16);
             getDevType.v<void*>(side) = fab.zeroObj(16);
             getBuild.v<void*>(side) = fab.zeroObj(16);
@@ -3616,6 +3646,7 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             at<void*>(j.cinfo, 0x120) = comps;
             g_jpegArmed = 1;
             g_skipMemcpy256 = true;
+            g_skipMemcpy128 = true; // batch67 get_dqt
             int r = -99, err = 0;
             if (sigsetjmp(g_jpegJmp, 1) == 0) {
                 g_pre.mutateMode = 1083;
@@ -3626,11 +3657,10 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             }
             g_jpegArmed = 0;
             g_skipMemcpy256 = false;
-            out("readm kind=" + num(kind) + " rc=" + num(r) +
-                " err=" + num(err) + " " + jpegSnap(j));
-            // Batch66 diagnostik: ekor snapshot (kind1
-            // terpotong di firstFail batch65) di baris
-            // pendek terpisah agar field beda terlihat.
+            g_skipMemcpy128 = false;
+            // Batch67: tail SEBELUM baris utama agar
+            // firstFail menunjukkan field ekor yang beda
+            // (batch66 tail sesudah utama tak terlihat).
             out("readm-tail kind=" + num(kind) +
                 " unread=" + num(atc<int>(j.cinfo, 0x1fc)) +
                 " sawSOI=" + num(j.marker[0x18]) +
@@ -3643,6 +3673,8 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
                                 j.stream)) +
                 " cinfoHash=" + hashNorm(j.cinfo, 0x258) +
                 " markerHash=" + hashNorm(j.marker, 0x108));
+            out("readm kind=" + num(kind) + " rc=" + num(r) +
+                " err=" + num(err) + " " + jpegSnap(j));
         };
     };
     if (family == 1)
@@ -3799,7 +3831,14 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             g_skipMemcpy8 = true; // batch66, lihat rec_memcpy
             if (kind == 0) {
                 callClaimVoid([&] { comp[side](cam, dest); });
+                // Batch67: head48 (DQT/SOF) di baris yang
+                // sama agar firstFail membedakan quality/
+                // dimensi/sampling vs entropi FDCT.
+                std::string head;
+                for (int i = 0; i < 48 && i < (int)ds.len; ++i)
+                    head += hex32(outBuf[i]).substr(6) + ",";
                 out("comp kind=0 len=" + num((long long)ds.len) +
+                    " head=" + head +
                     " hash=" + hashBytes(outBuf, ds.len) +
                     " soi=" + num(outBuf[0]) + "," + num(outBuf[1]) +
                     " eoi=" + num(outBuf[ds.len - 2]) + "," +
@@ -3847,11 +3886,13 @@ void case_batch5_jpeg(dt::Ctx& c, int family) {
             g_pre.mutateMode = 1016;
             g_mutateHook = [&](int) { raster[0x2e] ^= 1; };
             g_skipMemcpy256 = true; // batch66 get_dht, rec_memcpy
+            g_skipMemcpy128 = true; // batch67 get_dqt quantval128
             int r = callClaim([&] {
                 return vram[side](raster,
                                   kind ? &bufPtr : nullptr);
             });
             g_skipMemcpy256 = false;
+            g_skipMemcpy128 = false;
             out("vram kind=" + num(kind) + " rc=" + num(r) +
                 " bufHash=" + hashBytes(g_ss.rasterBuf, 4096) +
                 " scanHash=" +
@@ -3903,6 +3944,15 @@ DT_TEST(batch5, case_batch5_echo3, "EchoUpdate") {
 }
 DT_TEST(batch5, case_batch5_echo4, "EchoUpdate") {
     batch5lib::case_batch5_echo(c, 4);
+}
+DT_TEST(batch5, case_batch5_echo5, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 5);
+}
+DT_TEST(batch5, case_batch5_echo6, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 6);
+}
+DT_TEST(batch5, case_batch5_echo7, "EchoUpdate") {
+    batch5lib::case_batch5_echo(c, 7);
 }
 DT_TEST(batch5, case_batch5_backend, "alc_audiotrack_deinit",
         "SetRTPriority", "MOB_ConfigValueStr_KeyStr",

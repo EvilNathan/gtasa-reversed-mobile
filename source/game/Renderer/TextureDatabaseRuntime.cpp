@@ -35,12 +35,18 @@ struct EntryIndex {
 namespace {
 constexpr uint32 kMaxTexels = 0x2D00000; // streaming budget cap
 
-// Texels of a loaded texture from the raster extension block.
+// Texels of a loaded texture from the raster extension
+// block. Field pertama ext adalah pointer RQTexture*
+// (TERAMATI, sama seperti TextureDatabaseEntry::Delete);
+// width/height dibaca dari tex itu di +8/+12, BUKAN
+// inline di ext+8/ext+12 (batch66: DeleteTextures rev
+// menghitung 0 texel, annihilate semua entry).
 uint32 TextureTexels(RwTexture* texture) {
     const uint8* ext = (const uint8*)texture->raster +
                        RasterExtOffset;
-    return (uint32)(*(const int32*)(ext + 8) *
-                    *(const int32*)(ext + 12));
+    const uint8* tex = *(const uint8* const*)ext;
+    return (uint32)(*(const int32*)(tex + 8) *
+                    *(const int32*)(tex + 12));
 }
 } // namespace
 

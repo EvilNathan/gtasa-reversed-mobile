@@ -343,6 +343,20 @@ bool resolveGlobals(dt::Ctx& c) {
     // them (image 0, lsn 0) identically per side.
     addClassGlobal("CStreaming", "ms_files", 8 * 0x30);
     addClassGlobal("CClothes", "ms_clothesImageId", 4);
+    // batch67 Build/preload: PreprocessClothesDesc walks
+    // ms_clothesRules[0..ms_numRuleTags) and ClearTasks'
+    // tail CPedScriptedTaskRecord::Process walks
+    // ms_scriptedTasks; all unregistered (orig .data /
+    // leftover vs rev BSS). Registered so seedGlobals
+    // zeroes them identically per side (no rules, all
+    // records vacant). gBoneIndices is written by
+    // StoreBoneArray and read by
+    // BuildBoneIndexConversionTable on the Build path.
+    addClassGlobal("CClothes", "ms_clothesRules", 600 * 4);
+    addClassGlobal("CClothes", "ms_numRuleTags", 4);
+    addClassGlobal("CPedScriptedTaskRecord",
+                   "ms_scriptedTasks", 5120);
+    addGlobal("gBoneIndices", 10 * 64 * 2);
     addClassGlobal("CWorld", "ms_nCurrentScanCode", 2);
     addClassGlobal("CPools", "ms_pObjectPool", 8);
     addClassGlobal("CPools", "ms_pVehiclePool", 8);
@@ -2152,11 +2166,11 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 // slot 2; exact allocator BELUM TERBUKTI)
                 // diverges between sides. Seed the live
                 // state ClearTasks checks for instead: a
-                // script-command event (type 32, command 3)
-                // owning a StandStill task (type 203)
-                // already queued in the event group, built
-                // with each side's own ctors in pool slot 0
-                // of both pools (byteMap marked used).
+                // script-command event (type 32) owning a
+                // StandStill task (type 203) already queued
+                // in the event group, built with each
+                // side's own ctors in pool slot 0 of both
+                // pools (byteMap marked used).
                 // ClearTasks then allocates nothing,
                 // HandleEvents/ManageTasks run the same
                 // StandStill ProcessPed path as batch65,
@@ -2165,6 +2179,22 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 // m_pPed +8 (seeded above), m_iNoOfEvents
                 // +0x10, m_events +0x18 (TERAMATI
                 // EventGroup.h).
+                // batch67: with command 3 seeded, batch66
+                // still failed self @4112 = slot 0 +0x10
+                // (StandStill m_iDuration), orig 00 rev 03,
+                // failures=2 = self only (entity/globals
+                // identical). The rev-only 03 equals the
+                // script command (also CEventScriptCommand
+                // +0x10) in both batches, so seed command
+                // 0 instead: ComputeScriptCommandResponse
+                // installs into primary slot 0 rather than
+                // 3 (TERAMATI EventHandler.cpp idx rule),
+                // a real script-command lane. If the diff
+                // follows the command value it disappears;
+                // if it stays 03 the writer is the anim
+                // id / slot index / record status, and the
+                // next diff localises it. Root BELUM
+                // TERBUKTI either way.
                 unsigned char* task = fx.self + 0x1000;
                 unsigned char* event = fx.self + 0x3000;
                 std::memset(task, 0, 0xA8);
@@ -2179,7 +2209,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 if (auto f = s.fnOpt<void (*)(void*, int32_t,
                                               void*, bool)>(
                         "_ZN19CEventScriptCommandC1EiP5CTaskb"))
-                    f(event, 3, task, false);
+                    f(event, 0, task, false);
                 poke<int32_t>(fx.entity, 0x6D8, 1);
                 poke<void*>(fx.entity, 0x6E0, event);
             }
@@ -2280,6 +2310,40 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 if (auto f = s.fnOpt<int32_t (*)()>(
                         "_Z20NodeNamePluginAttachv"))
                     f();
+                // batch67 Build/Load crash (still signal 11
+                // in batch66 after the PLAYER.IMG fix):
+                // CreateSkinnedClump ->
+                // RpHAnimHierarchyCreateFromHierarchy ->
+                // AllocHierarchy -> FreeListAlloc reads
+                // RpHAnimAtomicGlobals.hierarchyFreeList,
+                // which only HAnimOpen creates (engine
+                // plugin callback, TERAMATI RpHAnim.cpp).
+                // This adapter never attached/opened the
+                // HAnim plugin, so the free list was null
+                // on both sides and _rwFreeListAllocReal
+                // dereferenced it; the frame plugin offset
+                // was likewise unset for
+                // RpHAnimFrameSetHierarchy. Attach + open
+                // here (wave15_rw attachPrereqs pattern),
+                // plus SkinOpen for the skin plugin's own
+                // free lists, before any frame/geometry
+                // creation below. Root INFERENSI kuat,
+                // BELUM TERBUKTI sampai rerun.
+                if (auto f = s.fnOpt<int32_t (*)()>(
+                        "_Z19RpHAnimPluginAttachv"))
+                    f();
+                if (auto f = s.fnOpt<void* (*)(void*, int32_t,
+                                               int32_t)>(
+                        "_ZL9HAnimOpenPvii"))
+                    f(fx.engine, 0, 0);
+                if (auto f = s.fnOpt<void* (*)(void*, int32_t,
+                                               int32_t)>(
+                        "_ZL8SkinOpenPvii"))
+                    f(fx.engine, 0, 0);
+                std::fprintf(stderr,
+                             "wave15 anim %s cut67 hanim-opened\n",
+                             s.rev ? "rev" : "orig");
+                std::fflush(stderr);
                 void* geo = nullptr;
                 if (auto f = s.fnOpt<void* (*)(int32_t, int32_t,
                                                uint32_t)>(

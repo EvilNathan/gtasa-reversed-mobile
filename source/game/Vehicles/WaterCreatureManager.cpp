@@ -229,8 +229,9 @@ void WaterCreatureManager_c::Update(float dt) {
             dir.y = std::rand() * (1.0f / 2147483648.0f) * 2.0f - 1.0f;
             dir.z = 0.0f;
             dir.Normalise();
-            const float dist = (std::rand() & 0xFFFF) *
-                                   (1.0f / 65536.0f) * 15.0f +
+            // batch67 disasm 0x6B8158: full rand() * 2^-31.
+            const float dist = std::rand() *
+                                   4.656612873077393e-10f * 15.0f +
                                25.0f;
             const CVector camPos = GetPlaceablePosition(TheCamera);
             CVector pos;

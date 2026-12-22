@@ -440,17 +440,21 @@ float LoopingSpeed(CEntity* entityA, CEntity* entityB, uint8 surfaceA,
     return std::sqrt(moveSq > turnSq ? moveSq : turnSq);
 }
 
-// Capped looping level: sqrt(speed * hardnessA * hardnessB /
-// 10000) * 3, capped (0.3 starting, 1.0 updating), divided by 6
-// unless the flag is set.
+// Capped looping level (batch67 disasm Play 0x46E9E4 /
+// Update 0x46E764): Play takes sqrt(speed * hardnessA *
+// hardnessB / 10000) * 3 capped 0.3; Update has NO sqrt
+// (quirk) and caps 1.0. Both divide by 6 when the flag is
+// SET (fcsel eq = full level), not when clear.
 float LoopingLevel(float speed, uint8 surfaceA, uint8 surfaceB,
-                   float cap, uint8 flag) {
+                   float cap, uint8 flag, bool takeSqrt) {
     float level = speed *
                   static_cast<float>(gCollisionLookup[surfaceA][3]) *
                   static_cast<float>(gCollisionLookup[surfaceB][3]) /
                   10000.0f;
-    level = MinF(std::sqrt(level) * 3.0f, cap);
-    return flag ? level : level / 6.0f;
+    if (takeSqrt)
+        level = std::sqrt(level);
+    level = MinF(level * 3.0f, cap);
+    return flag ? level / 6.0f : level;
 }
 float LoopingVolume(float level) {
     return EventVolume(116) +
@@ -473,7 +477,7 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(
     float volume = -100.0f;
     float level = 0.0f;
     if (computed && speed != 0.0f) {
-        level = LoopingLevel(speed, surfaceA, surfaceB, 0.3f, a);
+        level = LoopingLevel(speed, surfaceA, surfaceB, 0.3f, a, true);
         volume = LoopingVolume(level);
     }
     int16 soundId;
@@ -506,7 +510,7 @@ void CAECollisionAudioEntity::UpdateLoopingCollisionSound(
         LoopingSpeed(entityA, entityB, surfaceA, surfaceB, computed);
     (void)computed; // speed is 0 when not computed
     const float level =
-        LoopingLevel(speed, surfaceA, surfaceB, 1.0f, a);
+        LoopingLevel(speed, surfaceA, surfaceB, 1.0f, a, false);
     const float volume = LoopingVolume(level);
     const float frequency = LoopingFrequency(level);
     if (volume > sound->m_EmittedVolume)
